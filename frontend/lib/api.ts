@@ -169,14 +169,16 @@ export async function streamAnswer(params: {
   question:        string
   conversationId?: string
   llmMode?:        LLMMode
+  showThinking?:   boolean
   token:           string
   signal?:         AbortSignal
   onToken:         (token: string) => void
+  onReasoning?:    (text: string) => void
   onMetadata:      (sources: Source[], conversationId: string, provider: string) => void
   onError:         (message: string) => void
   onDone:          () => void
 }): Promise<void> {
-  const { question, conversationId, llmMode, token, signal, onToken, onMetadata, onError, onDone } = params
+  const { question, conversationId, llmMode, showThinking, token, signal, onToken, onReasoning, onMetadata, onError, onDone } = params
 
   let response: Response
   try {
@@ -188,6 +190,7 @@ export async function streamAnswer(params: {
         question,
         conversation_id: conversationId ?? undefined,
         llm_mode: llmMode ?? 'auto',
+        show_thinking: showThinking ?? undefined,
       }),
     })
   } catch (err: any) {
@@ -246,6 +249,9 @@ export async function streamAnswer(params: {
             case 'token':
               tokenCount++
               onToken(event.content)
+              break
+            case 'reasoning':
+              onReasoning?.(event.content)
               break
             case 'metadata':
               onMetadata(event.sources, event.conversation_id, event.provider)

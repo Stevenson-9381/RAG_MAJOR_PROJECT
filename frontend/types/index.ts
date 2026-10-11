@@ -32,6 +32,7 @@ export interface Message {
   id: string                  // client-generated UUID for React key prop
   role: 'user' | 'assistant'
   content: string
+  reasoning?: string          // model thinking process tokens
   sources: Source[]
   isStreaming?: boolean       // true while the assistant is still typing
   error?: boolean             // true if the response was an error
@@ -107,9 +108,10 @@ export interface ConversationMessage {
 // ── SSE event types streamed from POST /stream ────────────────────────────────
 
 export type StreamEvent =
-  | { type: 'token';    content: string }
-  | { type: 'metadata'; sources: Source[]; conversation_id: string; provider: string }
-  | { type: 'error';    content: string }
+  | { type: 'token';     content: string }
+  | { type: 'reasoning'; content: string }
+  | { type: 'metadata';  sources: Source[]; conversation_id: string; provider: string }
+  | { type: 'error';     content: string }
 
 // ── Benchmark types ──────────────────────────────────────────────────────────
 

@@ -48,6 +48,9 @@ export default function ChatPage() {
   // ── LLM mode state ─────────────────────────────────────────────────────
   const [llmMode,         setLlmMode]         = useState<LLMMode>('auto')
 
+  // ── Thinking state ─────────────────────────────────────────────────────
+  const [showThinking,    setShowThinking]    = useState(false)
+
   // ── Voice & Speech state ───────────────────────────────────────────────
   const [listening,       setListening]       = useState(false)
   const [autoRead,        setAutoRead]        = useState(false)
@@ -60,8 +63,10 @@ export default function ChatPage() {
   useEffect(() => {
     setSttSupported(isSTTSupported())
     if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('docmind_auto_read') === 'true'
-      setAutoRead(saved)
+      const savedAuto = localStorage.getItem('docmind_auto_read') === 'true'
+      setAutoRead(savedAuto)
+      const savedThinking = localStorage.getItem('docmind_show_thinking') === 'true'
+      setShowThinking(savedThinking)
     }
   }, [])
 
@@ -70,6 +75,14 @@ export default function ChatPage() {
     setAutoRead(next)
     if (typeof window !== 'undefined') {
       localStorage.setItem('docmind_auto_read', String(next))
+    }
+  }
+
+  function toggleShowThinking() {
+    const next = !showThinking
+    setShowThinking(next)
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('docmind_show_thinking', String(next))
     }
   }
 
@@ -257,6 +270,7 @@ export default function ChatPage() {
 
     // Stream the answer
     let   fullContent = ''
+    let   fullReasoning = ''
     let   finalSources: Source[] = []
     let   resolvedProvider: Message['provider'] = undefined
     let   hasError = false
@@ -265,12 +279,19 @@ export default function ChatPage() {
       question,
       conversationId: conversationId ?? undefined,
       llmMode,
+      showThinking,
       token,
       signal: controller.signal,
       onToken(t) {
         fullContent += t
         setMessages(prev => prev.map(m =>
           m.id === assistantId ? { ...m, content: fullContent } : m
+        ))
+      },
+      onReasoning(text) {
+        fullReasoning += text
+        setMessages(prev => prev.map(m =>
+          m.id === assistantId ? { ...m, reasoning: fullReasoning } : m
         ))
       },
       onMetadata(sources, newConversationId, provider) {
@@ -304,6 +325,7 @@ export default function ChatPage() {
           return {
             ...m,
             content: finalContent,
+            reasoning: fullReasoning || m.reasoning || undefined,
             sources: finalSources,
             isStreaming: false,
             provider: resolvedProvider,
@@ -549,6 +571,20 @@ export default function ChatPage() {
               >
                 {autoRead ? <Volume2 className="w-3 h-3 text-indigo-600" /> : <VolumeX className="w-3 h-3 text-slate-400" />}
                 <span>Auto-read</span>
+              </button>
+              <button
+                type="button"
+                onClick={toggleShowThinking}
+                className={clsx(
+                  "flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors",
+                  showThinking
+                    ? "bg-indigo-50 border-indigo-200 text-indigo-700"
+                    : "bg-slate-50 border-slate-200 text-slate-500 hover:text-slate-700"
+                )}
+                title="Show model reasoning process in a collapsible Thinking box"
+              >
+                <Brain className={clsx("w-3 h-3", showThinking ? "text-indigo-600" : "text-slate-400")} />
+                <span>Show thinking</span>
               </button>
             </div>
 

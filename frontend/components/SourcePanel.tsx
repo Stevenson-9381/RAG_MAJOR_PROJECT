@@ -54,7 +54,7 @@ export default function SourcePanel({ sources }: Props) {
                 </div>
               </div>
               <p className="text-xs text-slate-500 leading-relaxed line-clamp-3 italic">
-                "{src.preview}"
+                &ldquo;{src.preview}&rdquo;
               </p>
             </div>
           ))}

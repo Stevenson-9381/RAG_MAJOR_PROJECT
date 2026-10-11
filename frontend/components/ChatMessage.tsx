@@ -153,12 +153,23 @@ export default function ChatMessage({ message, onRetry }: Props) {
           {isUser ? (
             <span>{message.content || '…'}</span>
           ) : (
-            <div className={clsx(
-              'prose-assistant',
-              message.isStreaming && !message.error && 'streaming-cursor',
-            )}>
-              {message.content ? (
-                <ReactMarkdown
+            <>
+              {message.reasoning && (
+                <details className="mb-3 text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg p-2.5">
+                  <summary className="cursor-pointer font-medium text-slate-600 hover:text-slate-800 select-none">
+                    Thinking
+                  </summary>
+                  <div className="mt-2 text-xs text-slate-500 whitespace-pre-wrap break-words border-t border-slate-200 pt-2 font-mono">
+                    {message.reasoning}
+                  </div>
+                </details>
+              )}
+              <div className={clsx(
+                'prose-assistant',
+                message.isStreaming && !message.error && 'streaming-cursor',
+              )}>
+                {message.content ? (
+                  <ReactMarkdown
                   remarkPlugins={[remarkGfm]}
                   components={{
                     pre: ({ children }) => (
@@ -207,6 +218,7 @@ export default function ChatMessage({ message, onRetry }: Props) {
                 message.isStreaming ? '' : '…'
               )}
             </div>
+          </>
           )}
         </div>
 
