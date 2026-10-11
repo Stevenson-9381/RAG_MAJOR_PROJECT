@@ -82,6 +82,8 @@ def is_duplicate(user_id: str, filename: str) -> bool:
 
 def remove_document(user_id: str, filename: str) -> bool:
     """Remove a document from this user's registry."""
+    # NOTE: Document deletion currently only updates the metadata registry (documents.json)
+    # and does not touch FAISS index directly.
     registry = _load_registry(user_id)
     original = len(registry["documents"])
     registry["documents"] = [

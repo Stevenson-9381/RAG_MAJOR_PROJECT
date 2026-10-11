@@ -21,6 +21,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Optional, List, Dict, Any
 
+from filelock import FileLock, Timeout
 import pandas as pd
 from langchain_community.document_loaders import PyMuPDFLoader
 from langchain.text_splitter import RecursiveCharacterTextSplitter
@@ -51,6 +52,17 @@ CACHE_DB_PATH = os.path.join("vectorstore", "embeddings_cache.db")
 def get_user_index_path(user_id: str) -> str:
     """Return the FAISS index path for a specific user."""
     return f"vectorstore/{user_id}/faiss_index"
+
+
+def get_user_lock(user_id: str) -> FileLock:
+    """
+    Return a FileLock for the user's vectorstore directory at vectorstore/{user_id}/.index.lock.
+    Creates the user folder first if it does not exist (timeout 120 seconds).
+    """
+    user_dir = f"vectorstore/{user_id}"
+    os.makedirs(user_dir, exist_ok=True)
+    lock_path = os.path.join(user_dir, ".index.lock")
+    return FileLock(lock_path, timeout=120)
 
 
 def _get_cache_conn() -> sqlite3.Connection:
@@ -419,18 +431,23 @@ def append_to_user_index(
     if progress_callback:
         progress_callback("Building Index...", 0.85)
 
-    index_file = os.path.join(index_path, "index.faiss")
-    if os.path.exists(index_file):
-        logger.info("Existing FAISS index found — merging...")
-        existing_vs = FAISS.load_local(
-            index_path, embedding_model,
-            allow_dangerous_deserialization=True,
-        )
-        existing_vs.merge_from(new_vs)
-        existing_vs.save_local(index_path)
-    else:
-        new_vs.save_local(index_path)
-        logger.info("Fresh FAISS index created.")
+    lock = get_user_lock(user_id)
+    with lock:
+        index_file = os.path.join(index_path, "index.faiss")
+        if os.path.exists(index_file):
+            logger.info("Existing FAISS index found — merging...")
+            existing_vs = FAISS.load_local(
+                index_path, embedding_model,
+                allow_dangerous_deserialization=True,
+            )
+            existing_vs.merge_from(new_vs)
+            existing_vs.save_local(index_path)
+        else:
+            new_vs.save_local(index_path)
+            logger.info("Fresh FAISS index created.")
+
+        from src.retriever import invalidate_user_cache
+        invalidate_user_cache(user_id)
 
     if progress_callback:
         progress_callback("Saving...", 0.95)

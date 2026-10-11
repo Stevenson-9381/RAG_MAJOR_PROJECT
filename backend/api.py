@@ -69,6 +69,7 @@ from pathlib import Path
 import traceback
 from typing import Optional, Literal
 
+from filelock import Timeout
 from fastapi import FastAPI, UploadFile, File, HTTPException, Depends, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
@@ -535,6 +536,9 @@ async def upload_document(
             ),
             total_documents=len(all_docs),
         )
+    except Timeout:
+        log_error("API_UPLOAD", f"Index lock timeout for '{safe_filename}'", None)
+        raise HTTPException(status_code=503, detail="Index busy, try again")
     except Exception as e:
         log_error("API_UPLOAD", f"Ingestion failed for '{safe_filename}'", e)
         raise HTTPException(status_code=500, detail=f"Ingestion failed: {str(e)}")
@@ -550,6 +554,8 @@ def delete_document(
     user: dict = Depends(get_current_user),
 ):
     user_id = user["user_id"]
+    # NOTE: Document deletion currently only updates the metadata registry (documents.json)
+    # and does not touch FAISS index directly.
     removed = remove_document(user_id, filename)
     if not removed:
         raise HTTPException(
