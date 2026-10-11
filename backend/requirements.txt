@@ -21,6 +21,8 @@ rank-bm25==0.2.2
 
 # ─── LLM Provider SDKs ────────────────────────────────────────────────────────
 groq>=0.15.0
+langfuse==4.17.0
+
 
 # ─── Document Parsing & Data Processing ───────────────────────────────────────
 pymupdf==1.24.10

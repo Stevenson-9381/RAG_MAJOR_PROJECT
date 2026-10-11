@@ -116,6 +116,7 @@ from src.config import (
 from src.agent.runner import run_agent
 from src.schemas.answer import build_answer_payload
 from src.logger import get_logger, log_error, log_event, Timer
+from src.observability import trace_request, flush
 
 logger = get_logger("API")
 
@@ -159,6 +160,13 @@ def startup_event():
             logger.warning(f"[STARTUP] Model pre-warming warning: {e}")
 
     threading.Thread(target=prewarm_models, daemon=True).start()
+
+
+@app.on_event("shutdown")
+def shutdown_event():
+    logger.info("[SHUTDOWN] Flushing Langfuse traces...")
+    flush()
+
 
 
 
@@ -742,38 +750,41 @@ async def stream_answer(
                 token_queue.put(item)
 
         def producer():
-            try:
-                use_agent_effective = request.use_agent if request.use_agent is not None else AGENT_ENABLED
-                if use_agent_effective:
-                    try:
-                        history = get_history(conversation_id)
-                        final_state = run_agent(
-                            user_id=user_id,
-                            question=question,
-                            history=history,
-                            llm_mode=request.llm_mode,
-                            emit=token_queue.put,
-                            provider=provider,
-                        )
-                        agent_result["state"] = final_state
-                        agent_result["sources"] = final_state.get("sources", [])
-                        agent_result["full_answer"] = final_state.get("answer", "")
-                        agent_result["provider"] = f"{provider_name}:agent"
-                        return
-                    except Exception as e:
-                        logger.warning(f"LangGraph agent failed ({e}), falling back to legacy pipeline...")
-                        token_queue.put({"type": "step", "node": "agent_fallback", "status": "info", "detail": f"Agent error ({e}), falling back to legacy pipeline"})
+            with trace_request("stream_answer", user_id=user_id, session_id=conversation_id, input=question) as req_trace:
+                try:
+                    use_agent_effective = request.use_agent if request.use_agent is not None else AGENT_ENABLED
+                    if use_agent_effective:
+                        try:
+                            history = get_history(conversation_id)
+                            final_state = run_agent(
+                                user_id=user_id,
+                                question=question,
+                                history=history,
+                                llm_mode=request.llm_mode,
+                                emit=token_queue.put,
+                                provider=provider,
+                            )
+                            agent_result["state"] = final_state
+                            agent_result["sources"] = final_state.get("sources", [])
+                            agent_result["full_answer"] = final_state.get("answer", "")
+                            agent_result["provider"] = f"{provider_name}:agent"
+                            return
+                        except Exception as e:
+                            logger.warning(f"LangGraph agent failed ({e}), falling back to legacy pipeline...")
+                            token_queue.put({"type": "step", "node": "agent_fallback", "status": "info", "detail": f"Agent error ({e}), falling back to legacy pipeline"})
+                            run_legacy()
+                    else:
                         run_legacy()
-                else:
-                    run_legacy()
-            except FileNotFoundError as e:
-                log_error("STREAM", "Document index not found", e)
-                error_box.append(str(e))
-            except Exception as e:
-                log_error("STREAM", f"Error in stream producer ({provider_name})", e)
-                error_box.append(str(e))
-            finally:
-                token_queue.put(None)
+                except FileNotFoundError as e:
+                    log_error("STREAM", "Document index not found", e)
+                    error_box.append(str(e))
+                except Exception as e:
+                    log_error("STREAM", f"Error in stream producer ({provider_name})", e)
+                    error_box.append(str(e))
+                finally:
+                    ans_out = agent_result.get("full_answer") or ""
+                    req_trace.update(output=ans_out)
+                    token_queue.put(None)
 
         threading.Thread(target=producer, daemon=True).start()
 
@@ -832,9 +843,14 @@ async def stream_answer(
         if full_answer.strip() and not has_error:
             latency = round(time.time() - t_start, 2)
             logger.info(f"[DEBUG_STREAM] Answer generation completed successfully: length={len(full_answer)}, latency={latency}s")
+            usage = getattr(provider, "last_usage", None)
+            prompt_toks = usage.get("prompt_tokens") if isinstance(usage, dict) else None
+            comp_toks = usage.get("completion_tokens") if isinstance(usage, dict) else None
             add_message(conversation_id, "user", question)
             add_message(conversation_id, "assistant", full_answer,
-                        sources=sources, provider=provider_used, latency_seconds=latency)
+                        sources=sources, provider=provider_used, latency_seconds=latency,
+                        prompt_tokens=prompt_toks, completion_tokens=comp_toks)
+
             add_exchange(conversation_id, question, full_answer)
             ans_payload = build_answer_payload(full_answer, sources, provider_used)
             yield f"data: {json.dumps({'type':'metadata','sources':sources,'conversation_id':conversation_id,'provider':provider_used,'citations_valid':ans_payload.citations_valid,'refused':ans_payload.refused})}\n\n"
@@ -870,116 +886,130 @@ async def chat(
     # Resolve conversation
     conversation_id, _ = _resolve_conversation_id(request, user_id, question)
 
-    # Resolve provider
-    try:
-        provider = get_provider(request.llm_mode)
-    except (ConnectionError, EnvironmentError, RuntimeError) as e:
-        raise HTTPException(status_code=503, detail=str(e))
+    with trace_request("chat", user_id=user_id, session_id=conversation_id, input=question) as req_trace:
+        # Resolve provider
+        try:
+            provider = get_provider(request.llm_mode)
+        except (ConnectionError, EnvironmentError, RuntimeError) as e:
+            raise HTTPException(status_code=503, detail=str(e))
 
-    t_start = time.time()
-    try:
-        use_agent_effective = request.use_agent if request.use_agent is not None else AGENT_ENABLED
-        if use_agent_effective:
-            try:
-                history = get_history(conversation_id)
-                state = run_agent(
-                    user_id=user_id,
-                    question=question,
-                    history=history,
-                    llm_mode=request.llm_mode,
-                    emit=lambda x: None,
-                    provider=provider,
-                )
-                answer = state.get("answer", "")
-                sources = state.get("sources", [])
+        t_start = time.time()
+        try:
+            use_agent_effective = request.use_agent if request.use_agent is not None else AGENT_ENABLED
+            if use_agent_effective:
+                try:
+                    history = get_history(conversation_id)
+                    state = run_agent(
+                        user_id=user_id,
+                        question=question,
+                        history=history,
+                        llm_mode=request.llm_mode,
+                        emit=lambda x: None,
+                        provider=provider,
+                    )
+                    answer = state.get("answer", "")
+                    sources = state.get("sources", [])
+                    latency = round(time.time() - t_start, 2)
+                    provider_tag = f"{provider.name}:agent"
+                    usage = getattr(provider, "last_usage", None)
+                    prompt_toks = usage.get("prompt_tokens") if isinstance(usage, dict) else None
+                    comp_toks = usage.get("completion_tokens") if isinstance(usage, dict) else None
+                    add_message(conversation_id, "user", question)
+                    add_message(conversation_id, "assistant", answer,
+                                sources=sources, provider=provider_tag, latency_seconds=latency,
+                                prompt_tokens=prompt_toks, completion_tokens=comp_toks)
+                    add_exchange(conversation_id, question, answer)
+                    ans_structured = build_answer_payload(answer, sources, provider_tag).model_dump()
+                    req_trace.update(output=answer)
+                    return ChatResponse(
+                        answer=answer,
+                        sources=sources,
+                        conversation_id=conversation_id,
+                        provider=provider_tag,
+                        reasoning=None,
+                        structured=ans_structured,
+                    )
+                except Exception as e:
+                    logger.warning(f"Agent failed in /chat ({e}), falling back to legacy pipeline...")
+
+            # Phase 5: optional query rewriting before retrieval
+            queries = None
+            should_rewrite = request.use_query_rewriting if request.use_query_rewriting is not None else QUERY_REWRITING_ENABLED
+            if should_rewrite:
+                queries = rewrite_query(question, provider)
+
+            docs = retrieve_and_rerank(question, user_id, queries=queries)
+
+            # Relevance Gate: block low-relevance queries without invoking LLM
+            top_score = docs[0].metadata.get("relevance_score") if docs else None
+            if RELEVANCE_GATE_ENABLED and (top_score is None or top_score < RERANK_MIN_SCORE):
+                log_event("GATE", "relevance_gate_blocked", score=top_score)
+                logger.info(f"Relevance gate blocked query (score={top_score} < min={RERANK_MIN_SCORE}): '{question[:50]}'")
+                gate_answer = "I don't know — this isn't covered in the uploaded documents."
                 latency = round(time.time() - t_start, 2)
-                provider_tag = f"{provider.name}:agent"
                 add_message(conversation_id, "user", question)
-                add_message(conversation_id, "assistant", answer,
-                            sources=sources, provider=provider_tag, latency_seconds=latency)
-                add_exchange(conversation_id, question, answer)
-                ans_structured = build_answer_payload(answer, sources, provider_tag).model_dump()
+                add_message(conversation_id, "assistant", gate_answer, sources=[], provider="gate", latency_seconds=latency,
+                            prompt_tokens=0, completion_tokens=0)
+                add_exchange(conversation_id, question, gate_answer)
+                gate_structured = build_answer_payload(gate_answer, [], "gate").model_dump()
+                req_trace.update(output=gate_answer)
                 return ChatResponse(
-                    answer=answer,
-                    sources=sources,
+                    answer=gate_answer,
+                    sources=[],
                     conversation_id=conversation_id,
-                    provider=provider_tag,
+                    provider="gate",
                     reasoning=None,
-                    structured=ans_structured,
+                    structured=gate_structured,
                 )
-            except Exception as e:
-                logger.warning(f"Agent failed in /chat ({e}), falling back to legacy pipeline...")
 
-        # Phase 5: optional query rewriting before retrieval
-        queries = None
-        should_rewrite = request.use_query_rewriting if request.use_query_rewriting is not None else QUERY_REWRITING_ENABLED
-        if should_rewrite:
-            queries = rewrite_query(question, provider)
+            context_parts = []
+            for i, doc in enumerate(docs, 1):
+                src  = doc.metadata.get("source", "unknown")
+                page = doc.metadata.get("page", 0) + 1
+                context_parts.append(f"[Source {i}: {src}, Page {page}]\n{doc.page_content}")
+            context = "\n\n".join(context_parts)
 
-        docs = retrieve_and_rerank(question, user_id, queries=queries)
+            history  = get_history(conversation_id)
+            messages = _build_messages(question, context, history)
 
-        # Relevance Gate: block low-relevance queries without invoking LLM
-        top_score = docs[0].metadata.get("relevance_score") if docs else None
-        if RELEVANCE_GATE_ENABLED and (top_score is None or top_score < RERANK_MIN_SCORE):
-            log_event("GATE", "relevance_gate_blocked", score=top_score)
-            logger.info(f"Relevance gate blocked query (score={top_score} < min={RERANK_MIN_SCORE}): '{question[:50]}'")
-            gate_answer = "I don't know — this isn't covered in the uploaded documents."
-            latency = round(time.time() - t_start, 2)
+            yield_reasoning = request.show_thinking if request.show_thinking is not None else SHOW_THINKING_PROCESS
+            t_start  = time.time()
+            chat_result = provider.chat(messages, stream=False, yield_reasoning=yield_reasoning)
+            if yield_reasoning and isinstance(chat_result, tuple):
+                answer, reasoning = chat_result
+            else:
+                answer, reasoning = (chat_result, None) if isinstance(chat_result, str) else (chat_result[0], chat_result[1])
+            latency  = round(time.time() - t_start, 2)
+
+            # Persist to SQLite
+            sources = format_sources(docs)
+            usage = getattr(provider, "last_usage", None)
+            prompt_toks = usage.get("prompt_tokens") if isinstance(usage, dict) else None
+            comp_toks = usage.get("completion_tokens") if isinstance(usage, dict) else None
             add_message(conversation_id, "user", question)
-            add_message(conversation_id, "assistant", gate_answer, sources=[], provider="gate", latency_seconds=latency)
-            add_exchange(conversation_id, question, gate_answer)
-            gate_structured = build_answer_payload(gate_answer, [], "gate").model_dump()
+            add_message(conversation_id, "assistant", answer,
+                        sources=sources, provider=provider.name, latency_seconds=latency,
+                        prompt_tokens=prompt_toks, completion_tokens=comp_toks)
+            # Update in-memory cache
+            add_exchange(conversation_id, question, answer)
+
+            ans_structured = build_answer_payload(answer, sources, provider.name).model_dump()
+            req_trace.update(output=answer)
+
             return ChatResponse(
-                answer=gate_answer,
-                sources=[],
+                answer=answer,
+                sources=sources,
                 conversation_id=conversation_id,
-                provider="gate",
-                reasoning=None,
-                structured=gate_structured,
+                provider=provider.name,
+                reasoning=reasoning,
+                structured=ans_structured,
             )
 
-        context_parts = []
-        for i, doc in enumerate(docs, 1):
-            src  = doc.metadata.get("source", "unknown")
-            page = doc.metadata.get("page", 0) + 1
-            context_parts.append(f"[Source {i}: {src}, Page {page}]\n{doc.page_content}")
-        context = "\n\n".join(context_parts)
+        except (ConnectionError, EnvironmentError, RuntimeError) as e:
+            raise HTTPException(status_code=503, detail=str(e))
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=str(e))
 
-        history  = get_history(conversation_id)
-        messages = _build_messages(question, context, history)
-
-        yield_reasoning = request.show_thinking if request.show_thinking is not None else SHOW_THINKING_PROCESS
-        t_start  = time.time()
-        chat_result = provider.chat(messages, stream=False, yield_reasoning=yield_reasoning)
-        if yield_reasoning and isinstance(chat_result, tuple):
-            answer, reasoning = chat_result
-        else:
-            answer, reasoning = (chat_result, None) if isinstance(chat_result, str) else (chat_result[0], chat_result[1])
-        latency  = round(time.time() - t_start, 2)
-
-        # Persist to SQLite
-        sources = format_sources(docs)
-        add_message(conversation_id, "user", question)
-        add_message(conversation_id, "assistant", answer,
-                    sources=sources, provider=provider.name, latency_seconds=latency)
-        # Update in-memory cache
-        add_exchange(conversation_id, question, answer)
-
-        ans_structured = build_answer_payload(answer, sources, provider.name).model_dump()
-
-        return ChatResponse(
-            answer=answer,
-            sources=sources,
-            conversation_id=conversation_id,
-            provider=provider.name,
-            reasoning=reasoning,
-            structured=ans_structured,
-        )
-
-    except (ConnectionError, EnvironmentError, RuntimeError) as e:
-        raise HTTPException(status_code=503, detail=str(e))
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
 
 
 # ─── Legacy session endpoints (deprecated — use /conversations) ──────────────

@@ -70,6 +70,12 @@ RELEVANCE_GATE_ENABLED = os.getenv("RELEVANCE_GATE_ENABLED", "true").lower() in 
 RERANK_MIN_SCORE = float(os.getenv("RERANK_MIN_SCORE", "0.0"))
 AGENT_ENABLED = os.getenv("AGENT_ENABLED", "false").lower() in ("true", "1", "yes")
 
+# ─── Langfuse Observability & Tracing ────────────────────────────────────────
+LANGFUSE_PUBLIC_KEY = os.getenv("LANGFUSE_PUBLIC_KEY", "")
+LANGFUSE_SECRET_KEY = os.getenv("LANGFUSE_SECRET_KEY", "")
+LANGFUSE_HOST = os.getenv("LANGFUSE_HOST", "https://cloud.langfuse.com")
+TRACING_ENABLED = bool(LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY)
+
 # ─── Ingestion & High Performance Batching ──────────────────────────────────
 EMBEDDING_BATCH_SIZE = int(os.getenv("EMBEDDING_BATCH_SIZE", 256))
 TABULAR_ROWS_PER_CHUNK = int(os.getenv("TABULAR_ROWS_PER_CHUNK", 200))

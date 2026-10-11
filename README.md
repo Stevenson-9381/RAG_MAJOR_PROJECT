@@ -19,7 +19,9 @@ A state-of-the-art, multi-tenant Retrieval-Augmented Generation (RAG) system wit
 6. [Supported Document Formats & OCR](#-supported-document-formats--ocr)
 7. [Multilingual Retrieval & Embedding Models](#-multilingual-retrieval--embedding-models)
 8. [Configuration & Environment Variables](#-configuration--environment-variables)
-9. [Installation & Setup](#-installation--setup)
+9. [Tracing](#-tracing)
+10. [Installation & Setup](#-installation--setup)
+
    - [Prerequisites](#prerequisites)
    - [Backend Setup](#backend-setup)
    - [Frontend Setup](#frontend-setup)
@@ -366,6 +368,11 @@ MAX_LLM_RETRIES=3
 LLM_RETRY_BACKOFF_FACTOR=1.5
 # Request timeout in seconds for LLM calls (default: 60.0)
 LLM_TIMEOUT_SECONDS=60.0
+# ── Observability & Tracing (src/config.py) ──
+# Langfuse credentials (optional — disabled with zero overhead when omitted)
+LANGFUSE_PUBLIC_KEY=pk-lf-your-public-key-here
+LANGFUSE_SECRET_KEY=sk-lf-your-secret-key-here
+LANGFUSE_HOST=https://cloud.langfuse.com
 ```
 
 ### Frontend (`merged/frontend/.env.local`)
@@ -376,7 +383,43 @@ NEXT_PUBLIC_API_URL=http://localhost:8000
 
 ---
 
+## 🔍 Tracing
+
+DocMind integrates full-lifecycle observability with [Langfuse](https://langfuse.com). Every request produces a distributed trace capturing latency, spans for individual agent nodes, candidate retrieval counts, CrossEncoder reranking latency, and token accounting for LLM generations. When Langfuse keys are absent, tracing runs strictly as no-ops without network calls or performance impact.
+
+Add a trace screenshot here
+
+### Setup Steps
+
+1. **Sign up or Host Langfuse**: Create an account on [Langfuse Cloud](https://cloud.langfuse.com) or run a self-hosted instance.
+2. **Obtain API Keys**: Navigate to your Project Settings in Langfuse and copy your **Public Key** and **Secret Key**.
+3. **Configure Environment Variables**: Add the keys to your `merged/backend/.env` file:
+   ```env
+   LANGFUSE_PUBLIC_KEY=pk-lf-your-public-key-here
+   LANGFUSE_SECRET_KEY=sk-lf-your-secret-key-here
+   LANGFUSE_HOST=https://cloud.langfuse.com
+   ```
+4. **Run the Application**: Start the FastAPI backend:
+   ```bash
+   uvicorn api:app --reload
+   ```
+   When both keys are present, `TRACING_ENABLED` is automatically active.
+5. **Inspect Traces in the Langfuse UI**:
+   - Each request generates a root trace named `stream_answer` or `chat` grouped by `session_id` (`conversation_id`).
+   - The user's ID is pseudonymized automatically using a 12-character SHA-256 hash.
+   - Child spans capture each agent node:
+     - `router`: records routing decision (`search_docs`, `list_docs`, `summarize_doc`, `direct_reply`)
+     - `retrieve`: records document chunk hit count and source count
+     - `retrieval`: records candidate count and neural rerank latency
+     - `grade_documents`: records document relevance and top CrossEncoder score
+     - `answer`: records answer generation
+     - `self_check`: records factual grounding verification
+   - LLM calls are captured as generation observations with model name, input prompts, output text, time-to-first-token (TTFT), and prompt/completion token metrics.
+
+---
+
 ## 🚀 Installation & Setup
+
 
 ### Prerequisites
 - **Python**: Version 3.10 or 3.11

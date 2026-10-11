@@ -8,6 +8,7 @@ backoff retries, and seamless auto-failover.
 
 import os
 import re
+import time
 import json
 from abc import ABC, abstractmethod
 from typing import Generator, Optional, Union, Tuple
@@ -24,6 +25,8 @@ from src.config import (
 )
 from src.utils.retry import retry_with_backoff
 from src.logger import get_logger, log_event, log_error
+from src.observability import generation
+
 
 logger = get_logger("LLM_PROVIDER")
 load_dotenv()
@@ -55,6 +58,9 @@ def _get_shared_groq_client() -> Groq:
 
 class LLMProvider(ABC):
     """Abstract base for LLM providers."""
+
+    def __init__(self):
+        self.last_usage: dict = {}
 
     @property
     @abstractmethod
@@ -132,6 +138,7 @@ class OllamaProvider(LLMProvider):
     """Local LLM provider via Ollama (http://localhost:11434)."""
 
     def __init__(self):
+        super().__init__()
         self._host = os.getenv("OLLAMA_HOST", "http://localhost:11434").rstrip("/")
         self._model = os.getenv("OLLAMA_MODEL", "llama3.1:8b")
 
@@ -179,42 +186,127 @@ class OllamaProvider(LLMProvider):
     def _stream_chat(
         self, url: str, payload: dict, yield_reasoning: bool = False
     ) -> Generator[Union[str, Tuple[str, str]], None, None]:
-        with httpx.Client(timeout=httpx.Timeout(300.0, connect=10.0)) as client:
-            with client.stream("POST", url, json=payload) as response:
-                response.raise_for_status()
-                for line in response.iter_lines():
-                    if not line:
-                        continue
-                    try:
-                        data = json.loads(line)
-                        content = data.get("message", {}).get("content", "")
-                        if content:
-                            yield ("token", content) if yield_reasoning else content
-                        if data.get("done", False):
-                            break
-                    except json.JSONDecodeError:
-                        continue
+        messages = payload.get("messages", [])
+        t_start = time.time()
+        ttft = None
+        full_content = ""
+        found_usage = False
+
+        with generation(name="ollama.chat", model=self._model, input=messages) as gen:
+            with httpx.Client(timeout=httpx.Timeout(300.0, connect=10.0)) as client:
+                with client.stream("POST", url, json=payload) as response:
+                    response.raise_for_status()
+                    for line in response.iter_lines():
+                        if not line:
+                            continue
+                        try:
+                            data = json.loads(line)
+                            content = data.get("message", {}).get("content", "")
+                            if content:
+                                if ttft is None:
+                                    ttft = time.time() - t_start
+                                full_content += content
+                                yield ("token", content) if yield_reasoning else content
+                            if data.get("done", False):
+                                p = data.get("prompt_eval_count")
+                                c = data.get("eval_count")
+                                if p is not None or c is not None:
+                                    prompt_t = p or 0
+                                    comp_t = c or 0
+                                    self.last_usage = {
+                                        "prompt_tokens": prompt_t,
+                                        "completion_tokens": comp_t,
+                                        "total": prompt_t + comp_t,
+                                        "estimated": False,
+                                    }
+                                    found_usage = True
+                                break
+                        except json.JSONDecodeError:
+                            continue
+
+            if not found_usage:
+                comp_t = len(full_content) // 4
+                prompt_t = sum(len(m.get("content", "")) for m in messages) // 4
+                self.last_usage = {
+                    "prompt_tokens": prompt_t,
+                    "completion_tokens": comp_t,
+                    "total": prompt_t + comp_t,
+                    "estimated": True,
+                }
+
+            gen.update(
+                output=full_content,
+                usage=self.last_usage,
+                metadata={"time_to_first_token_sec": round(ttft, 4)} if ttft else None,
+            )
 
     @retry_with_backoff(retries=3, backoff_factor=1.5)
     def _sync_chat(
         self, url: str, payload: dict, yield_reasoning: bool = False
     ) -> Union[str, Tuple[str, Optional[str]]]:
-        with httpx.Client(timeout=httpx.Timeout(300.0, connect=10.0)) as client:
-            response = client.post(url, json=payload)
-            response.raise_for_status()
-            data = response.json()
-            content = data.get("message", {}).get("content", "")
-            if yield_reasoning:
-                return content, None
-            return content
+        messages = payload.get("messages", [])
+        with generation(name="ollama.chat", model=self._model, input=messages) as gen:
+            with httpx.Client(timeout=httpx.Timeout(300.0, connect=10.0)) as client:
+                response = client.post(url, json=payload)
+                response.raise_for_status()
+                data = response.json()
+                content = data.get("message", {}).get("content", "")
+                p = data.get("prompt_eval_count")
+                c = data.get("eval_count")
+                if p is not None or c is not None:
+                    prompt_t = p or 0
+                    comp_t = c or 0
+                    self.last_usage = {
+                        "prompt_tokens": prompt_t,
+                        "completion_tokens": comp_t,
+                        "total": prompt_t + comp_t,
+                        "estimated": False,
+                    }
+                else:
+                    comp_t = len(content) // 4
+                    prompt_t = sum(len(m.get("content", "")) for m in messages) // 4
+                    self.last_usage = {
+                        "prompt_tokens": prompt_t,
+                        "completion_tokens": comp_t,
+                        "total": prompt_t + comp_t,
+                        "estimated": True,
+                    }
+                gen.update(output=content, usage=self.last_usage)
+                if yield_reasoning:
+                    return content, None
+                return content
 
     @retry_with_backoff(retries=3, backoff_factor=1.5)
     def _call_structured_ollama(self, url: str, payload: dict) -> str:
-        with httpx.Client(timeout=httpx.Timeout(300.0, connect=10.0)) as client:
-            response = client.post(url, json=payload)
-            response.raise_for_status()
-            data = response.json()
-            return data.get("message", {}).get("content", "")
+        messages = payload.get("messages", [])
+        with generation(name="ollama.generate_structured", model=self._model, input=messages) as gen:
+            with httpx.Client(timeout=httpx.Timeout(300.0, connect=10.0)) as client:
+                response = client.post(url, json=payload)
+                response.raise_for_status()
+                data = response.json()
+                content = data.get("message", {}).get("content", "")
+                p = data.get("prompt_eval_count")
+                c = data.get("eval_count")
+                if p is not None or c is not None:
+                    prompt_t = p or 0
+                    comp_t = c or 0
+                    self.last_usage = {
+                        "prompt_tokens": prompt_t,
+                        "completion_tokens": comp_t,
+                        "total": prompt_t + comp_t,
+                        "estimated": False,
+                    }
+                else:
+                    comp_t = len(content) // 4
+                    prompt_t = sum(len(m.get("content", "")) for m in messages) // 4
+                    self.last_usage = {
+                        "prompt_tokens": prompt_t,
+                        "completion_tokens": comp_t,
+                        "total": prompt_t + comp_t,
+                        "estimated": True,
+                    }
+                gen.update(output=content, usage=self.last_usage)
+                return content
 
     def generate_structured(
         self,
@@ -250,12 +342,14 @@ class OllamaProvider(LLMProvider):
         )
 
 
+
 # ─── Groq Provider ───────────────────────────────────────────────────────────
 
 class GroqProvider(LLMProvider):
     """Cloud LLM provider via Groq API."""
 
     def __init__(self):
+        super().__init__()
         self._client = _get_shared_groq_client()
         self._model = GROQ_MODEL
         self._temperature = LLM_TEMPERATURE
@@ -282,89 +376,134 @@ class GroqProvider(LLMProvider):
         messages: list[dict],
         yield_reasoning: bool = False,
     ) -> Generator[Union[str, Tuple[str, str]], None, None]:
-        try:
-            response = self._client.chat.completions.create(
-                model=self._model,
-                messages=messages,
-                temperature=self._temperature,
-                max_tokens=self._max_tokens,
-                top_p=self._top_p,
-                stream=True,
-            )
-            in_think = False
-            buffer = ""
-            answer_chars_count = 0
-            accumulated_think_text = ""
+        t_start = time.time()
+        ttft = None
+        full_answer_text = ""
+        raw_usage = None
 
-            for chunk in response:
-                if not chunk.choices or len(chunk.choices) == 0:
-                    continue
-                delta = chunk.choices[0].delta
-                if not delta:
-                    continue
+        with generation(name="groq.chat", model=self._model, input=messages) as gen:
+            try:
+                response = self._client.chat.completions.create(
+                    model=self._model,
+                    messages=messages,
+                    temperature=self._temperature,
+                    max_tokens=self._max_tokens,
+                    top_p=self._top_p,
+                    stream=True,
+                )
+                in_think = False
+                buffer = ""
+                answer_chars_count = 0
+                accumulated_think_text = ""
 
-                # Handle explicit reasoning delta if provided by Groq API
-                reasoning = getattr(delta, "reasoning", None)
-                if reasoning and yield_reasoning:
-                    yield ("reasoning", reasoning)
+                for chunk in response:
+                    # Capture usage from chunk if available
+                    if getattr(chunk, "usage", None):
+                        raw_usage = chunk.usage
+                    elif getattr(chunk, "x_groq", None) and getattr(chunk.x_groq, "usage", None):
+                        raw_usage = chunk.x_groq.usage
 
-                content = getattr(delta, "content", None)
-                if content:
-                    buffer += content
-                    while buffer:
-                        if not in_think:
-                            if "<think>" in buffer:
-                                pre, post = buffer.split("<think>", 1)
-                                if pre:
-                                    yield ("token", pre) if yield_reasoning else pre
-                                    answer_chars_count += len(pre.strip())
-                                buffer = post
-                                in_think = True
-                            else:
-                                yield ("token", buffer) if yield_reasoning else buffer
-                                answer_chars_count += len(buffer.strip())
-                                buffer = ""
-                                break
-                        else:
-                            if "</think>" in buffer:
-                                think_part, post = buffer.split("</think>", 1)
-                                accumulated_think_text += think_part
-                                if think_part and yield_reasoning:
-                                    yield ("reasoning", think_part)
-                                buffer = post.lstrip("\n")
-                                in_think = False
-                            else:
-                                accumulated_think_text += buffer
-                                if yield_reasoning and buffer:
-                                    yield ("reasoning", buffer)
+                    if not chunk.choices or len(chunk.choices) == 0:
+                        continue
+                    delta = chunk.choices[0].delta
+                    if not delta:
+                        continue
+
+                    # Handle explicit reasoning delta if provided by Groq API
+                    reasoning = getattr(delta, "reasoning", None)
+                    if reasoning and yield_reasoning:
+                        if ttft is None:
+                            ttft = time.time() - t_start
+                        yield ("reasoning", reasoning)
+
+                    content = getattr(delta, "content", None)
+                    if content:
+                        if ttft is None:
+                            ttft = time.time() - t_start
+                        buffer += content
+                        while buffer:
+                            if not in_think:
+                                if "<think>" in buffer:
+                                    pre, post = buffer.split("<think>", 1)
+                                    if pre:
+                                        full_answer_text += pre
+                                        yield ("token", pre) if yield_reasoning else pre
+                                        answer_chars_count += len(pre.strip())
+                                    buffer = post
+                                    in_think = True
+                                else:
+                                    full_answer_text += buffer
+                                    yield ("token", buffer) if yield_reasoning else buffer
+                                    answer_chars_count += len(buffer.strip())
                                     buffer = ""
-                                break
+                                    break
+                            else:
+                                if "</think>" in buffer:
+                                    think_part, post = buffer.split("</think>", 1)
+                                    accumulated_think_text += think_part
+                                    if think_part and yield_reasoning:
+                                        yield ("reasoning", think_part)
+                                    buffer = post.lstrip("\n")
+                                    in_think = False
+                                else:
+                                    accumulated_think_text += buffer
+                                    if yield_reasoning and buffer:
+                                        yield ("reasoning", buffer)
+                                        buffer = ""
+                                    break
 
-            # Post-loop handling for residual buffer
-            if buffer:
-                if in_think:
-                    accumulated_think_text += buffer
-                    if yield_reasoning:
-                        yield ("reasoning", buffer)
+                # Post-loop handling for residual buffer
+                if buffer:
+                    if in_think:
+                        accumulated_think_text += buffer
+                        if yield_reasoning:
+                            yield ("reasoning", buffer)
+                    else:
+                        full_answer_text += buffer
+                        yield ("token", buffer) if yield_reasoning else buffer
+                        answer_chars_count += len(buffer.strip())
+
+                if raw_usage is not None:
+                    p = getattr(raw_usage, "prompt_tokens", 0) or 0
+                    c = getattr(raw_usage, "completion_tokens", 0) or 0
+                    t = getattr(raw_usage, "total_tokens", p + c) or (p + c)
+                    self.last_usage = {
+                        "prompt_tokens": p,
+                        "completion_tokens": c,
+                        "total": t,
+                        "estimated": False,
+                    }
                 else:
-                    yield ("token", buffer) if yield_reasoning else buffer
-                    answer_chars_count += len(buffer.strip())
+                    c = len(full_answer_text) // 4
+                    p = sum(len(m.get("content", "")) for m in messages) // 4
+                    self.last_usage = {
+                        "prompt_tokens": p,
+                        "completion_tokens": c,
+                        "total": p + c,
+                        "estimated": True,
+                    }
 
-        except groq.AuthenticationError as e:
-            log_error("GROQ", "Authentication error", e)
-            raise RuntimeError("Groq API Authentication Error: Invalid API key provided.") from e
-        except groq.RateLimitError as e:
-            log_error("GROQ", "Rate limit error", e)
-            raise RuntimeError("Groq API Rate Limit Exceeded: Please wait a moment and try again.") from e
-        except groq.APIConnectionError as e:
-            log_error("GROQ", "Connection error", e)
-            raise RuntimeError("Groq API Network Error: Could not connect to Groq cloud servers.") from e
-        except groq.APITimeoutError as e:
-            log_error("GROQ", "Timeout error", e)
-            raise RuntimeError("Groq API Timeout: Request to Groq cloud timed out.") from e
-        except Exception as e:
-            log_error("GROQ", "Unexpected error in streaming", e)
-            raise RuntimeError(f"LLM Provider Error: {str(e)}") from e
+                gen.update(
+                    output=full_answer_text,
+                    usage=self.last_usage,
+                    metadata={"time_to_first_token_sec": round(ttft, 4)} if ttft else None,
+                )
+
+            except groq.AuthenticationError as e:
+                log_error("GROQ", "Authentication error", e)
+                raise RuntimeError("Groq API Authentication Error: Invalid API key provided.") from e
+            except groq.RateLimitError as e:
+                log_error("GROQ", "Rate limit error", e)
+                raise RuntimeError("Groq API Rate Limit Exceeded: Please wait a moment and try again.") from e
+            except groq.APIConnectionError as e:
+                log_error("GROQ", "Connection error", e)
+                raise RuntimeError("Groq API Network Error: Could not connect to Groq cloud servers.") from e
+            except groq.APITimeoutError as e:
+                log_error("GROQ", "Timeout error", e)
+                raise RuntimeError("Groq API Timeout: Request to Groq cloud timed out.") from e
+            except Exception as e:
+                log_error("GROQ", "Unexpected error in streaming", e)
+                raise RuntimeError(f"LLM Provider Error: {str(e)}") from e
 
     @retry_with_backoff(retries=3, backoff_factor=1.5)
     def _sync_chat(
@@ -372,51 +511,104 @@ class GroqProvider(LLMProvider):
         messages: list[dict],
         yield_reasoning: bool = False,
     ) -> Union[str, Tuple[str, Optional[str]]]:
-        try:
-            response = self._client.chat.completions.create(
-                model=self._model,
-                messages=messages,
-                temperature=self._temperature,
-                max_tokens=self._max_tokens,
-                top_p=self._top_p,
-            )
-            if response.choices and len(response.choices) > 0:
-                content = response.choices[0].message.content
-                if content is not None:
-                    import re
-                    reasoning_str = None
-                    think_match = re.search(r"<think>(.*?)</think>", content, flags=re.DOTALL)
-                    if think_match:
-                        reasoning_str = think_match.group(1).strip()
-                    clean_content = re.sub(r"<think>.*?</think>", "", content, flags=re.DOTALL).strip()
-                    if not clean_content and content.strip():
-                        clean_content = re.sub(r"</?think>", "", content, flags=re.DOTALL).strip()
-                    if yield_reasoning:
-                        return clean_content, reasoning_str
-                    return clean_content
-            fallback = "I apologize, but the model returned an empty response."
-            return (fallback, None) if yield_reasoning else fallback
-        except Exception as e:
-            log_error("GROQ", "Error in sync chat", e)
-            raise RuntimeError(f"Groq API Error: {str(e)}") from e
+        with generation(name="groq.chat", model=self._model, input=messages) as gen:
+            try:
+                response = self._client.chat.completions.create(
+                    model=self._model,
+                    messages=messages,
+                    temperature=self._temperature,
+                    max_tokens=self._max_tokens,
+                    top_p=self._top_p,
+                )
+                raw_usage = getattr(response, "usage", None)
+                if response.choices and len(response.choices) > 0:
+                    content = response.choices[0].message.content
+                    if content is not None:
+                        import re
+                        reasoning_str = None
+                        think_match = re.search(r"<think>(.*?)</think>", content, flags=re.DOTALL)
+                        if think_match:
+                            reasoning_str = think_match.group(1).strip()
+                        clean_content = re.sub(r"<think>.*?</think>", "", content, flags=re.DOTALL).strip()
+                        if not clean_content and content.strip():
+                            clean_content = re.sub(r"</?think>", "", content, flags=re.DOTALL).strip()
+
+                        if raw_usage is not None:
+                            p = getattr(raw_usage, "prompt_tokens", 0) or 0
+                            c = getattr(raw_usage, "completion_tokens", 0) or 0
+                            t = getattr(raw_usage, "total_tokens", p + c) or (p + c)
+                            self.last_usage = {
+                                "prompt_tokens": p,
+                                "completion_tokens": c,
+                                "total": t,
+                                "estimated": False,
+                            }
+                        else:
+                            c = len(clean_content) // 4
+                            p = sum(len(m.get("content", "")) for m in messages) // 4
+                            self.last_usage = {
+                                "prompt_tokens": p,
+                                "completion_tokens": c,
+                                "total": p + c,
+                                "estimated": True,
+                            }
+
+                        gen.update(output=clean_content, usage=self.last_usage)
+                        if yield_reasoning:
+                            return clean_content, reasoning_str
+                        return clean_content
+
+                fallback = "I apologize, but the model returned an empty response."
+                self.last_usage = {"prompt_tokens": 0, "completion_tokens": 0, "total": 0, "estimated": True}
+                gen.update(output=fallback, usage=self.last_usage)
+                return (fallback, None) if yield_reasoning else fallback
+            except Exception as e:
+                log_error("GROQ", "Error in sync chat", e)
+                raise RuntimeError(f"Groq API Error: {str(e)}") from e
 
     @retry_with_backoff(retries=3, backoff_factor=1.5)
     def _call_structured_groq(self, messages: list[dict]) -> str:
-        try:
-            response = self._client.chat.completions.create(
-                model=self._model,
-                messages=messages,
-                temperature=0.0,
-                max_tokens=self._max_tokens,
-                top_p=self._top_p,
-                response_format={"type": "json_object"},
-            )
-            if response.choices and len(response.choices) > 0:
-                return response.choices[0].message.content or ""
-            return ""
-        except Exception as e:
-            log_error("GROQ", "Error in structured chat completion", e)
-            raise RuntimeError(f"Groq structured API error: {str(e)}") from e
+        with generation(name="groq.generate_structured", model=self._model, input=messages) as gen:
+            try:
+                response = self._client.chat.completions.create(
+                    model=self._model,
+                    messages=messages,
+                    temperature=0.0,
+                    max_tokens=self._max_tokens,
+                    top_p=self._top_p,
+                    response_format={"type": "json_object"},
+                )
+                raw_usage = getattr(response, "usage", None)
+                content = ""
+                if response.choices and len(response.choices) > 0:
+                    content = response.choices[0].message.content or ""
+
+                if raw_usage is not None:
+                    p = getattr(raw_usage, "prompt_tokens", 0) or 0
+                    c = getattr(raw_usage, "completion_tokens", 0) or 0
+                    t = getattr(raw_usage, "total_tokens", p + c) or (p + c)
+                    self.last_usage = {
+                        "prompt_tokens": p,
+                        "completion_tokens": c,
+                        "total": t,
+                        "estimated": False,
+                    }
+                else:
+                    c = len(content) // 4
+                    p = sum(len(m.get("content", "")) for m in messages) // 4
+                    self.last_usage = {
+                        "prompt_tokens": p,
+                        "completion_tokens": c,
+                        "total": p + c,
+                        "estimated": True,
+                    }
+
+                gen.update(output=content, usage=self.last_usage)
+                return content
+            except Exception as e:
+                log_error("GROQ", "Error in structured chat completion", e)
+                raise RuntimeError(f"Groq structured API error: {str(e)}") from e
+
 
     def generate_structured(
         self,

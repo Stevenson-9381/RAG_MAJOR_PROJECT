@@ -3,3 +3,4 @@
 -r requirements.txt
 filelock>=3.13.0
 langgraph==0.2.76
+langfuse==4.17.0

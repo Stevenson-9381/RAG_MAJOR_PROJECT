@@ -2,7 +2,8 @@
 src/agent/nodes.py — LangGraph Node Definitions
 ────────────────────────────────────────────────
 Individual node functions for the document agent.
-Each node emits step start/end events via config['configurable']['emit'].
+Each node emits step start/end events via config['configurable']['emit']
+and records an observability span via Langfuse.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from src.agent.state import AgentState
 from src.config import RERANK_MIN_SCORE
 from src.llm_provider import get_provider
 from src.logger import get_logger
+from src.observability import span
 from src.query_rewriter import rewrite_query
 from src.retriever import format_sources, retrieve_and_rerank
 from src.tools.schemas import SummarizeInput
@@ -45,291 +47,320 @@ def _get_emit_and_provider(config: Any, state: AgentState):
 
 def router_node(state: AgentState, config: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Route user request to search_docs, list_docs, summarize_doc, or direct_reply."""
-    emit, provider = _get_emit_and_provider(config, state)
-    emit({"type": "step", "node": "router", "status": "start"})
+    with span("router", input={"question": state.get("question")}) as sp:
+        emit, provider = _get_emit_and_provider(config, state)
+        emit({"type": "step", "node": "router", "status": "start"})
 
-    # Fetch available document filenames for this user
-    user_id = state["user_id"]
-    try:
-        user_docs = document_store.get_all_documents(user_id)
-        filenames = [d["filename"] for d in user_docs]
-    except Exception:
-        filenames = []
+        # Fetch available document filenames for this user
+        user_id = state["user_id"]
+        try:
+            user_docs = document_store.get_all_documents(user_id)
+            filenames = [d["filename"] for d in user_docs]
+        except Exception:
+            filenames = []
 
-    prompt = build_router_system_prompt(filenames)
-    messages = [
-        {"role": "system", "content": prompt},
-        {"role": "user", "content": state["question"]},
-    ]
+        prompt = build_router_system_prompt(filenames)
+        messages = [
+            {"role": "system", "content": prompt},
+            {"role": "user", "content": state["question"]},
+        ]
 
-    action = "search_docs"
-    action_args = {}
-    try:
-        decision: RouterDecision = provider.generate_structured(messages, RouterDecision)
-        action = decision.action
-        action_args = {"filename": decision.filename, "reason": decision.reason}
-    except Exception as e:
-        logger.warning(f"Router decision failed: {e}. Defaulting to search_docs.")
         action = "search_docs"
-        action_args = {"reason": "fallback_on_error"}
+        action_args = {}
+        try:
+            decision: RouterDecision = provider.generate_structured(messages, RouterDecision)
+            action = decision.action
+            action_args = {"filename": decision.filename, "reason": decision.reason}
+        except Exception as e:
+            logger.warning(f"Router decision failed: {e}. Defaulting to search_docs.")
+            action = "search_docs"
+            action_args = {"reason": "fallback_on_error"}
 
-    emit({"type": "step", "node": "router", "status": "end", "detail": f"Routed to {action}"})
-    return {"action": action, "action_args": action_args}
+        emit({"type": "step", "node": "router", "status": "end", "detail": f"Routed to {action}"})
+        sp.update(
+            output={"action": action, "action_args": action_args},
+            metadata={"decision": action},
+        )
+        return {"action": action, "action_args": action_args}
 
 
 # ─── 2. Retrieve Node ────────────────────────────────────────────────────────
 
 def retrieve_node(state: AgentState, config: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Execute hybrid retrieval + CrossEncoder reranking."""
-    emit, _ = _get_emit_and_provider(config, state)
-    emit({"type": "step", "node": "retrieve", "status": "start"})
+    with span("retrieve", input={"question": state.get("question")}) as sp:
+        emit, _ = _get_emit_and_provider(config, state)
+        emit({"type": "step", "node": "retrieve", "status": "start"})
 
-    queries = None
-    if state.get("rewritten_queries"):
-        queries = [state["question"]] + state["rewritten_queries"]
+        queries = None
+        if state.get("rewritten_queries"):
+            queries = [state["question"]] + state["rewritten_queries"]
 
-    try:
-        docs = retrieve_and_rerank(state["question"], state["user_id"], queries=queries)
-    except Exception as e:
-        logger.warning(f"Retrieval error: {e}")
-        docs = []
+        try:
+            docs = retrieve_and_rerank(state["question"], state["user_id"], queries=queries)
+        except Exception as e:
+            logger.warning(f"Retrieval error: {e}")
+            docs = []
 
-    sources = format_sources(docs)
-    emit({"type": "step", "node": "retrieve", "status": "end", "detail": f"Retrieved {len(docs)} chunks"})
-    return {"hits": docs, "sources": sources}
+        sources = format_sources(docs)
+        emit({"type": "step", "node": "retrieve", "status": "end", "detail": f"Retrieved {len(docs)} chunks"})
+        sp.update(
+            output={"hit_count": len(docs), "sources_count": len(sources)},
+            metadata={"hit_count": len(docs)},
+        )
+        return {"hits": docs, "sources": sources}
 
 
 # ─── 3. Grade Documents Node ─────────────────────────────────────────────────
 
 def grade_documents_node(state: AgentState, config: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Grade relevance of retrieved chunks via score threshold and optional LLM grader."""
-    emit, provider = _get_emit_and_provider(config, state)
-    emit({"type": "step", "node": "grade_documents", "status": "start"})
-
     hits = state.get("hits") or []
     top_score = hits[0].metadata.get("relevance_score") if hits else None
-    gate_passed = (top_score is not None and top_score >= RERANK_MIN_SCORE)
+    with span("grade_documents", input={"hits_count": len(hits), "top_score": top_score}) as sp:
+        emit, provider = _get_emit_and_provider(config, state)
+        emit({"type": "step", "node": "grade_documents", "status": "start"})
 
-    llm_grader_enabled = os.getenv("AGENT_LLM_GRADER", "false").lower() in ("true", "1", "yes")
-    relevant = gate_passed
+        gate_passed = (top_score is not None and top_score >= RERANK_MIN_SCORE)
+        llm_grader_enabled = os.getenv("AGENT_LLM_GRADER", "false").lower() in ("true", "1", "yes")
+        relevant = gate_passed
 
-    if llm_grader_enabled and gate_passed and hits:
-        chunks_text = "\n---\n".join(d.page_content[:300] for d in hits[:3])
-        messages = [
-            {
-                "role": "system",
-                "content": (
-                    "You are a relevance grader. Evaluate if the retrieved document chunks are relevant "
-                    "to answering the user's question. Return relevant=true if relevant, else false."
-                ),
-            },
-            {"role": "user", "content": f"Question: {state['question']}\n\nChunks:\n{chunks_text}"},
-        ]
-        try:
-            grade_res: RelevanceGrade = provider.generate_structured(messages, RelevanceGrade)
-            relevant = gate_passed and grade_res.relevant
-        except Exception as e:
-            logger.warning(f"LLM grader failed: {e}. Falling back to deterministic gate.")
-            relevant = gate_passed
+        if llm_grader_enabled and gate_passed and hits:
+            chunks_text = "\n---\n".join(d.page_content[:300] for d in hits[:3])
+            messages = [
+                {
+                    "role": "system",
+                    "content": (
+                        "You are a relevance grader. Evaluate if the retrieved document chunks are relevant "
+                        "to answering the user's question. Return relevant=true if relevant, else false."
+                    ),
+                },
+                {"role": "user", "content": f"Question: {state['question']}\n\nChunks:\n{chunks_text}"},
+            ]
+            try:
+                grade_res: RelevanceGrade = provider.generate_structured(messages, RelevanceGrade)
+                relevant = gate_passed and grade_res.relevant
+            except Exception as e:
+                logger.warning(f"LLM grader failed: {e}. Falling back to deterministic gate.")
+                relevant = gate_passed
 
-    emit({
-        "type": "step",
-        "node": "grade_documents",
-        "status": "end",
-        "detail": f"Relevant: {relevant} (score={top_score})",
-    })
-    return {"relevant": relevant}
+        emit({
+            "type": "step",
+            "node": "grade_documents",
+            "status": "end",
+            "detail": f"Relevant: {relevant} (score={top_score})",
+        })
+        sp.update(
+            output={"relevant": relevant, "top_score": top_score},
+            metadata={"top_score": top_score if top_score is not None else 0.0},
+        )
+        return {"relevant": relevant}
 
 
 # ─── 4. Rewrite Query Node ───────────────────────────────────────────────────
 
 def rewrite_query_node(state: AgentState, config: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Expand query with alternative phrasings."""
-    emit, provider = _get_emit_and_provider(config, state)
-    emit({"type": "step", "node": "rewrite_query", "status": "start"})
+    with span("rewrite_query", input={"question": state.get("question")}) as sp:
+        emit, provider = _get_emit_and_provider(config, state)
+        emit({"type": "step", "node": "rewrite_query", "status": "start"})
 
-    all_rewrites = rewrite_query(state["question"], provider)
-    alternatives = [q for q in all_rewrites if q.strip().lower() != state["question"].strip().lower()]
-    rewrites_used = state.get("rewrites_used", 0) + 1
+        all_rewrites = rewrite_query(state["question"], provider)
+        alternatives = [q for q in all_rewrites if q.strip().lower() != state["question"].strip().lower()]
+        rewrites_used = state.get("rewrites_used", 0) + 1
 
-    emit({
-        "type": "step",
-        "node": "rewrite_query",
-        "status": "end",
-        "detail": f"Generated {len(alternatives)} query rewrites",
-    })
-    return {"rewritten_queries": alternatives, "rewrites_used": rewrites_used}
+        emit({
+            "type": "step",
+            "node": "rewrite_query",
+            "status": "end",
+            "detail": f"Generated {len(alternatives)} query rewrites",
+        })
+        sp.update(output={"rewrites": alternatives, "rewrites_used": rewrites_used})
+        return {"rewritten_queries": alternatives, "rewrites_used": rewrites_used}
 
 
 # ─── 5. Answer Node ──────────────────────────────────────────────────────────
 
 def answer_node(state: AgentState, config: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Generate and stream final answer tokens."""
-    emit, provider = _get_emit_and_provider(config, state)
-    emit({"type": "step", "node": "answer", "status": "start"})
+    with span("answer", input={"question": state.get("question"), "hits_count": len(state.get("hits", []))}) as sp:
+        emit, provider = _get_emit_and_provider(config, state)
+        emit({"type": "step", "node": "answer", "status": "start"})
 
-    context_parts = []
-    for i, doc in enumerate(state.get("hits", []), 1):
-        src = doc.metadata.get("source", "unknown")
-        page = doc.metadata.get("page", 0) + 1
-        context_parts.append(f"[Source {i}: {src}, Page {page}]\n{doc.page_content}")
-    context = "\n\n".join(context_parts)
+        context_parts = []
+        for i, doc in enumerate(state.get("hits", []), 1):
+            src = doc.metadata.get("source", "unknown")
+            page = doc.metadata.get("page", 0) + 1
+            context_parts.append(f"[Source {i}: {src}, Page {page}]\n{doc.page_content}")
+        context = "\n\n".join(context_parts)
 
-    messages = _build_messages(state["question"], context, state.get("history", []))
+        messages = _build_messages(state["question"], context, state.get("history", []))
 
-    full_answer = ""
-    for item in provider.chat(messages, stream=True, yield_reasoning=True):
-        if isinstance(item, tuple):
-            event_type, text = item
-            if event_type == "reasoning":
-                emit({"type": "reasoning", "content": text})
+        full_answer = ""
+        for item in provider.chat(messages, stream=True, yield_reasoning=True):
+            if isinstance(item, tuple):
+                event_type, text = item
+                if event_type == "reasoning":
+                    emit({"type": "reasoning", "content": text})
+                else:
+                    full_answer += text
+                    emit({"type": "token", "content": text})
             else:
-                full_answer += text
-                emit({"type": "token", "content": text})
-        else:
-            full_answer += item
-            emit({"type": "token", "content": item})
+                full_answer += item
+                emit({"type": "token", "content": item})
 
-    emit({"type": "step", "node": "answer", "status": "end", "detail": f"Answer length: {len(full_answer)} chars"})
-    return {"answer": full_answer}
+        emit({"type": "step", "node": "answer", "status": "end", "detail": f"Answer length: {len(full_answer)} chars"})
+        sp.update(output=full_answer)
+        return {"answer": full_answer}
 
 
 # ─── 6. Self-Check Node ──────────────────────────────────────────────────────
 
 def self_check_node(state: AgentState, config: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Verify factual grounding of generated answer against retrieved chunks."""
-    emit, provider = _get_emit_and_provider(config, state)
-    emit({"type": "step", "node": "self_check", "status": "start"})
+    with span("self_check", input={"answer": state.get("answer", "")}) as sp:
+        emit, provider = _get_emit_and_provider(config, state)
+        emit({"type": "step", "node": "self_check", "status": "start"})
 
-    chunks_text = "\n\n".join(d.page_content for d in state.get("hits", [])[:4])
-    verify_messages = [
-        {
-            "role": "system",
-            "content": (
-                "You are a factual grounding verifier. Verify whether every factual statement in the answer "
-                "is supported by the retrieved document chunks. Return grounded=true if fully grounded, "
-                "otherwise grounded=false and list unsupported claims."
-            ),
-        },
-        {"role": "user", "content": f"Chunks:\n{chunks_text}\n\nAnswer:\n{state['answer']}"},
-    ]
+        chunks_text = "\n\n".join(d.page_content for d in state.get("hits", [])[:4])
+        verify_messages = [
+            {
+                "role": "system",
+                "content": (
+                    "You are a factual grounding verifier. Verify whether every factual statement in the answer "
+                    "is supported by the retrieved document chunks. Return grounded=true if fully grounded, "
+                    "otherwise grounded=false and list unsupported claims."
+                ),
+            },
+            {"role": "user", "content": f"Chunks:\n{chunks_text}\n\nAnswer:\n{state['answer']}"},
+        ]
 
-    try:
-        res: Verification = provider.generate_structured(verify_messages, Verification)
-        v_dict = {"grounded": res.grounded, "unsupported_claims": res.unsupported_claims}
-    except Exception as e:
-        logger.warning(f"Verification call failed: {e}")
-        v_dict = {"grounded": None, "unsupported_claims": []}
+        try:
+            res: Verification = provider.generate_structured(verify_messages, Verification)
+            v_dict = {"grounded": res.grounded, "unsupported_claims": res.unsupported_claims}
+        except Exception as e:
+            logger.warning(f"Verification call failed: {e}")
+            v_dict = {"grounded": None, "unsupported_claims": []}
 
-    emit({
-        "type": "verification",
-        "grounded": v_dict["grounded"],
-        "unsupported_claims": v_dict["unsupported_claims"],
-    })
-    emit({"type": "step", "node": "self_check", "status": "end", "detail": f"Grounded: {v_dict['grounded']}"})
-    return {"verification": v_dict}
+        emit({
+            "type": "verification",
+            "grounded": v_dict["grounded"],
+            "unsupported_claims": v_dict["unsupported_claims"],
+        })
+        emit({"type": "step", "node": "self_check", "status": "end", "detail": f"Grounded: {v_dict['grounded']}"})
+        sp.update(output=v_dict)
+        return {"verification": v_dict}
 
 
 # ─── 7. Refuse Node ──────────────────────────────────────────────────────────
 
 def refuse_node(state: AgentState, config: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Emit deterministic refusal when document context is irrelevant."""
-    emit, _ = _get_emit_and_provider(config, state)
-    emit({"type": "step", "node": "refuse", "status": "start"})
+    with span("refuse", input={"question": state.get("question")}) as sp:
+        emit, _ = _get_emit_and_provider(config, state)
+        emit({"type": "step", "node": "refuse", "status": "start"})
 
-    emit({"type": "token", "content": REFUSAL_TEXT})
-    emit({"type": "step", "node": "refuse", "status": "end", "detail": "Emitted refusal"})
-    return {"answer": REFUSAL_TEXT, "sources": [], "hits": []}
+        emit({"type": "token", "content": REFUSAL_TEXT})
+        emit({"type": "step", "node": "refuse", "status": "end", "detail": "Emitted refusal"})
+        sp.update(output=REFUSAL_TEXT)
+        return {"answer": REFUSAL_TEXT, "sources": [], "hits": []}
 
 
 # ─── 8. List Docs Node ───────────────────────────────────────────────────────
 
 def list_docs_node(state: AgentState, config: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """List all documents registered in user library as formatted markdown."""
-    emit, _ = _get_emit_and_provider(config, state)
-    emit({"type": "step", "node": "list_docs_node", "status": "start"})
+    with span("list_docs_node", input={"user_id": state.get("user_id")}) as sp:
+        emit, _ = _get_emit_and_provider(config, state)
+        emit({"type": "step", "node": "list_docs_node", "status": "start"})
 
-    docs_out = list_docs(state["user_id"])
-    if not docs_out.documents:
-        answer = "Your document library is currently empty. Please upload a file to begin asking questions."
-    else:
-        lines = [f"You have {docs_out.total} document(s) in your library:\n"]
-        for d in docs_out.documents:
-            lines.append(f"- **{d.filename}** ({d.pages} pages, {d.chunks} chunks, {d.size_kb:.1f} KB)")
-        answer = "\n".join(lines)
+        docs_out = list_docs(state["user_id"])
+        if not docs_out.documents:
+            answer = "Your document library is currently empty. Please upload a file to begin asking questions."
+        else:
+            lines = [f"You have {docs_out.total} document(s) in your library:\n"]
+            for d in docs_out.documents:
+                lines.append(f"- **{d.filename}** ({d.pages} pages, {d.chunks} chunks, {d.size_kb:.1f} KB)")
+            answer = "\n".join(lines)
 
-    emit({"type": "token", "content": answer})
-    emit({"type": "step", "node": "list_docs_node", "status": "end", "detail": f"Listed {docs_out.total} docs"})
-    return {"answer": answer, "sources": []}
+        emit({"type": "token", "content": answer})
+        emit({"type": "step", "node": "list_docs_node", "status": "end", "detail": f"Listed {docs_out.total} docs"})
+        sp.update(output=answer)
+        return {"answer": answer, "sources": []}
 
 
 # ─── 9. Summarize Node ───────────────────────────────────────────────────────
 
 def summarize_node(state: AgentState, config: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Summarize named document or provide library filenames if not found."""
-    emit, _ = _get_emit_and_provider(config, state)
-    emit({"type": "step", "node": "summarize_node", "status": "start"})
+    with span("summarize_node", input={"action_args": state.get("action_args")}) as sp:
+        emit, _ = _get_emit_and_provider(config, state)
+        emit({"type": "step", "node": "summarize_node", "status": "start"})
 
-    docs_out = list_docs(state["user_id"])
-    all_filenames = [d.filename for d in docs_out.documents]
-    requested_file = (state.get("action_args") or {}).get("filename")
+        docs_out = list_docs(state["user_id"])
+        all_filenames = [d.filename for d in docs_out.documents]
+        requested_file = (state.get("action_args") or {}).get("filename")
 
-    matched_name = None
-    if requested_file:
-        for f in all_filenames:
-            if f.lower() == requested_file.strip().lower():
-                matched_name = f
-                break
+        matched_name = None
+        if requested_file:
+            for f in all_filenames:
+                if f.lower() == requested_file.strip().lower():
+                    matched_name = f
+                    break
 
-    if not matched_name:
-        if all_filenames:
-            avail = ", ".join(f"'{f}'" for f in all_filenames)
-            answer = f"I couldn't find '{requested_file}' in your library. Available documents are: {avail}."
-        else:
-            answer = "Your document library is empty. Please upload a file first to summarize."
+        if not matched_name:
+            if all_filenames:
+                avail = ", ".join(f"'{f}'" for f in all_filenames)
+                answer = f"I couldn't find '{requested_file}' in your library. Available documents are: {avail}."
+            else:
+                answer = "Your document library is empty. Please upload a file first to summarize."
+            emit({"type": "token", "content": answer})
+            emit({"type": "step", "node": "summarize_node", "status": "end", "detail": "Filename not found"})
+            sp.update(output=answer)
+            return {"answer": answer, "sources": []}
+
+        try:
+            sum_out = summarize_doc(state["user_id"], SummarizeInput(filename=matched_name))
+            answer = sum_out.summary
+        except Exception as e:
+            logger.warning(f"Error in summarize_doc: {e}")
+            answer = f"Could not summarize '{matched_name}': {e}"
+
         emit({"type": "token", "content": answer})
-        emit({"type": "step", "node": "summarize_node", "status": "end", "detail": "Filename not found"})
-        return {"answer": answer, "sources": []}
-
-    try:
-        sum_out = summarize_doc(state["user_id"], SummarizeInput(filename=matched_name))
-        answer = sum_out.summary
-    except Exception as e:
-        logger.warning(f"Error in summarize_doc: {e}")
-        answer = f"Could not summarize '{matched_name}': {e}"
-
-    emit({"type": "token", "content": answer})
-    emit({"type": "step", "node": "summarize_node", "status": "end", "detail": f"Summarized '{matched_name}'"})
-    return {"answer": answer, "sources": [{"file": matched_name, "page": 1, "preview": answer[:300]}]}
+        emit({"type": "step", "node": "summarize_node", "status": "end", "detail": f"Summarized '{matched_name}'"})
+        sp.update(output=answer)
+        return {"answer": answer, "sources": [{"file": matched_name, "page": 1, "preview": answer[:300]}]}
 
 
 # ─── 10. Direct Reply Node ───────────────────────────────────────────────────
 
 def direct_reply_node(state: AgentState, config: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Generate friendly short response for greetings without making document claims."""
-    emit, provider = _get_emit_and_provider(config, state)
-    emit({"type": "step", "node": "direct_reply_node", "status": "start"})
+    with span("direct_reply_node", input={"question": state.get("question")}) as sp:
+        emit, provider = _get_emit_and_provider(config, state)
+        emit({"type": "step", "node": "direct_reply_node", "status": "start"})
 
-    prompt = [
-        {
-            "role": "system",
-            "content": (
-                "You are a polite, helpful document assistant. Provide a brief, friendly reply "
-                "(maximum 2 sentences). Do NOT make any claims about documents or facts."
-            ),
-        },
-        {"role": "user", "content": state["question"]},
-    ]
+        prompt = [
+            {
+                "role": "system",
+                "content": (
+                    "You are a polite, helpful document assistant. Provide a brief, friendly reply "
+                    "(maximum 2 sentences). Do NOT make any claims about documents or facts."
+                ),
+            },
+            {"role": "user", "content": state["question"]},
+        ]
 
-    try:
-        reply = provider.chat(prompt, stream=False)
-        if isinstance(reply, tuple):
-            reply = reply[0]
-        answer = str(reply).strip()
-    except Exception as e:
-        logger.warning(f"Direct reply generation error: {e}")
-        answer = "Hello! How can I help you with your documents today?"
+        try:
+            reply = provider.chat(prompt, stream=False)
+            if isinstance(reply, tuple):
+                reply = reply[0]
+            answer = str(reply).strip()
+        except Exception as e:
+            logger.warning(f"Direct reply generation error: {e}")
+            answer = "Hello! How can I help you with your documents today?"
 
-    emit({"type": "token", "content": answer})
-    emit({"type": "step", "node": "direct_reply_node", "status": "end", "detail": "Direct reply sent"})
-    return {"answer": answer, "sources": []}
+        emit({"type": "token", "content": answer})
+        emit({"type": "step", "node": "direct_reply_node", "status": "end", "detail": "Direct reply sent"})
+        sp.update(output=answer)
+        return {"answer": answer, "sources": []}

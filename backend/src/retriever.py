@@ -29,6 +29,8 @@ from src.config import (
     BM25_WEIGHT, FAISS_WEIGHT, RERANKING_ENABLED,
 )
 from src.logger import get_logger, log_event, Timer
+from src.observability import span
+
 
 logger = get_logger("RETRIEVER")
 
@@ -156,30 +158,46 @@ def retrieve_with_rewritten_queries(queries: List[str], user_id: str) -> List[Do
 
 def retrieve_and_rerank(query: str, user_id: str, queries: Optional[List[str]] = None) -> List[Document]:
     """Full RAG retrieval pipeline: fetch candidates -> deduplicate -> rerank -> return top K."""
-    t0 = time.time()
-    if queries and len(queries) > 1:
-        docs = retrieve_with_rewritten_queries(queries, user_id)
-    else:
-        retriever = get_hybrid_retriever(user_id)
-        docs = retriever.invoke(query)
-        # Deduplicate single-query docs
-        seen = set()
-        deduped = []
-        for d in docs:
-            h = hashlib.sha256(d.page_content.strip().encode("utf-8")).hexdigest()
-            if h not in seen:
-                seen.add(h)
-                deduped.append(d)
-        docs = deduped
+    with span("retrieval", input={"query": query, "queries": queries}) as ret_span:
+        t0 = time.time()
+        if queries and len(queries) > 1:
+            docs = retrieve_with_rewritten_queries(queries, user_id)
+        else:
+            retriever = get_hybrid_retriever(user_id)
+            docs = retriever.invoke(query)
+            # Deduplicate single-query docs
+            seen = set()
+            deduped = []
+            for d in docs:
+                h = hashlib.sha256(d.page_content.strip().encode("utf-8")).hexdigest()
+                if h not in seen:
+                    seen.add(h)
+                    deduped.append(d)
+            docs = deduped
 
-    if not RERANKING_ENABLED:
-        logger.info(f"Reranking disabled -- returning top {len(docs)} docs directly")
-        return docs[:FINAL_CONTEXT_K]
+        candidate_count = len(docs)
 
-    ranked = rerank(query, docs)
-    elapsed = round((time.time() - t0) * 1000, 1)
-    logger.info(f"Retrieval & reranking completed in {elapsed}ms: returning {len(ranked)} docs")
-    return [doc for doc, _score in ranked]
+        if not RERANKING_ENABLED:
+            logger.info(f"Reranking disabled -- returning top {len(docs)} docs directly")
+            final_docs = docs[:FINAL_CONTEXT_K]
+            ret_span.update(
+                output={"returned_count": len(final_docs), "candidate_count": candidate_count},
+                metadata={"candidate_count": candidate_count, "rerank_latency_ms": 0.0},
+            )
+            return final_docs
+
+        t_rerank = time.time()
+        ranked = rerank(query, docs)
+        rerank_ms = round((time.time() - t_rerank) * 1000, 1)
+        elapsed = round((time.time() - t0) * 1000, 1)
+        logger.info(f"Retrieval & reranking completed in {elapsed}ms: returning {len(ranked)} docs")
+
+        ret_span.update(
+            output={"returned_count": len(ranked), "candidate_count": candidate_count},
+            metadata={"candidate_count": candidate_count, "rerank_latency_ms": rerank_ms},
+        )
+        return [doc for doc, _score in ranked]
+
 
 
 def build_qa_chain(user_id: str) -> RetrievalQA:

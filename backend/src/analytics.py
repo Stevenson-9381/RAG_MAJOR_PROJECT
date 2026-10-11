@@ -208,12 +208,14 @@ def get_analytics_summary(user_id: str) -> dict:
         (user_id,),
     ).fetchone()[0]
 
-    # Total questions & avg latency
+    # Total questions, avg latency & real token totals
     stats = conn.execute(
         """
         SELECT
             COUNT(m.id) as total_messages,
-            AVG(m.latency_seconds) as avg_latency
+            AVG(m.latency_seconds) as avg_latency,
+            SUM(m.prompt_tokens) as total_prompt_tokens,
+            SUM(m.completion_tokens) as total_completion_tokens
         FROM messages m
         JOIN conversations c ON m.conversation_id = c.id
         WHERE c.user_id = ? AND m.role = 'assistant'
@@ -223,13 +225,20 @@ def get_analytics_summary(user_id: str) -> dict:
 
     total_answers = stats["total_messages"] or 0
     avg_latency = round(stats["avg_latency"], 2) if stats["avg_latency"] else 0.0
+    total_prompt = int(stats["total_prompt_tokens"]) if stats["total_prompt_tokens"] is not None else 0
+    total_completion = int(stats["total_completion_tokens"]) if stats["total_completion_tokens"] is not None else 0
+    total_tokens = total_prompt + total_completion
 
     return {
         "total_conversations": conv_count,
         "total_answers": total_answers,
         "avg_latency_seconds": avg_latency,
+        "total_prompt_tokens": total_prompt,
+        "total_completion_tokens": total_completion,
+        "total_tokens": total_tokens,
         "top_questions": get_top_questions(user_id, limit=10),
         "most_cited_documents": get_most_cited_documents(user_id, limit=10),
         "usage_over_time": get_usage_over_time(user_id, days=14),
         "provider_split": get_provider_split(user_id),
     }
+

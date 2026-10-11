@@ -98,6 +98,8 @@ def init_db() -> None:
             sources_json      TEXT,
             llm_provider_used TEXT,
             latency_seconds   REAL,
+            prompt_tokens     INTEGER,
+            completion_tokens INTEGER,
             created_at        TEXT NOT NULL,
             FOREIGN KEY (conversation_id) REFERENCES conversations(id)
                 ON DELETE CASCADE
@@ -107,15 +109,29 @@ def init_db() -> None:
             ON messages(conversation_id);
     """)
 
-    # Migration check for existing databases missing latency_seconds column
+    # Migration check for existing databases missing latency_seconds / token columns
     cursor = conn.cursor()
     cursor.execute("PRAGMA table_info(messages)")
     columns = [col[1] for col in cursor.fetchall()]
     if "latency_seconds" not in columns:
-        conn.execute("ALTER TABLE messages ADD COLUMN latency_seconds REAL")
+        try:
+            conn.execute("ALTER TABLE messages ADD COLUMN latency_seconds REAL")
+        except sqlite3.OperationalError:
+            pass
+    if "prompt_tokens" not in columns:
+        try:
+            conn.execute("ALTER TABLE messages ADD COLUMN prompt_tokens INTEGER")
+        except sqlite3.OperationalError:
+            pass
+    if "completion_tokens" not in columns:
+        try:
+            conn.execute("ALTER TABLE messages ADD COLUMN completion_tokens INTEGER")
+        except sqlite3.OperationalError:
+            pass
 
     conn.commit()
     print("[CONVERSATION_STORE] SQLite database initialized at", DB_PATH)
+
 
 
 # ─── Title Generation ────────────────────────────────────────────────────────
@@ -271,7 +287,7 @@ def get_conversation(conversation_id: str, user_id: str) -> Optional[dict]:
 
     # Fetch all messages in chronological order
     messages = conn.execute(
-        "SELECT id, role, content, sources_json, llm_provider_used, latency_seconds, created_at "
+        "SELECT id, role, content, sources_json, llm_provider_used, latency_seconds, prompt_tokens, completion_tokens, created_at "
         "FROM messages WHERE conversation_id = ? ORDER BY created_at ASC",
         (conversation_id,),
     ).fetchall()
@@ -289,6 +305,8 @@ def get_conversation(conversation_id: str, user_id: str) -> Optional[dict]:
                 "sources": json.loads(m["sources_json"]) if m["sources_json"] else None,
                 "llm_provider_used": m["llm_provider_used"],
                 "latency_seconds": m["latency_seconds"] if "latency_seconds" in m.keys() else None,
+                "prompt_tokens": m["prompt_tokens"] if "prompt_tokens" in m.keys() else None,
+                "completion_tokens": m["completion_tokens"] if "completion_tokens" in m.keys() else None,
                 "created_at": m["created_at"],
             }
             for m in messages
@@ -303,13 +321,15 @@ def add_message(
     sources: Optional[list] = None,
     provider: Optional[str] = None,
     latency_seconds: Optional[float] = None,
+    prompt_tokens: Optional[int] = None,
+    completion_tokens: Optional[int] = None,
 ) -> str:
     """
     Add a message to an existing conversation.
 
     Called twice per exchange:
       1. add_message(conv_id, "user", question)
-      2. add_message(conv_id, "assistant", answer, sources=..., provider=..., latency_seconds=...)
+      2. add_message(conv_id, "assistant", answer, sources=..., provider=..., latency_seconds=..., prompt_tokens=..., completion_tokens=...)
 
     Also updates the conversation's updated_at timestamp so it floats
     to the top of the list.
@@ -318,19 +338,25 @@ def add_message(
     now = _now_iso()
     sources_json = json.dumps(sources) if sources else None
 
+    # Ensure integer or None for SQLite binding
+    p_toks = prompt_tokens if isinstance(prompt_tokens, int) and not isinstance(prompt_tokens, bool) else None
+    c_toks = completion_tokens if isinstance(completion_tokens, int) and not isinstance(completion_tokens, bool) else None
+
     conn = _get_conn()
     conn.execute(
         "INSERT INTO messages "
-        "(id, conversation_id, role, content, sources_json, llm_provider_used, latency_seconds, created_at) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        (msg_id, conversation_id, role, content, sources_json, provider, latency_seconds, now),
+        "(id, conversation_id, role, content, sources_json, llm_provider_used, latency_seconds, prompt_tokens, completion_tokens, created_at) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (msg_id, conversation_id, role, content, sources_json, provider, latency_seconds, p_toks, c_toks, now),
     )
+
     conn.execute(
         "UPDATE conversations SET updated_at = ? WHERE id = ?",
         (now, conversation_id),
     )
     conn.commit()
     return msg_id
+
 
 
 def delete_conversation(conversation_id: str, user_id: str) -> bool:
