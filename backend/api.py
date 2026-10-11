@@ -134,6 +134,9 @@ app.add_middleware(
 
 @app.on_event("startup")
 def startup_event():
+    from src.auth import validate_jwt_secret
+    validate_jwt_secret()
+
     from src.config import GROQ_MODEL, GROQ_API_KEY
     if GROQ_API_KEY or os.getenv("GROQ_API_KEY"):
         print("Groq Provider Connected")

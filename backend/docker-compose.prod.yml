@@ -23,6 +23,8 @@ services:
 
   api:
     restart: always    # Restart even after system reboot (vs "unless-stopped")
+    environment:
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY}
     logging:
       driver: "json-file"
       options:

@@ -46,9 +46,10 @@ services:
         value: "0.2"
       - key: RETRIEVAL_K
         value: "4"
-      # These are SECRET — set them in the Render dashboard, not here:
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      # Set GROQ_API_KEY in the Render dashboard:
       # GROQ_API_KEY
-      # JWT_SECRET_KEY
 
     # Persistent disk: stores vectorstore/ so user data survives deploys
     # Without this, every deploy wipes all uploaded documents and user accounts.

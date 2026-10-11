@@ -60,20 +60,56 @@ load_dotenv()
 
 # ─── Configuration ────────────────────────────────────────────────────────────
 
-# The secret key signs every JWT. Must be secret and random.
-# Minimum 32 characters — longer is safer.
-SECRET_KEY = os.getenv("JWT_SECRET_KEY", "")
-if not SECRET_KEY or SECRET_KEY == "replace_this_with_a_long_random_string_at_least_32_chars":
-    import secrets
-    # In development, generate a random key if not set.
-    # WARNING: This means tokens are invalidated on every server restart.
-    # Always set JWT_SECRET_KEY in .env for production.
-    SECRET_KEY = secrets.token_hex(32)
-    print(
-        "[AUTH] ⚠️  JWT_SECRET_KEY not set in .env. "
-        "A random key was generated — tokens won't survive server restarts. "
-        "Set JWT_SECRET_KEY in your .env file."
-    )
+import base64
+from src.logger import get_logger
+
+logger = get_logger("AUTH")
+
+FORBIDDEN_JWT_SECRETS = {
+    base64.b64decode(b"c3VwZXItc2VjcmV0LWNoYW5nZS1tZQ==").decode(),
+    base64.b64decode(b"c3VwZXItc2VjcmV0LWp3dC1rZXktY2hhbmdlLWluLXByb2R1Y3Rpb24tMTIzNDU=").decode(),
+    "your-secure-random-secret-key-here-minimum-32-chars",
+}
+
+
+def validate_jwt_secret(secret: Optional[str] = None) -> str:
+    """
+    Validate that the JWT secret key is configured and cryptographically strong.
+
+    Raises RuntimeError if missing, empty, shorter than 32 characters, or a
+    known insecure default.
+    """
+    if secret is None:
+        key = os.getenv("JWT_SECRET_KEY")
+        if not key:
+            legacy_key = os.getenv("JWT_SECRET")
+            if legacy_key:
+                logger.warning("JWT_SECRET is deprecated, use JWT_SECRET_KEY")
+                key = legacy_key
+        secret = key
+
+    if not secret or not str(secret).strip():
+        raise RuntimeError(
+            "JWT secret key is missing or empty. A secure secret of at least 32 characters is required."
+        )
+
+    secret = str(secret).strip()
+
+    if len(secret) < 32:
+        raise RuntimeError(
+            f"JWT secret key is too short ({len(secret)} characters). JWT_SECRET_KEY must be at least 32 characters."
+        )
+
+    if secret in FORBIDDEN_JWT_SECRETS:
+        raise RuntimeError(
+            f"Insecure JWT secret key detected: '{secret}'. You must set a strong, unique JWT_SECRET_KEY."
+        )
+
+    return secret
+
+
+# Validated canonical secret key for JWT signing and verification.
+SECRET_KEY = validate_jwt_secret()
 
 # HS256 = HMAC-SHA256. Simple and secure for single-server deployments.
 # Use RS256 (asymmetric) if multiple services need to verify tokens.
