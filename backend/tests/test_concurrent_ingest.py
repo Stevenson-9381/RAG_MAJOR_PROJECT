@@ -19,6 +19,7 @@ from src.ingest import run_ingestion, get_user_index_path, get_embedding_model
 def test_concurrent_ingestion_preserves_both_files():
     """Two concurrent ingestion threads for the same user must preserve all chunks in FAISS."""
     user_id = f"test_concurrent_user_{uuid.uuid4().hex[:10]}"
+    get_embedding_model()
 
     with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as f1:
         f1.write("This is document Alpha containing unique information about space exploration and NASA rovers.\n" * 5)

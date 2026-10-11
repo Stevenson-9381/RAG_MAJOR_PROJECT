@@ -68,10 +68,13 @@ def get_user_lock(user_id: str) -> FileLock:
 def _get_cache_conn() -> sqlite3.Connection:
     """Get thread-local SQLite connection for embedding cache."""
     if not hasattr(_local, "cache_conn"):
-        os.makedirs(os.path.dirname(CACHE_DB_PATH), exist_ok=True)
-        _local.cache_conn = sqlite3.connect(CACHE_DB_PATH)
-        _local.cache_conn.execute("PRAGMA journal_mode=WAL")
-        _local.cache_conn.execute(
+        db_dir = os.path.dirname(CACHE_DB_PATH)
+        if db_dir:
+            os.makedirs(db_dir, exist_ok=True)
+        conn = sqlite3.connect(CACHE_DB_PATH, timeout=30.0)
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA busy_timeout=30000")
+        conn.execute(
             """
             CREATE TABLE IF NOT EXISTS chunk_embeddings (
                 hash TEXT PRIMARY KEY,
@@ -80,13 +83,16 @@ def _get_cache_conn() -> sqlite3.Connection:
             )
             """
         )
-        _local.cache_conn.commit()
+        conn.commit()
+        _local.cache_conn = conn
     return _local.cache_conn
 
 
-def _hash_text(text: str) -> str:
-    """Generate SHA-256 hash for chunk text."""
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+def _hash_text(text: str, model_name: Optional[str] = None) -> str:
+    """Generate SHA-256 hash for chunk text keyed by EMBEDDING_MODEL."""
+    m = model_name or EMBEDDING_MODEL
+    key = f"{m}|{text}"
+    return hashlib.sha256(key.encode("utf-8")).hexdigest()
 
 
 def get_embedding_model() -> HuggingFaceEmbeddings:
@@ -381,47 +387,70 @@ def append_to_user_index(
     # Check SQLite embedding cache
     conn = _get_cache_conn()
     cached_embeddings: Dict[str, list] = {}
-    uncached_indices = []
-    uncached_texts = []
 
-    text_hashes = [_hash_text(t) for t in texts]
-    if text_hashes:
-        placeholders = ",".join("?" for _ in text_hashes)
-        cursor = conn.cursor()
-        cursor.execute(f"SELECT hash, embedding FROM chunk_embeddings WHERE hash IN ({placeholders})", text_hashes)
+    model_name = getattr(embedding_model, "model_name", EMBEDDING_MODEL)
+    text_hashes = [_hash_text(t, model_name) for t in texts]
+
+    # Look up all hashes in batched queries (max 500 hashes per query)
+    unique_hashes = list(set(text_hashes))
+    BATCH_SIZE = 500
+    cursor = conn.cursor()
+    for i in range(0, len(unique_hashes), BATCH_SIZE):
+        batch = unique_hashes[i : i + BATCH_SIZE]
+        placeholders = ",".join("?" for _ in batch)
+        cursor.execute(
+            f"SELECT hash, embedding FROM chunk_embeddings WHERE hash IN ({placeholders})",
+            batch,
+        )
         for h, emb_json in cursor.fetchall():
             try:
                 cached_embeddings[h] = json.loads(emb_json)
             except Exception:
                 pass
 
-    for idx, (t, h) in enumerate(zip(texts, text_hashes)):
-        if h not in cached_embeddings:
-            uncached_indices.append(idx)
-            uncached_texts.append(t)
+    hits = sum(1 for h in text_hashes if h in cached_embeddings)
+    misses = len(text_hashes) - hits
+    log_event("INGEST", "embedding_cache", hits=hits, misses=misses)
+    logger.info(
+        f"Embedding cache: {hits} hits, {misses} misses ({hits / len(texts) * 100:.1f}% hit rate)"
+        if texts else "Embedding cache: 0 chunks"
+    )
 
-    if uncached_texts:
+    # Encode only unique chunks NOT found in cache
+    unique_uncached: Dict[str, str] = {}
+    for t, h in zip(texts, text_hashes):
+        if h not in cached_embeddings and h not in unique_uncached:
+            unique_uncached[h] = t
+
+    if unique_uncached:
+        uncached_hashes = list(unique_uncached.keys())
+        to_encode = [unique_uncached[h] for h in uncached_hashes]
+
         if hasattr(embedding_model, "client") and hasattr(embedding_model.client, "encode"):
             new_embs = embedding_model.client.encode(
-                uncached_texts,
+                to_encode,
                 batch_size=EMBEDDING_BATCH_SIZE,
                 show_progress_bar=False,
                 normalize_embeddings=True,
             ).tolist()
         else:
-            new_embs = embedding_model.embed_documents(uncached_texts)
+            new_embs = embedding_model.embed_documents(to_encode)
 
         now_str = datetime.now(timezone.utc).isoformat()
         rows_to_insert = [
-            (text_hashes[idx], json.dumps(emb), now_str)
-            for idx, emb in zip(uncached_indices, new_embs)
+            (h, json.dumps(emb), now_str)
+            for h, emb in zip(uncached_hashes, new_embs)
         ]
-        cursor.executemany("INSERT OR IGNORE INTO chunk_embeddings (hash, embedding, created_at) VALUES (?, ?, ?)", rows_to_insert)
+        cursor.executemany(
+            "INSERT OR IGNORE INTO chunk_embeddings (hash, embedding, created_at) VALUES (?, ?, ?)",
+            rows_to_insert,
+        )
         conn.commit()
 
-        for idx, emb in zip(uncached_indices, new_embs):
-            cached_embeddings[text_hashes[idx]] = emb
+        for h, emb in zip(uncached_hashes, new_embs):
+            cached_embeddings[h] = emb
 
+    # Rebuild the full embedding list in the original chunk order
     embeddings = [cached_embeddings[h] for h in text_hashes]
     text_embeddings = list(zip(texts, embeddings))
     new_vs = FAISS.from_embeddings(text_embeddings, embedding_model, metadatas=metadatas)
