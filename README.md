@@ -23,7 +23,7 @@ A state-of-the-art, multi-tenant Retrieval-Augmented Generation (RAG) system wit
    - [Prerequisites](#prerequisites)
    - [Backend Setup](#backend-setup)
    - [Frontend Setup](#frontend-setup)
-   - [Docker & Docker Compose](#docker--docker-compose)
+   - [Run with Docker](#run-with-docker)
 10. [API Reference & Endpoints](#-api-reference--endpoints)
     - [Authentication](#authentication-endpoints)
     - [Documents & Upload](#documents--upload-endpoints)
@@ -402,19 +402,30 @@ NEXT_PUBLIC_API_URL=http://localhost:8000
 
 ---
 
-### Docker & Docker Compose
+### Run with Docker
 
-To spin up the entire stack using Docker Compose:
+To spin up the entire stack (FastAPI backend + Next.js frontend) with health checks from the repository root:
 
 ```bash
-cd merged/backend
+docker compose up --build
+```
+
+Or run in detached mode:
+
+```bash
 docker compose up --build -d
 ```
 
 This starts:
-- Backend API on port `8000`
-- Next.js Frontend on port `3000`
-- Persisted volumes for vector indices and chat histories in `backend/vectorstore/`
+- **Backend API**: `http://localhost:8000` (Health: `http://localhost:8000/health`, Docs: `http://localhost:8000/docs`)
+- **Next.js Frontend**: `http://localhost:3000` (Health: `http://localhost:3000/api/health`)
+- **Persisted Volume**: Vector indices and SQLite history are mounted to `./backend/vectorstore`
+
+To stop the containers:
+
+```bash
+docker compose down
+```
 
 ---
 

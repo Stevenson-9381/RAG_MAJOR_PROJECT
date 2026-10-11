@@ -3,28 +3,15 @@
 # Production overrides — applied ON TOP of docker-compose.yml.
 #
 # HOW TO USE:
-#   docker-compose -f docker-compose.yml -f docker-compose.prod.yml up -d
-#
-# WHAT THIS FILE CHANGES:
-#   - restart: always       → restart even after machine reboot
-#   - log rotation          → prevents log files from filling disk
-#   - no-new-privileges     → security hardening
-#   - deploy.resources      → CPU/memory limits (prevents runaway usage)
-#
-# WHY SEPARATE FROM docker-compose.yml?
-#   Keeps development config clean (no resource limits, easier debugging).
-#   Production config adds hardening without cluttering the dev file.
-#   This pattern is called "compose file layering" — official Docker best practice.
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 # ─────────────────────────────────────────────────────────────────────────────
 
 version: "3.9"
 
 services:
 
-  api:
+  backend:
     restart: always    # Restart even after system reboot (vs "unless-stopped")
-    environment:
-      - JWT_SECRET_KEY=${JWT_SECRET_KEY}
     logging:
       driver: "json-file"
       options:

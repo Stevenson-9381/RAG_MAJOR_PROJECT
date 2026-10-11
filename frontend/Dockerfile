@@ -32,11 +32,8 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
 # NEXT_PUBLIC_ vars must be available at BUILD TIME (they get inlined into JS)
-# We use a placeholder here; the real value is set at runtime via environment
-# variable in docker-compose. Next.js 14 supports runtime env vars for
-# server components — but for client components we pass a build-time placeholder
-# and override with NEXT_PUBLIC_API_URL at runtime.
-ENV NEXT_PUBLIC_API_URL=http://localhost:8000
+ARG NEXT_PUBLIC_API_URL=http://localhost:8000
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 ENV NEXT_TELEMETRY_DISABLED=1
 
 RUN npm run build
