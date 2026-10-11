@@ -109,8 +109,10 @@ from src.analytics import get_analytics_summary
 
 load_dotenv()
 
-# ─── Feature flags config ─────────────────────────────────────────────────────────
-from src.config import QUERY_REWRITING_ENABLED, SHOW_THINKING_PROCESS, MAX_UPLOAD_SIZE_BYTES
+from src.config import (
+    QUERY_REWRITING_ENABLED, SHOW_THINKING_PROCESS, MAX_UPLOAD_SIZE_BYTES,
+    RELEVANCE_GATE_ENABLED, RERANK_MIN_SCORE,
+)
 from src.logger import get_logger, log_error, log_event, Timer
 
 logger = get_logger("API")
@@ -685,6 +687,7 @@ async def stream_answer(
     provider_name = provider.name
 
     async def generate():
+        t_start = time.time()
         full_answer = ""
         docs = []
 
@@ -700,6 +703,22 @@ async def stream_answer(
             docs = await loop.run_in_executor(
                 None, lambda: retrieve_and_rerank(question, user_id, queries=queries)
             )
+
+            # Relevance Gate: block low-relevance queries without invoking LLM
+            top_score = docs[0].metadata.get("relevance_score") if docs else None
+            if RELEVANCE_GATE_ENABLED and (top_score is None or top_score < RERANK_MIN_SCORE):
+                log_event("GATE", "relevance_gate_blocked", score=top_score)
+                logger.info(f"Relevance gate blocked query (score={top_score} < min={RERANK_MIN_SCORE}): '{question[:50]}'")
+                gate_answer = "I don't know — this isn't covered in the uploaded documents."
+                latency = round(time.time() - t_start, 2)
+                add_message(conversation_id, "user", question)
+                add_message(conversation_id, "assistant", gate_answer, sources=[], provider="gate", latency_seconds=latency)
+                add_exchange(conversation_id, question, gate_answer)
+
+                yield f"data: {json.dumps({'type':'token','content':gate_answer}, ensure_ascii=False)}\n\n"
+                yield f"data: {json.dumps({'type':'metadata','sources':[],'conversation_id':conversation_id,'provider':'gate'})}\n\n"
+                yield "data: [DONE]\n\n"
+                return
 
             context_parts = []
             for i, doc in enumerate(docs, 1):
@@ -822,6 +841,7 @@ async def chat(
     except (ConnectionError, EnvironmentError, RuntimeError) as e:
         raise HTTPException(status_code=503, detail=str(e))
 
+    t_start = time.time()
     try:
         # Phase 5: optional query rewriting before retrieval
         queries = None
@@ -830,6 +850,24 @@ async def chat(
             queries = rewrite_query(question, provider)
 
         docs = retrieve_and_rerank(question, user_id, queries=queries)
+
+        # Relevance Gate: block low-relevance queries without invoking LLM
+        top_score = docs[0].metadata.get("relevance_score") if docs else None
+        if RELEVANCE_GATE_ENABLED and (top_score is None or top_score < RERANK_MIN_SCORE):
+            log_event("GATE", "relevance_gate_blocked", score=top_score)
+            logger.info(f"Relevance gate blocked query (score={top_score} < min={RERANK_MIN_SCORE}): '{question[:50]}'")
+            gate_answer = "I don't know — this isn't covered in the uploaded documents."
+            latency = round(time.time() - t_start, 2)
+            add_message(conversation_id, "user", question)
+            add_message(conversation_id, "assistant", gate_answer, sources=[], provider="gate", latency_seconds=latency)
+            add_exchange(conversation_id, question, gate_answer)
+            return ChatResponse(
+                answer=gate_answer,
+                sources=[],
+                conversation_id=conversation_id,
+                provider="gate",
+                reasoning=None,
+            )
 
         context_parts = []
         for i, doc in enumerate(docs, 1):

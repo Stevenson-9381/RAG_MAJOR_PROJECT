@@ -1,0 +1,16 @@
+{
+  "answerable": {
+    "count": 55,
+    "min": -9.3212,
+    "median": 1.7012,
+    "max": 7.3866,
+    "p5": -5.96195
+  },
+  "unanswerable": {
+    "count": 5,
+    "min": -10.8191,
+    "median": -8.4119,
+    "max": 0.4008
+  },
+  "suggested_threshold": 0.45
+}
