@@ -111,8 +111,9 @@ load_dotenv()
 
 from src.config import (
     QUERY_REWRITING_ENABLED, SHOW_THINKING_PROCESS, MAX_UPLOAD_SIZE_BYTES,
-    RELEVANCE_GATE_ENABLED, RERANK_MIN_SCORE,
+    RELEVANCE_GATE_ENABLED, RERANK_MIN_SCORE, AGENT_ENABLED,
 )
+from src.agent.runner import run_agent
 from src.schemas.answer import build_answer_payload
 from src.logger import get_logger, log_error, log_event, Timer
 
@@ -250,6 +251,7 @@ class ChatRequest(BaseModel):
     llm_mode: Optional[Literal["auto", "online", "offline"]] = "auto"
     use_query_rewriting: Optional[bool] = None  # Per-request override (None = use env default)
     show_thinking: Optional[bool] = None  # Per-request override for streaming reasoning tokens
+    use_agent: Optional[bool] = None  # Per-request override to enable LangGraph agent
 
 
 class AnswerResponse(BaseModel):
@@ -691,36 +693,30 @@ async def stream_answer(
     async def generate():
         t_start = time.time()
         full_answer = ""
-        docs = []
+        token_queue: queue.Queue = queue.Queue()
+        error_box: list = []
+        agent_result: dict = {}
+        yield_reasoning = request.show_thinking if request.show_thinking is not None else SHOW_THINKING_PROCESS
 
-        try:
-            loop = asyncio.get_event_loop()
-
-            # Phase 5: optional query rewriting before retrieval
+        def run_legacy():
             queries = None
             should_rewrite = request.use_query_rewriting if request.use_query_rewriting is not None else QUERY_REWRITING_ENABLED
             if should_rewrite:
-                queries = await loop.run_in_executor(None, rewrite_query, question, provider)
+                queries = rewrite_query(question, provider)
 
-            docs = await loop.run_in_executor(
-                None, lambda: retrieve_and_rerank(question, user_id, queries=queries)
-            )
+            docs = retrieve_and_rerank(question, user_id, queries=queries)
+            agent_result["docs"] = docs
 
-            # Relevance Gate: block low-relevance queries without invoking LLM
             top_score = docs[0].metadata.get("relevance_score") if docs else None
             if RELEVANCE_GATE_ENABLED and (top_score is None or top_score < RERANK_MIN_SCORE):
                 log_event("GATE", "relevance_gate_blocked", score=top_score)
                 logger.info(f"Relevance gate blocked query (score={top_score} < min={RERANK_MIN_SCORE}): '{question[:50]}'")
                 gate_answer = "I don't know — this isn't covered in the uploaded documents."
-                latency = round(time.time() - t_start, 2)
-                add_message(conversation_id, "user", question)
-                add_message(conversation_id, "assistant", gate_answer, sources=[], provider="gate", latency_seconds=latency)
-                add_exchange(conversation_id, question, gate_answer)
-
-                gate_payload = build_answer_payload(gate_answer, [], "gate")
-                yield f"data: {json.dumps({'type':'token','content':gate_answer}, ensure_ascii=False)}\n\n"
-                yield f"data: {json.dumps({'type':'metadata','sources':[],'conversation_id':conversation_id,'provider':'gate','citations_valid':gate_payload.citations_valid,'refused':gate_payload.refused})}\n\n"
-                yield "data: [DONE]\n\n"
+                agent_result["is_gate"] = True
+                agent_result["full_answer"] = gate_answer
+                agent_result["sources"] = []
+                agent_result["provider"] = "gate"
+                token_queue.put({"type": "token", "content": gate_answer})
                 return
 
             context_parts = []
@@ -731,32 +727,58 @@ async def stream_answer(
             context = "\n\n".join(context_parts)
 
             if not context:
-                yield f"data: {json.dumps({'type':'token','content':'I could not find relevant sections in your documents for this question.'})}\n\n"
-                yield "data: [DONE]\n\n"
+                msg = "I could not find relevant sections in your documents for this question."
+                agent_result["full_answer"] = msg
+                agent_result["sources"] = []
+                agent_result["provider"] = provider_name
+                token_queue.put({"type": "token", "content": msg})
                 return
 
-            history  = get_history(conversation_id)
+            agent_result["sources"] = format_sources(docs)
+            agent_result["provider"] = provider_name
+            history = get_history(conversation_id)
             messages = _build_messages(question, context, history)
+            for item in provider.chat(messages, stream=True, yield_reasoning=yield_reasoning):
+                token_queue.put(item)
 
-            # ── Stream tokens via the selected provider ───────────────────
-            token_queue: queue.Queue = queue.Queue()
-            error_box: list = []
-            t_start = time.time()
-            yield_reasoning = request.show_thinking if request.show_thinking is not None else SHOW_THINKING_PROCESS
+        def producer():
+            try:
+                use_agent_effective = request.use_agent if request.use_agent is not None else AGENT_ENABLED
+                if use_agent_effective:
+                    try:
+                        history = get_history(conversation_id)
+                        final_state = run_agent(
+                            user_id=user_id,
+                            question=question,
+                            history=history,
+                            llm_mode=request.llm_mode,
+                            emit=token_queue.put,
+                            provider=provider,
+                        )
+                        agent_result["state"] = final_state
+                        agent_result["sources"] = final_state.get("sources", [])
+                        agent_result["full_answer"] = final_state.get("answer", "")
+                        agent_result["provider"] = f"{provider_name}:agent"
+                        return
+                    except Exception as e:
+                        logger.warning(f"LangGraph agent failed ({e}), falling back to legacy pipeline...")
+                        token_queue.put({"type": "step", "node": "agent_fallback", "status": "info", "detail": f"Agent error ({e}), falling back to legacy pipeline"})
+                        run_legacy()
+                else:
+                    run_legacy()
+            except FileNotFoundError as e:
+                log_error("STREAM", "Document index not found", e)
+                error_box.append(str(e))
+            except Exception as e:
+                log_error("STREAM", f"Error in stream producer ({provider_name})", e)
+                error_box.append(str(e))
+            finally:
+                token_queue.put(None)
 
-            def producer():
-                try:
-                    for item in provider.chat(messages, stream=True, yield_reasoning=yield_reasoning):
-                        token_queue.put(item)
-                except Exception as e:
-                    log_error("STREAM", f"Error in stream producer ({provider_name})", e)
-                    error_box.append(str(e))
-                finally:
-                    token_queue.put(None)
+        threading.Thread(target=producer, daemon=True).start()
 
-            threading.Thread(target=producer, daemon=True).start()
-
-            has_error = False
+        has_error = False
+        try:
             while True:
                 try:
                     item = token_queue.get(timeout=60)
@@ -768,10 +790,21 @@ async def stream_answer(
                     break
                 if error_box:
                     has_error = True
-                    yield f"data: {json.dumps({'type':'error','content':f'Provider error: {error_box[0]}'})}\n\n"
+                    yield f"data: {json.dumps({'type':'error','content':error_box[0]})}\n\n"
                     break
 
-                if isinstance(item, tuple):
+                if isinstance(item, dict):
+                    event_type = item.get("type")
+                    if event_type == "token":
+                        content = item.get("content", "")
+                        full_answer += content
+                        yield f"data: {json.dumps(item, ensure_ascii=False)}\n\n"
+                    elif event_type == "reasoning":
+                        if yield_reasoning:
+                            yield f"data: {json.dumps(item, ensure_ascii=False)}\n\n"
+                    else:
+                        yield f"data: {json.dumps(item, ensure_ascii=False)}\n\n"
+                elif isinstance(item, tuple):
                     event_type, text = item
                     if event_type == "reasoning":
                         if yield_reasoning:
@@ -780,16 +813,10 @@ async def stream_answer(
                         full_answer += text
                         yield f"data: {json.dumps({'type':'token','content':text})}\n\n"
                 else:
-                    full_answer += item
+                    full_answer += str(item)
                     yield f"data: {json.dumps({'type':'token','content':item})}\n\n"
                 await asyncio.sleep(0)
 
-        except FileNotFoundError as e:
-            has_error = True
-            log_error("STREAM", "Document index not found", e)
-            yield f"data: {json.dumps({'type':'error','content':str(e)})}\n\n"
-            yield "data: [DONE]\n\n"
-            return
         except Exception as e:
             has_error = True
             log_error("STREAM", "Unhandled stream exception", e)
@@ -797,16 +824,20 @@ async def stream_answer(
             yield "data: [DONE]\n\n"
             return
 
+        if not full_answer.strip() and agent_result.get("full_answer"):
+            full_answer = agent_result["full_answer"]
+        sources = agent_result.get("sources", [])
+        provider_used = agent_result.get("provider", provider_name)
+
         if full_answer.strip() and not has_error:
             latency = round(time.time() - t_start, 2)
             logger.info(f"[DEBUG_STREAM] Answer generation completed successfully: length={len(full_answer)}, latency={latency}s")
             add_message(conversation_id, "user", question)
-            sources = format_sources(docs)
             add_message(conversation_id, "assistant", full_answer,
-                        sources=sources, provider=provider_name, latency_seconds=latency)
+                        sources=sources, provider=provider_used, latency_seconds=latency)
             add_exchange(conversation_id, question, full_answer)
-            ans_payload = build_answer_payload(full_answer, sources, provider_name)
-            yield f"data: {json.dumps({'type':'metadata','sources':sources,'conversation_id':conversation_id,'provider':provider_name,'citations_valid':ans_payload.citations_valid,'refused':ans_payload.refused})}\n\n"
+            ans_payload = build_answer_payload(full_answer, sources, provider_used)
+            yield f"data: {json.dumps({'type':'metadata','sources':sources,'conversation_id':conversation_id,'provider':provider_used,'citations_valid':ans_payload.citations_valid,'refused':ans_payload.refused})}\n\n"
         elif not has_error:
             logger.warning("[DEBUG_STREAM] Generation complete but full_answer is empty or whitespace. Emitting error SSE.")
             yield f"data: {json.dumps({'type':'error','content':'The AI model returned an empty response. Please try again.'})}\n\n"
@@ -847,6 +878,38 @@ async def chat(
 
     t_start = time.time()
     try:
+        use_agent_effective = request.use_agent if request.use_agent is not None else AGENT_ENABLED
+        if use_agent_effective:
+            try:
+                history = get_history(conversation_id)
+                state = run_agent(
+                    user_id=user_id,
+                    question=question,
+                    history=history,
+                    llm_mode=request.llm_mode,
+                    emit=lambda x: None,
+                    provider=provider,
+                )
+                answer = state.get("answer", "")
+                sources = state.get("sources", [])
+                latency = round(time.time() - t_start, 2)
+                provider_tag = f"{provider.name}:agent"
+                add_message(conversation_id, "user", question)
+                add_message(conversation_id, "assistant", answer,
+                            sources=sources, provider=provider_tag, latency_seconds=latency)
+                add_exchange(conversation_id, question, answer)
+                ans_structured = build_answer_payload(answer, sources, provider_tag).model_dump()
+                return ChatResponse(
+                    answer=answer,
+                    sources=sources,
+                    conversation_id=conversation_id,
+                    provider=provider_tag,
+                    reasoning=None,
+                    structured=ans_structured,
+                )
+            except Exception as e:
+                logger.warning(f"Agent failed in /chat ({e}), falling back to legacy pipeline...")
+
         # Phase 5: optional query rewriting before retrieval
         queries = None
         should_rewrite = request.use_query_rewriting if request.use_query_rewriting is not None else QUERY_REWRITING_ENABLED

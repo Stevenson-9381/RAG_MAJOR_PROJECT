@@ -51,6 +51,9 @@ export default function ChatPage() {
   // ── Thinking state ─────────────────────────────────────────────────────
   const [showThinking,    setShowThinking]    = useState(false)
 
+  // ── Agent mode state ───────────────────────────────────────────────────
+  const [useAgent,        setUseAgent]        = useState(false)
+
   // ── Voice & Speech state ───────────────────────────────────────────────
   const [listening,       setListening]       = useState(false)
   const [autoRead,        setAutoRead]        = useState(false)
@@ -67,6 +70,8 @@ export default function ChatPage() {
       setAutoRead(savedAuto)
       const savedThinking = localStorage.getItem('docmind_show_thinking') === 'true'
       setShowThinking(savedThinking)
+      const savedAgent = localStorage.getItem('docmind_agent_mode') === 'true'
+      setUseAgent(savedAgent)
     }
   }, [])
 
@@ -83,6 +88,14 @@ export default function ChatPage() {
     setShowThinking(next)
     if (typeof window !== 'undefined') {
       localStorage.setItem('docmind_show_thinking', String(next))
+    }
+  }
+
+  function toggleAgentMode() {
+    const next = !useAgent
+    setUseAgent(next)
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('docmind_agent_mode', String(next))
     }
   }
 
@@ -274,12 +287,15 @@ export default function ChatPage() {
     let   finalSources: Source[] = []
     let   resolvedProvider: Message['provider'] = undefined
     let   hasError = false
+    const steps: string[] = []
+    let   verification: { grounded: boolean | null; unsupported_claims: string[] } | undefined = undefined
 
     await streamAnswer({
       question,
       conversationId: conversationId ?? undefined,
       llmMode,
       showThinking,
+      useAgent,
       token,
       signal: controller.signal,
       onToken(t) {
@@ -292,6 +308,20 @@ export default function ChatPage() {
         fullReasoning += text
         setMessages(prev => prev.map(m =>
           m.id === assistantId ? { ...m, reasoning: fullReasoning } : m
+        ))
+      },
+      onStep(step) {
+        if (step.status === 'start' && !steps.includes(step.node)) {
+          steps.push(step.node)
+          setMessages(prev => prev.map(m =>
+            m.id === assistantId ? { ...m, steps: [...steps] } : m
+          ))
+        }
+      },
+      onVerification(v) {
+        verification = { grounded: v.grounded, unsupported_claims: v.unsupported_claims }
+        setMessages(prev => prev.map(m =>
+          m.id === assistantId ? { ...m, verification } : m
         ))
       },
       onMetadata(sources, newConversationId, provider) {
@@ -330,6 +360,8 @@ export default function ChatPage() {
             isStreaming: false,
             provider: resolvedProvider,
             error: hasError || !hasValidContent,
+            steps: steps.length > 0 ? steps : m.steps,
+            verification: verification || m.verification,
           }
         }))
         setStreaming(false)
@@ -585,6 +617,20 @@ export default function ChatPage() {
               >
                 <Brain className={clsx("w-3 h-3", showThinking ? "text-indigo-600" : "text-slate-400")} />
                 <span>Show thinking</span>
+              </button>
+              <button
+                type="button"
+                onClick={toggleAgentMode}
+                className={clsx(
+                  "flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors",
+                  useAgent
+                    ? "bg-purple-50 border-purple-200 text-purple-700 font-semibold"
+                    : "bg-slate-50 border-slate-200 text-slate-500 hover:text-slate-700"
+                )}
+                title="Toggle LangGraph Agent mode"
+              >
+                <span>Agent mode</span>
+                {useAgent && <span className="w-1.5 h-1.5 rounded-full bg-purple-500 animate-pulse" />}
               </button>
             </div>
 

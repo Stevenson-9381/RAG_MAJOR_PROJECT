@@ -68,6 +68,7 @@ QUERY_REWRITING_ENABLED = os.getenv("QUERY_REWRITING_ENABLED", "false").lower() 
 SHOW_THINKING_PROCESS = os.getenv("SHOW_THINKING_PROCESS", "false").lower() in ("true", "1", "yes")
 RELEVANCE_GATE_ENABLED = os.getenv("RELEVANCE_GATE_ENABLED", "true").lower() in ("true", "1", "yes")
 RERANK_MIN_SCORE = float(os.getenv("RERANK_MIN_SCORE", "0.0"))
+AGENT_ENABLED = os.getenv("AGENT_ENABLED", "false").lower() in ("true", "1", "yes")
 
 # ─── Ingestion & High Performance Batching ──────────────────────────────────
 EMBEDDING_BATCH_SIZE = int(os.getenv("EMBEDDING_BATCH_SIZE", 256))

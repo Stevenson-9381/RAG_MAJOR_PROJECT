@@ -154,6 +154,14 @@ export default function ChatMessage({ message, onRetry }: Props) {
             <span>{message.content || '…'}</span>
           ) : (
             <>
+              {message.steps && message.steps.length > 0 && (
+                <details className="mb-2.5 text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg p-2">
+                  <summary className="cursor-pointer font-medium text-slate-600 hover:text-slate-800 select-none flex items-center gap-1.5">
+                    <span>Steps:</span>
+                    <span className="font-mono text-slate-500">{message.steps.join(' → ')}</span>
+                  </summary>
+                </details>
+              )}
               {message.reasoning && (
                 <details className="mb-3 text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg p-2.5">
                   <summary className="cursor-pointer font-medium text-slate-600 hover:text-slate-800 select-none">
@@ -229,13 +237,23 @@ export default function ChatMessage({ message, onRetry }: Props) {
           </div>
         )}
 
-        {/* Timestamp + provider badge + read aloud + retry button */}
+        {/* Timestamp + provider badge + verification badge + read aloud + retry button */}
         <div className="flex items-center gap-2 mt-1 px-1">
           <span className="text-xs text-slate-400">
             {formatTime(message.timestamp)}
           </span>
           {!isUser && message.provider && !message.isStreaming && (
             <ProviderBadge provider={message.provider} />
+          )}
+          {!isUser && message.verification && message.verification.grounded !== null && message.verification.grounded !== undefined && (
+            <span className={clsx(
+              'inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full',
+              message.verification.grounded
+                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                : 'bg-amber-50 text-amber-700 border border-amber-200',
+            )}>
+              {message.verification.grounded ? '✓ verified' : '⚠️ check sources'}
+            </span>
           )}
           {!isUser && message.error && onRetry && (
             <button

@@ -2,3 +2,4 @@
 # Please reference requirements.txt for all backend dependencies.
 -r requirements.txt
 filelock>=3.13.0
+langgraph==0.2.76

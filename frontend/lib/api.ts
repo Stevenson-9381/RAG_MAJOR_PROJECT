@@ -8,7 +8,7 @@
 
 import type {
   TokenResponse, StatusResponse, DocumentLibrary,
-  UploadResponse, Source, StreamEvent,
+  UploadResponse, Source, StreamEvent, StepEvent, VerificationEvent,
   ConversationSummary, Conversation, LLMMode, BenchmarkGroup,
   AnalyticsSummary,
 } from '@/types'
@@ -170,15 +170,18 @@ export async function streamAnswer(params: {
   conversationId?: string
   llmMode?:        LLMMode
   showThinking?:   boolean
+  useAgent?:       boolean
   token:           string
   signal?:         AbortSignal
   onToken:         (token: string) => void
   onReasoning?:    (text: string) => void
+  onStep?:         (step: StepEvent) => void
+  onVerification?: (verification: VerificationEvent) => void
   onMetadata:      (sources: Source[], conversationId: string, provider: string) => void
   onError:         (message: string) => void
   onDone:          () => void
 }): Promise<void> {
-  const { question, conversationId, llmMode, showThinking, token, signal, onToken, onReasoning, onMetadata, onError, onDone } = params
+  const { question, conversationId, llmMode, showThinking, useAgent, token, signal, onToken, onReasoning, onStep, onVerification, onMetadata, onError, onDone } = params
 
   let response: Response
   try {
@@ -191,6 +194,7 @@ export async function streamAnswer(params: {
         conversation_id: conversationId ?? undefined,
         llm_mode: llmMode ?? 'auto',
         show_thinking: showThinking ?? undefined,
+        use_agent: useAgent ?? undefined,
       }),
     })
   } catch (err: any) {
@@ -252,6 +256,12 @@ export async function streamAnswer(params: {
               break
             case 'reasoning':
               onReasoning?.(event.content)
+              break
+            case 'step':
+              onStep?.(event)
+              break
+            case 'verification':
+              onVerification?.(event)
               break
             case 'metadata':
               onMetadata(event.sources, event.conversation_id, event.provider)

@@ -28,6 +28,19 @@ export interface Source {
 
 export type LLMMode = 'auto' | 'online' | 'offline'
 
+export interface StepEvent {
+  type: 'step'
+  node: string
+  status: 'start' | 'end' | 'error' | 'info'
+  detail?: string
+}
+
+export interface VerificationEvent {
+  type: 'verification'
+  grounded: boolean | null
+  unsupported_claims: string[]
+}
+
 export interface Message {
   id: string                  // client-generated UUID for React key prop
   role: 'user' | 'assistant'
@@ -37,7 +50,9 @@ export interface Message {
   isStreaming?: boolean       // true while the assistant is still typing
   error?: boolean             // true if the response was an error
   timestamp: Date
-  provider?: 'ollama' | 'groq'  // which LLM provider answered (assistant only)
+  provider?: string           // which LLM provider answered (assistant only)
+  steps?: string[]            // list of agent node names executed
+  verification?: { grounded: boolean | null; unsupported_claims: string[] }
 }
 
 export interface DocumentInfo {
@@ -112,6 +127,8 @@ export type StreamEvent =
   | { type: 'reasoning'; content: string }
   | { type: 'metadata';  sources: Source[]; conversation_id: string; provider: string }
   | { type: 'error';     content: string }
+  | StepEvent
+  | VerificationEvent
 
 // ── Benchmark types ──────────────────────────────────────────────────────────
 
