@@ -38,12 +38,18 @@ CONNECTIONS:
 """
 
 import time
-from src.llm_provider import LLMProvider
+from typing import List
+from pydantic import BaseModel, Field
+
+from src.llm_provider import LLMProvider, StructuredOutputError
+
+
+class RewriteOutput(BaseModel):
+    queries: List[str] = Field(..., min_length=1, max_length=3)
 
 
 # ─── Prompt ───────────────────────────────────────────────────────────────────
 # Kept intentionally short to minimize latency and token cost.
-# The model returns one query per line — easy to parse, no JSON needed.
 
 _REWRITE_SYSTEM_PROMPT = """\
 You are a search query optimizer. Given a user's question about their documents, \
@@ -53,7 +59,7 @@ in a document search engine.
 Rules:
 - Each query should be a different angle or decomposition of the question
 - Optimize for keyword/semantic search, not conversation
-- One query per line, no numbering, no explanation
+- Return 1 to 3 queries
 - Keep queries concise (under 15 words each)
 - Do NOT repeat the original question"""
 
@@ -62,9 +68,8 @@ def rewrite_query(question: str, provider: LLMProvider) -> list[str]:
     """
     Rewrite a user's question into multiple search-optimized queries.
 
-    Uses the active LLM provider to generate 2-3 alternative phrasings
-    of the original question, optimized for document retrieval rather
-    than conversation.
+    Uses generate_structured with RewriteOutput schema. On StructuredOutputError,
+    falls back to legacy text parsing.
 
     The original question is ALWAYS included as the first query in the
     returned list — rewriting adds alternatives, never replaces.
@@ -75,7 +80,7 @@ def rewrite_query(question: str, provider: LLMProvider) -> list[str]:
 
     Returns:
         List of query strings, starting with the original question,
-        followed by 2-3 rewritten alternatives.
+        followed by 1-3 rewritten alternatives.
         On any error, returns [question] (graceful fallback).
     """
     t0 = time.time()
@@ -86,37 +91,45 @@ def rewrite_query(question: str, provider: LLMProvider) -> list[str]:
             {"role": "user", "content": question},
         ]
 
-        # Non-streaming call — we need the full response to parse
-        response = provider.chat(messages, stream=False)
-        rewrite_ms = (time.time() - t0) * 1000
+        alternatives: List[str] = []
+        try:
+            structured = provider.generate_structured(messages, RewriteOutput)
+            alternatives = structured.queries
+            rewrite_ms = (time.time() - t0) * 1000
+            print(f"\n[QUERY_REWRITER] Structured rewriting ({rewrite_ms:.0f}ms, {provider.name})")
+        except StructuredOutputError as soe:
+            print(f"\n[QUERY_REWRITER] [WARN] Structured rewriting failed: {soe}. Falling back to text parsing.")
+            response = provider.chat(messages, stream=False)
+            rewrite_ms = (time.time() - t0) * 1000
 
-        # Parse: split by newlines, strip whitespace, filter empties
-        raw_lines = response.strip().split("\n")
-        alternatives = []
-        seen_lower = {question.lower()}  # deduplicate against original
+            # Parse: split by newlines, strip whitespace, filter empties
+            raw_lines = response.strip().split("\n")
+            for line in raw_lines:
+                cleaned = line.strip()
+                for prefix in ("1.", "2.", "3.", "4.", "5.", "-", "•", "*"):
+                    if cleaned.startswith(prefix):
+                        cleaned = cleaned[len(prefix):].strip()
+                        break
 
-        for line in raw_lines:
-            cleaned = line.strip()
-            # Strip common formatting the LLM might add despite instructions
-            # e.g., "1. query", "- query", "• query"
-            for prefix in ("1.", "2.", "3.", "4.", "5.", "-", "•", "*"):
-                if cleaned.startswith(prefix):
-                    cleaned = cleaned[len(prefix):].strip()
-                    break
+                if cleaned:
+                    alternatives.append(cleaned)
 
-            if not cleaned:
+        # Deduplicate against original question
+        seen_lower = {question.lower()}
+        clean_alternatives = []
+
+        for q in alternatives:
+            cleaned = q.strip()
+            if not cleaned or cleaned.lower() in seen_lower:
                 continue
-            if cleaned.lower() in seen_lower:
-                continue  # skip duplicates
-
             seen_lower.add(cleaned.lower())
-            alternatives.append(cleaned)
+            clean_alternatives.append(cleaned)
 
-        # Always start with the original, then append alternatives
-        queries = [question] + alternatives
+        # Always start with the original, then append alternatives (up to 3)
+        queries = [question] + clean_alternatives[:3]
 
         # Log the rewriting results
-        print(f"\n[QUERY_REWRITER] -- Query rewriting ({rewrite_ms:.0f}ms, {provider.name}) --")
+        print(f"\n[QUERY_REWRITER] -- Query rewriting ({provider.name}) --")
         print(f"[QUERY_REWRITER] Original: \"{question}\"")
         print(f"[QUERY_REWRITER] Rewritten queries:")
         for i, q in enumerate(queries):

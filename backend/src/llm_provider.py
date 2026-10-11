@@ -7,6 +7,7 @@ backoff retries, and seamless auto-failover.
 """
 
 import os
+import re
 import json
 from abc import ABC, abstractmethod
 from typing import Generator, Optional, Union, Tuple
@@ -15,6 +16,7 @@ import httpx
 import groq
 from groq import Groq
 from dotenv import load_dotenv
+from pydantic import BaseModel, ValidationError
 
 from src.config import (
     GROQ_API_KEY, GROQ_MODEL, MODEL_NAME,
@@ -27,6 +29,11 @@ logger = get_logger("LLM_PROVIDER")
 load_dotenv()
 
 _shared_groq_client: Optional[Groq] = None
+
+
+class StructuredOutputError(Exception):
+    """Raised when an LLM provider fails to generate valid structured output adhering to the schema."""
+    pass
 
 
 def _get_shared_groq_client() -> Groq:
@@ -63,6 +70,60 @@ class LLMProvider(ABC):
         yield_reasoning: bool = False,
     ) -> Union[str, Tuple[str, Optional[str]], Generator[Union[str, Tuple[str, str]], None, None]]:
         ...
+
+    def _run_structured_loop(
+        self,
+        messages: list[dict],
+        schema: type[BaseModel],
+        call_fn,
+        max_retries: int = 2,
+    ) -> BaseModel:
+        curr_messages = [dict(m) for m in messages]
+        last_error: Optional[Exception] = None
+
+        for attempt in range(max_retries + 1):
+            raw_content = call_fn(curr_messages)
+
+            clean_content = re.sub(r"<think>.*?</think>", "", raw_content, flags=re.DOTALL).strip()
+            clean_content = re.sub(r"</?think>", "", clean_content, flags=re.DOTALL).strip()
+            if clean_content.startswith("```"):
+                clean_content = re.sub(r"^```(?:json)?\s*", "", clean_content)
+                clean_content = re.sub(r"\s*```$", "", clean_content).strip()
+
+            try:
+                return schema.model_validate_json(clean_content)
+            except (ValidationError, ValueError, json.JSONDecodeError) as e:
+                last_error = e
+                logger.warning(
+                    f"{self.name} structured validation error (attempt {attempt + 1}/{max_retries + 1}): {e}"
+                )
+                if attempt < max_retries:
+                    curr_messages.append({"role": "assistant", "content": raw_content})
+                    curr_messages.append({
+                        "role": "user",
+                        "content": f"Your last output was invalid: {e}. Return only valid JSON.",
+                    })
+
+        raise StructuredOutputError(
+            f"{self.name} failed to generate valid structured output after {max_retries + 1} attempts: {last_error}"
+        )
+
+    def generate_structured(
+        self,
+        messages: list[dict],
+        schema: type[BaseModel],
+        max_retries: int = 2,
+    ) -> BaseModel:
+        """Default structured generation delegating to _call_structured_raw."""
+        return self._run_structured_loop(
+            messages=messages,
+            schema=schema,
+            call_fn=lambda msgs: self._call_structured_raw(msgs, schema),
+            max_retries=max_retries,
+        )
+
+    def _call_structured_raw(self, messages: list[dict], schema: type[BaseModel]) -> str:
+        raise NotImplementedError
 
 
 # ─── Ollama Provider ─────────────────────────────────────────────────────────
@@ -146,6 +207,47 @@ class OllamaProvider(LLMProvider):
             if yield_reasoning:
                 return content, None
             return content
+
+    @retry_with_backoff(retries=3, backoff_factor=1.5)
+    def _call_structured_ollama(self, url: str, payload: dict) -> str:
+        with httpx.Client(timeout=httpx.Timeout(300.0, connect=10.0)) as client:
+            response = client.post(url, json=payload)
+            response.raise_for_status()
+            data = response.json()
+            return data.get("message", {}).get("content", "")
+
+    def generate_structured(
+        self,
+        messages: list[dict],
+        schema: type[BaseModel],
+        max_retries: int = 2,
+    ) -> BaseModel:
+        url = f"{self._host}/api/chat"
+        json_schema = schema.model_json_schema()
+
+        def _call_ollama(msgs: list[dict]) -> str:
+            payload = {
+                "model": self._model,
+                "messages": msgs,
+                "stream": False,
+                "format": json_schema,
+                "options": {
+                    "temperature": 0.0,
+                    "num_predict": 1024,
+                },
+            }
+            try:
+                return self._call_structured_ollama(url, payload)
+            except Exception as e:
+                log_error("OLLAMA", "Error in structured chat call", e)
+                raise RuntimeError(f"Ollama structured API error: {str(e)}") from e
+
+        return self._run_structured_loop(
+            messages=messages,
+            schema=schema,
+            call_fn=_call_ollama,
+            max_retries=max_retries,
+        )
 
 
 # ─── Groq Provider ───────────────────────────────────────────────────────────
@@ -297,6 +399,59 @@ class GroqProvider(LLMProvider):
         except Exception as e:
             log_error("GROQ", "Error in sync chat", e)
             raise RuntimeError(f"Groq API Error: {str(e)}") from e
+
+    @retry_with_backoff(retries=3, backoff_factor=1.5)
+    def _call_structured_groq(self, messages: list[dict]) -> str:
+        try:
+            response = self._client.chat.completions.create(
+                model=self._model,
+                messages=messages,
+                temperature=0.0,
+                max_tokens=self._max_tokens,
+                top_p=self._top_p,
+                response_format={"type": "json_object"},
+            )
+            if response.choices and len(response.choices) > 0:
+                return response.choices[0].message.content or ""
+            return ""
+        except Exception as e:
+            log_error("GROQ", "Error in structured chat completion", e)
+            raise RuntimeError(f"Groq structured API error: {str(e)}") from e
+
+    def generate_structured(
+        self,
+        messages: list[dict],
+        schema: type[BaseModel],
+        max_retries: int = 2,
+    ) -> BaseModel:
+        json_schema = schema.model_json_schema()
+        schema_text = (
+            f"\n\nJSON Schema:\n{json.dumps(json_schema)}\n"
+            "Return only JSON that matches this schema."
+        )
+
+        curr_messages = [dict(m) for m in messages]
+        has_system = False
+        for i, m in enumerate(curr_messages):
+            if m.get("role") == "system":
+                curr_messages[i] = {
+                    "role": "system",
+                    "content": m.get("content", "") + schema_text,
+                }
+                has_system = True
+                break
+        if not has_system:
+            curr_messages.insert(0, {
+                "role": "system",
+                "content": f"Return only JSON that matches this schema:\n{json.dumps(json_schema)}",
+            })
+
+        return self._run_structured_loop(
+            messages=curr_messages,
+            schema=schema,
+            call_fn=self._call_structured_groq,
+            max_retries=max_retries,
+        )
 
 
 # ─── Factory + Availability ──────────────────────────────────────────────────

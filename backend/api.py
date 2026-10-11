@@ -113,6 +113,7 @@ from src.config import (
     QUERY_REWRITING_ENABLED, SHOW_THINKING_PROCESS, MAX_UPLOAD_SIZE_BYTES,
     RELEVANCE_GATE_ENABLED, RERANK_MIN_SCORE,
 )
+from src.schemas.answer import build_answer_payload
 from src.logger import get_logger, log_error, log_event, Timer
 
 logger = get_logger("API")
@@ -262,6 +263,7 @@ class ChatResponse(BaseModel):
     conversation_id: str
     provider: str
     reasoning: Optional[str] = None
+    structured: Optional[dict] = None
 
 
 
@@ -715,8 +717,9 @@ async def stream_answer(
                 add_message(conversation_id, "assistant", gate_answer, sources=[], provider="gate", latency_seconds=latency)
                 add_exchange(conversation_id, question, gate_answer)
 
+                gate_payload = build_answer_payload(gate_answer, [], "gate")
                 yield f"data: {json.dumps({'type':'token','content':gate_answer}, ensure_ascii=False)}\n\n"
-                yield f"data: {json.dumps({'type':'metadata','sources':[],'conversation_id':conversation_id,'provider':'gate'})}\n\n"
+                yield f"data: {json.dumps({'type':'metadata','sources':[],'conversation_id':conversation_id,'provider':'gate','citations_valid':gate_payload.citations_valid,'refused':gate_payload.refused})}\n\n"
                 yield "data: [DONE]\n\n"
                 return
 
@@ -802,7 +805,8 @@ async def stream_answer(
             add_message(conversation_id, "assistant", full_answer,
                         sources=sources, provider=provider_name, latency_seconds=latency)
             add_exchange(conversation_id, question, full_answer)
-            yield f"data: {json.dumps({'type':'metadata','sources':sources,'conversation_id':conversation_id,'provider':provider_name})}\n\n"
+            ans_payload = build_answer_payload(full_answer, sources, provider_name)
+            yield f"data: {json.dumps({'type':'metadata','sources':sources,'conversation_id':conversation_id,'provider':provider_name,'citations_valid':ans_payload.citations_valid,'refused':ans_payload.refused})}\n\n"
         elif not has_error:
             logger.warning("[DEBUG_STREAM] Generation complete but full_answer is empty or whitespace. Emitting error SSE.")
             yield f"data: {json.dumps({'type':'error','content':'The AI model returned an empty response. Please try again.'})}\n\n"
@@ -861,12 +865,14 @@ async def chat(
             add_message(conversation_id, "user", question)
             add_message(conversation_id, "assistant", gate_answer, sources=[], provider="gate", latency_seconds=latency)
             add_exchange(conversation_id, question, gate_answer)
+            gate_structured = build_answer_payload(gate_answer, [], "gate").model_dump()
             return ChatResponse(
                 answer=gate_answer,
                 sources=[],
                 conversation_id=conversation_id,
                 provider="gate",
                 reasoning=None,
+                structured=gate_structured,
             )
 
         context_parts = []
@@ -896,12 +902,15 @@ async def chat(
         # Update in-memory cache
         add_exchange(conversation_id, question, answer)
 
+        ans_structured = build_answer_payload(answer, sources, provider.name).model_dump()
+
         return ChatResponse(
             answer=answer,
             sources=sources,
             conversation_id=conversation_id,
             provider=provider.name,
             reasoning=reasoning,
+            structured=ans_structured,
         )
 
     except (ConnectionError, EnvironmentError, RuntimeError) as e:
