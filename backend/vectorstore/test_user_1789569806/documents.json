@@ -1,0 +1,11 @@
+{
+  "documents": [
+    {
+      "filename": "benchmark_7000.csv",
+      "uploaded_at": "2026-09-16T14:44:46.161255+00:00",
+      "pages": 35,
+      "chunks": 35,
+      "size_kb": 231.0
+    }
+  ]
+}

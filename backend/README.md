@@ -124,9 +124,9 @@ curl http://localhost:8000/health
 2. Add to `.env`:
    ```env
    GROQ_API_KEY=your_key_here
-   GROQ_MODEL=qwen/qwen3.6-27b
+   GROQ_MODEL=qwen/qwen3.8-27b
    ```
-3. To change models on Groq, update the `GROQ_MODEL` environment variable in `.env` (e.g. `GROQ_MODEL=qwen/qwen3.6-27b`).
+3. To change models on Groq, update the `GROQ_MODEL` environment variable in `.env` (e.g. `GROQ_MODEL=qwen/qwen3.8-27b`).
 
 
 ### Per-Request Provider Selection

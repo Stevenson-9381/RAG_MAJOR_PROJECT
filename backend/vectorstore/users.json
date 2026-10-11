@@ -55,6 +55,20 @@
       "email": "",
       "password_hash": "$2b$12$.o5HC8BfU0NsPCv3uQBkFuYwjlbFh6yZ7A/Qv7G2MbnjAn0P6B30i",
       "created_at": "2026-08-30T07:13:37.788616+00:00"
+    },
+    "testuser_api_1789569804": {
+      "user_id": "697f28f3-659e-4768-87bb-948b185398b5",
+      "username": "testuser_api_1789569804",
+      "email": "",
+      "password_hash": "$2b$12$UJrju2Mu4kgTBpY3JGGkhOfEuQbQY3W5A46lCJ3LTV2pRC0ZhOYsK",
+      "created_at": "2026-09-16T14:43:25.027317+00:00"
+    },
+    "healy": {
+      "user_id": "ee57fd8b-14ee-4a1c-adeb-92c14bdfbf96",
+      "username": "healy",
+      "email": "",
+      "password_hash": "$2b$12$XnMb2rUUoYxXjt5GGXbg7.hLPbVG.acM4dMsy.TzKvWHWcAuV7EVu",
+      "created_at": "2026-10-11T05:47:29.634780+00:00"
     }
   }
 }
