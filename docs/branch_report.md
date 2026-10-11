@@ -225,3 +225,28 @@ f5daeeb Optimize RAG performance and fix issues
 
 #### Files Changed Only on `origin/main` (Tracked in Both, Modified on Main)
 - `backend/src/ingest.py`
+
+---
+
+## Step 6: Conflict Resolution Log
+
+The following conflicts were encountered during `git merge origin/main` and resolved according to instructions:
+
+1. **`backend/README.md` (Content Conflict)**:
+   - **Conflict**: HEAD updated the Groq model configuration instruction (`qwen/qwen3.8-27b`), while `origin/main` completely overhauled the Installation & Setup section.
+   - **Choice**: Kept **BOTH** changes per the merge rules. Preserved the Groq API Setup section while adopting the full Installation & Setup guide from `origin/main`.
+
+2. **`backend/vectorstore/chat_history.db` (Modify/Delete Conflict)**:
+   - **Conflict**: File was deleted from Git tracking on `origin/main` (and added to `.gitignore`), while HEAD had local modifications.
+   - **Choice**: Per user confirmation, accepted deletion from Git tracking (`git rm --cached`) so the file matches `origin/main` and `.gitignore`, while safely preserving the database file on disk untracked.
+
+3. **`backend/vectorstore/users.json` (Modify/Delete Conflict)**:
+   - **Conflict**: File was deleted from Git tracking on `origin/main` (and added to `.gitignore`), while HEAD had local modifications.
+   - **Choice**: Per user confirmation, accepted deletion from Git tracking (`git rm --cached`) so the file matches `origin/main` and `.gitignore`, while safely preserving the local user registry file on disk untracked.
+
+4. **`backend/eval/**`**:
+   - Kept all versions strictly from `origin/main`.
+
+5. **`backend/src/ingest.py`**:
+   - Kept the `origin/main` implementation of the thread-local SQLite embedding cache (`CACHE_DB_PATH = os.path.join("vectorstore", "embeddings_cache.db")`).
+
