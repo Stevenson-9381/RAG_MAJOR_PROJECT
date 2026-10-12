@@ -45,3 +45,6 @@ filelock>=3.13.0
 
 # ─── PyTorch ──────────────────────────────────────────────────────────────────
 torch --index-url https://download.pytorch.org/whl/cpu
+
+# ─── Model Context Protocol (MCP) ─────────────────────────────────────────────
+mcp==2.3.0

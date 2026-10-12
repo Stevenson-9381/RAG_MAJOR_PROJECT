@@ -23,16 +23,26 @@ if sys.stdout and hasattr(sys.stdout, "reconfigure"):
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
 
 # Configure standard logger
+stream_target = sys.stderr if os.getenv("MCP_MODE") == "1" else sys.stdout
+
 logging.basicConfig(
     level=getattr(logging, LOG_LEVEL, logging.INFO),
     format="%(asctime)s [%(levelname)s] [%(name)s] %(message)s",
     datefmt="%Y-%m-%d %H:%M:%S",
-    handlers=[logging.StreamHandler(sys.stdout)],
+    handlers=[logging.StreamHandler(stream_target)],
 )
 
 def get_logger(name: str) -> logging.Logger:
     """Return a logger instance bound to a module or component name."""
-    return logging.getLogger(name)
+    logger_inst = logging.getLogger(name)
+    if os.getenv("MCP_MODE") == "1":
+        for handler in logging.root.handlers:
+            if isinstance(handler, logging.StreamHandler) and handler.stream == sys.stdout:
+                handler.setStream(sys.stderr)
+        for handler in logger_inst.handlers:
+            if isinstance(handler, logging.StreamHandler) and handler.stream == sys.stdout:
+                handler.setStream(sys.stderr)
+    return logger_inst
 
 logger = get_logger("RAG")
 
