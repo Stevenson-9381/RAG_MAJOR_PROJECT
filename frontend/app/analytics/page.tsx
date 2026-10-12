@@ -10,7 +10,7 @@ import {
 import { clsx } from 'clsx'
 
 import { auth } from '@/lib/auth'
-import { getAnalyticsSummary } from '@/lib/api'
+import { getMe, getAnalyticsSummary } from '@/lib/api'
 import type { AnalyticsSummary } from '@/types'
 import {
   ResponsiveContainer,
@@ -25,26 +25,27 @@ import {
 export default function AnalyticsPage() {
   const router = useRouter()
 
-  const [token, setToken] = useState<string | null>(null)
   const [data, setData] = useState<AnalyticsSummary | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    const t = auth.getToken()
-    if (!t) {
-      router.push('/auth')
-      return
-    }
-    setToken(t)
-    fetchAnalytics(t)
+    getMe()
+      .then(user => {
+        auth.setUser(user.username, user.user_id)
+        fetchAnalytics()
+      })
+      .catch(() => {
+        auth.clear()
+        router.push('/auth')
+      })
   }, [router])
 
-  async function fetchAnalytics(t: string) {
+  async function fetchAnalytics() {
     setLoading(true)
     setError(null)
     try {
-      const summary = await getAnalyticsSummary(t)
+      const summary = await getAnalyticsSummary()
       setData(summary)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load analytics.')
@@ -78,7 +79,7 @@ export default function AnalyticsPage() {
         </div>
 
         <button
-          onClick={() => token && fetchAnalytics(token)}
+          onClick={() => fetchAnalytics()}
           disabled={loading}
           className="p-2 rounded-lg text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-colors text-xs flex items-center gap-1.5 font-medium"
           title="Refresh analytics data"

@@ -101,4 +101,10 @@ RATE_LIMIT_UPLOAD = os.getenv("RATE_LIMIT_UPLOAD", "10/hour")
 RATE_LIMIT_CHAT = os.getenv("RATE_LIMIT_CHAT", "20/minute")
 RATE_LIMIT_DEFAULT = os.getenv("RATE_LIMIT_DEFAULT", "120/minute")
 
+# ─── Security: Session Cookie & CSRF ─────────────────────────────────────────
+COOKIE_NAME = "docmind_session"
+COOKIE_SECURE = os.getenv("COOKIE_SECURE", "false").lower() in ("true", "1", "yes")
+COOKIE_SAMESITE = os.getenv("COOKIE_SAMESITE", "lax").lower()
+RETURN_TOKEN_IN_BODY = os.getenv("RETURN_TOKEN_IN_BODY", "true").lower() in ("true", "1", "yes")
+
 

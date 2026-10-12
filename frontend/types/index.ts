@@ -6,6 +6,7 @@ export interface User {
   username: string
   email: string
   created_at: string
+  csrf_token?: string
 }
 
 export interface TokenResponse {
@@ -14,6 +15,7 @@ export interface TokenResponse {
   username: string
   user_id: string
   message: string
+  csrf_token?: string
 }
 
 export interface Source {

@@ -1,31 +1,35 @@
 // lib/api.ts — Typed API client for the FastAPI backend
 //
 // DESIGN PRINCIPLES:
-//   - Every function is typed end-to-end (request + response)
-//   - Auth token is injected in one place (authHeaders())
-//   - Streaming is handled with the browser's native fetch + ReadableStream API
-//   - Errors are re-thrown with clear messages so components can display them
+//   - Every request uses apiFetch() with credentials: 'include' for httpOnly cookie auth
+//   - X-CSRF-Token is automatically injected on all state-changing requests
+//   - Module variable csrfToken stores stateless CSRF tokens in memory only
+//   - 401 Unauthorized redirects to /auth; 429 Too Many Requests throws friendly error
 
 import type {
-  TokenResponse, StatusResponse, DocumentLibrary,
+  User, TokenResponse, StatusResponse, DocumentLibrary,
   UploadResponse, Source, StreamEvent, StepEvent, VerificationEvent,
   ApprovalRequiredEvent,
   ConversationSummary, Conversation, LLMMode, BenchmarkGroup,
   AnalyticsSummary,
 } from '@/types'
+import { auth } from './auth'
 
 // NEXT_PUBLIC_ prefix exposes this to the browser bundle.
-// Falls back to localhost for local development without .env.local.
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000'
 
-// ── Helpers ──────────────────────────────────────────────────────────────────
+// In-memory CSRF token storage (never written to localStorage/cookies)
+let csrfToken: string | null = null
 
-function authHeaders(token: string): HeadersInit {
-  return {
-    'Content-Type': 'application/json',
-    'Authorization': `Bearer ${token}`,
-  }
+export function setCsrfToken(token: string | null): void {
+  csrfToken = token
 }
+
+export function getCsrfToken(): string | null {
+  return csrfToken
+}
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
 
 async function extractErrorMessage(res: Response): Promise<string> {
   let message = `HTTP ${res.status}`
@@ -46,6 +50,57 @@ async function extractErrorMessage(res: Response): Promise<string> {
   }
 }
 
+export async function apiFetch(
+  path: string,
+  options: RequestInit = {},
+): Promise<Response> {
+  const url = path.startsWith('http://') || path.startsWith('https://')
+    ? path
+    : `${API_URL}${path.startsWith('/') ? path : `/${path}`}`
+
+  const method = (options.method ?? 'GET').toUpperCase()
+  const headers = new Headers(options.headers || {})
+
+  // Attach X-CSRF-Token header on state-changing requests when in memory
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && csrfToken) {
+    if (!headers.has('X-CSRF-Token')) {
+      headers.set('X-CSRF-Token', csrfToken)
+    }
+  }
+
+  // Set default JSON Content-Type when body is present and not FormData
+  if (options.body && !(options.body instanceof FormData)) {
+    if (!headers.has('Content-Type')) {
+      headers.set('Content-Type', 'application/json')
+    }
+  }
+
+  const mergedOptions: RequestInit = {
+    ...options,
+    credentials: 'include',
+    headers,
+  }
+
+  const res = await fetch(url, mergedOptions)
+
+  if (res.status === 401) {
+    auth.clear()
+    csrfToken = null
+    if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/auth')) {
+      window.location.href = '/auth'
+    }
+    const message = await extractErrorMessage(res)
+    throw new Error(message)
+  }
+
+  if (res.status === 429) {
+    const message = await extractErrorMessage(res)
+    throw new Error(message)
+  }
+
+  return res
+}
+
 async function handleResponse<T>(res: Response): Promise<T> {
   if (!res.ok) {
     const message = await extractErrorMessage(res)
@@ -54,32 +109,53 @@ async function handleResponse<T>(res: Response): Promise<T> {
   return res.json() as Promise<T>
 }
 
-// ── Auth endpoints (no token required) ───────────────────────────────────────
+// ── Auth endpoints ───────────────────────────────────────────────────────────
 
 export async function login(username: string, password: string): Promise<TokenResponse> {
-  const res = await fetch(`${API_URL}/auth/login`, {
+  const res = await apiFetch('/auth/login', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ username, password }),
   })
-  return handleResponse<TokenResponse>(res)
+  const data = await handleResponse<TokenResponse>(res)
+  if (data.csrf_token) {
+    csrfToken = data.csrf_token
+  }
+  return data
 }
 
 export async function register(username: string, password: string): Promise<TokenResponse> {
-  const res = await fetch(`${API_URL}/auth/register`, {
+  const res = await apiFetch('/auth/register', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ username, password }),
   })
-  return handleResponse<TokenResponse>(res)
+  const data = await handleResponse<TokenResponse>(res)
+  if (data.csrf_token) {
+    csrfToken = data.csrf_token
+  }
+  return data
 }
 
-export async function verifyToken(token: string): Promise<boolean> {
+export async function logout(): Promise<void> {
   try {
-    const res = await fetch(`${API_URL}/auth/me`, {
-      headers: { 'Authorization': `Bearer ${token}` },
-    })
-    return res.ok
+    await apiFetch('/auth/logout', { method: 'POST' })
+  } catch {}
+  csrfToken = null
+  auth.clear()
+}
+
+export async function getMe(): Promise<User> {
+  const res = await apiFetch('/auth/me')
+  const data = await handleResponse<User>(res)
+  if (data.csrf_token) {
+    csrfToken = data.csrf_token
+  }
+  return data
+}
+
+export async function verifyToken(): Promise<boolean> {
+  try {
+    await getMe()
+    return true
   } catch {
     return false
   }
@@ -87,99 +163,68 @@ export async function verifyToken(token: string): Promise<boolean> {
 
 // ── Status + documents ────────────────────────────────────────────────────────
 
-export async function getStatus(token: string): Promise<StatusResponse> {
-  const res = await fetch(`${API_URL}/status`, { headers: authHeaders(token) })
+export async function getStatus(): Promise<StatusResponse> {
+  const res = await apiFetch('/status')
   return handleResponse<StatusResponse>(res)
 }
 
-export async function getDocuments(token: string): Promise<DocumentLibrary> {
-  const res = await fetch(`${API_URL}/documents`, { headers: authHeaders(token) })
+export async function getDocuments(): Promise<DocumentLibrary> {
+  const res = await apiFetch('/documents')
   return handleResponse<DocumentLibrary>(res)
 }
 
-export async function uploadDocument(
-  file: File,
-  token: string,
-): Promise<UploadResponse> {
+export async function uploadDocument(file: File): Promise<UploadResponse> {
   const form = new FormData()
   form.append('file', file)
-  const res = await fetch(`${API_URL}/upload`, {
+  const res = await apiFetch('/upload', {
     method: 'POST',
-    headers: { 'Authorization': `Bearer ${token}` }, // NO Content-Type — let browser set multipart boundary
     body: form,
   })
   return handleResponse<UploadResponse>(res)
 }
 
-export async function deleteDocument(filename: string, token: string): Promise<void> {
-  const res = await fetch(`${API_URL}/documents/${encodeURIComponent(filename)}`, {
+export async function deleteDocument(filename: string): Promise<void> {
+  const res = await apiFetch(`/documents/${encodeURIComponent(filename)}`, {
     method: 'DELETE',
-    headers: authHeaders(token),
   })
   await handleResponse<unknown>(res)
 }
 
 // ── Conversation CRUD ─────────────────────────────────────────────────────────
 
-export async function listConversations(token: string): Promise<ConversationSummary[]> {
-  const res = await fetch(`${API_URL}/conversations`, {
-    headers: authHeaders(token),
-  })
+export async function listConversations(): Promise<ConversationSummary[]> {
+  const res = await apiFetch('/conversations')
   return handleResponse<ConversationSummary[]>(res)
 }
 
-export async function getConversation(id: string, token: string): Promise<Conversation> {
-  const res = await fetch(`${API_URL}/conversations/${encodeURIComponent(id)}`, {
-    headers: authHeaders(token),
-  })
+export async function getConversation(id: string): Promise<Conversation> {
+  const res = await apiFetch(`/conversations/${encodeURIComponent(id)}`)
   return handleResponse<Conversation>(res)
 }
 
-export async function createConversation(token: string): Promise<{ id: string; status: string }> {
-  const res = await fetch(`${API_URL}/conversations`, {
+export async function createConversation(): Promise<{ id: string; status: string }> {
+  const res = await apiFetch('/conversations', {
     method: 'POST',
-    headers: authHeaders(token),
   })
   return handleResponse<{ id: string; status: string }>(res)
 }
 
-export async function deleteConversation(id: string, token: string): Promise<void> {
-  const res = await fetch(`${API_URL}/conversations/${encodeURIComponent(id)}`, {
+export async function deleteConversation(id: string): Promise<void> {
+  const res = await apiFetch(`/conversations/${encodeURIComponent(id)}`, {
     method: 'DELETE',
-    headers: authHeaders(token),
   })
   await handleResponse<unknown>(res)
 }
 
-export async function renameConversation(id: string, title: string, token: string): Promise<void> {
-  const res = await fetch(`${API_URL}/conversations/${encodeURIComponent(id)}`, {
+export async function renameConversation(id: string, title: string): Promise<void> {
+  const res = await apiFetch(`/conversations/${encodeURIComponent(id)}`, {
     method: 'PATCH',
-    headers: authHeaders(token),
     body: JSON.stringify({ title }),
   })
   await handleResponse<unknown>(res)
 }
 
 // ── Streaming answer ──────────────────────────────────────────────────────────
-//
-// HOW BROWSER STREAMING WORKS:
-//   fetch() returns a Response whose .body is a ReadableStream<Uint8Array>.
-//   We get a reader from it and loop: reader.read() returns { done, value }
-//   where value is a Uint8Array chunk of raw bytes.
-//
-//   We decode bytes → string → split on '\n' → find lines starting with 'data: '
-//   → parse the JSON payload → call the appropriate callback.
-//
-// WHY CALLBACKS INSTEAD OF async GENERATOR?
-//   Callbacks integrate cleanly with React's setState:
-//   onToken(t) → setCurrentAnswer(prev => prev + t)
-//   An async generator would require a separate useEffect consumer.
-//   Callbacks are simpler and more direct here.
-//
-// BUFFERING:
-//   A TCP packet might arrive mid-line: "data: {"type":"tok\n"  (incomplete)
-//   We keep a `buffer` string and only process complete lines (ending in \n).
-//   Incomplete lines stay in the buffer until the next chunk arrives.
 
 export async function streamAnswer(params: {
   question:        string
@@ -187,7 +232,6 @@ export async function streamAnswer(params: {
   llmMode?:        LLMMode
   showThinking?:   boolean
   useAgent?:       boolean
-  token:           string
   signal?:         AbortSignal
   onToken:         (token: string) => void
   onReasoning?:    (text: string) => void
@@ -198,13 +242,12 @@ export async function streamAnswer(params: {
   onError:         (message: string) => void
   onDone:          () => void
 }): Promise<void> {
-  const { question, conversationId, llmMode, showThinking, useAgent, token, signal, onToken, onReasoning, onStep, onVerification, onApproval, onMetadata, onError, onDone } = params
+  const { question, conversationId, llmMode, showThinking, useAgent, signal, onToken, onReasoning, onStep, onVerification, onApproval, onMetadata, onError, onDone } = params
 
   let response: Response
   try {
-    response = await fetch(`${API_URL}/stream`, {
+    response = await apiFetch('/stream', {
       method:  'POST',
-      headers: authHeaders(token),
       signal,
       body:    JSON.stringify({
         question,
@@ -218,12 +261,11 @@ export async function streamAnswer(params: {
     if (err?.name === 'AbortError') {
       onError('Generation cancelled by user.')
     } else {
-      onError('Cannot connect to the backend. Is the API running?')
+      onError(err instanceof Error ? err.message : 'Cannot connect to the backend. Is the API running?')
     }
     onDone()
     return
   }
-
 
   if (!response.ok) {
     const msg = await extractErrorMessage(response)
@@ -244,18 +286,16 @@ export async function streamAnswer(params: {
       const { done, value } = await reader.read()
       if (done) break
 
-      // Decode the Uint8Array chunk into a string fragment
       buffer += decoder.decode(value, { stream: true })
 
-      // Process all complete lines (split on newline)
       const lines = buffer.split('\n')
-      buffer = lines.pop() ?? ''          // last element may be incomplete — keep in buffer
+      buffer = lines.pop() ?? ''
 
       for (const line of lines) {
         const trimmed = line.trim()
         if (!trimmed.startsWith('data: ')) continue
 
-        const payload = trimmed.slice(6)  // strip "data: "
+        const payload = trimmed.slice(6)
         if (payload === '[DONE]') {
           console.log(`[STREAM] Received [DONE] event. Total tokens parsed: ${tokenCount}`)
           onDone()
@@ -306,7 +346,6 @@ export async function streamAnswer(params: {
 export async function approveAgentAction(params: {
   conversationId: string
   approved: boolean
-  token: string
   signal?: AbortSignal
   onToken: (token: string) => void
   onStep?: (step: StepEvent) => void
@@ -314,13 +353,12 @@ export async function approveAgentAction(params: {
   onError: (message: string) => void
   onDone: () => void
 }): Promise<void> {
-  const { conversationId, approved, token, signal, onToken, onStep, onMetadata, onError, onDone } = params
+  const { conversationId, approved, signal, onToken, onStep, onMetadata, onError, onDone } = params
 
   let response: Response
   try {
-    response = await fetch(`${API_URL}/agent/approve`, {
+    response = await apiFetch('/agent/approve', {
       method: 'POST',
-      headers: authHeaders(token),
       signal,
       body: JSON.stringify({
         conversation_id: conversationId,
@@ -331,7 +369,7 @@ export async function approveAgentAction(params: {
     if (err?.name === 'AbortError') {
       onError('Action cancelled by user.')
     } else {
-      onError('Cannot connect to the backend.')
+      onError(err instanceof Error ? err.message : 'Cannot connect to the backend.')
     }
     onDone()
     return
@@ -394,53 +432,42 @@ export async function approveAgentAction(params: {
   }
 }
 
+// ── Legacy session management ────────────────────────────────────────────────
 
-// ── Legacy session management (kept for backward compat) ─────────────────────
-
-export async function clearSession(sessionId: string, token: string): Promise<void> {
+export async function clearSession(sessionId: string): Promise<void> {
   try {
-    await fetch(`${API_URL}/sessions/${sessionId}`, {
-      method:  'DELETE',
-      headers: authHeaders(token),
+    await apiFetch(`/sessions/${sessionId}`, {
+      method: 'DELETE',
     })
-  } catch {}  // Silently ignore — clearing session is best-effort
+  } catch {}
 }
 
 // ── Benchmark API ─────────────────────────────────────────────────────────────
 
-export async function listBenchmarkModels(token: string): Promise<{ models: string[] }> {
-  const res = await fetch(`${API_URL}/benchmark/models`, {
-    headers: authHeaders(token),
-  })
+export async function listBenchmarkModels(): Promise<{ models: string[] }> {
+  const res = await apiFetch('/benchmark/models')
   return handleResponse<{ models: string[] }>(res)
 }
 
 export async function runBenchmark(
   models: string[],
   questions: string[],
-  token: string,
 ): Promise<BenchmarkGroup> {
-  const res = await fetch(`${API_URL}/benchmark/run`, {
+  const res = await apiFetch('/benchmark/run', {
     method: 'POST',
-    headers: authHeaders(token),
     body: JSON.stringify({ models, questions }),
   })
   return handleResponse<BenchmarkGroup>(res)
 }
 
-export async function getBenchmarkResults(token: string): Promise<BenchmarkGroup[]> {
-  const res = await fetch(`${API_URL}/benchmark/results`, {
-    headers: authHeaders(token),
-  })
+export async function getBenchmarkResults(): Promise<BenchmarkGroup[]> {
+  const res = await apiFetch('/benchmark/results')
   return handleResponse<BenchmarkGroup[]>(res)
 }
 
 // ── Analytics API ─────────────────────────────────────────────────────────────
 
-export async function getAnalyticsSummary(token: string): Promise<AnalyticsSummary> {
-  const res = await fetch(`${API_URL}/analytics/summary`, {
-    headers: authHeaders(token),
-  })
+export async function getAnalyticsSummary(): Promise<AnalyticsSummary> {
+  const res = await apiFetch('/analytics/summary')
   return handleResponse<AnalyticsSummary>(res)
 }
-

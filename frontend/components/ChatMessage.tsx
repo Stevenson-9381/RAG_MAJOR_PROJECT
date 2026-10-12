@@ -94,7 +94,7 @@ function ProviderBadge({ provider }: { provider: string }) {
   )
 }
 
-export default function ChatMessage({ message, onRetry }: Props) {
+export default function ChatMessage({ message, onRetry, onApprove }: Props) {
   const isUser = message.role === 'user'
   const [speaking, setSpeaking] = useState(false)
   const ttsAvailable = isTTSSupported()

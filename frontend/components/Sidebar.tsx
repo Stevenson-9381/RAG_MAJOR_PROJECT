@@ -14,7 +14,7 @@ import RecentsPanel from './RecentsPanel'
 
 interface Props {
   status:                StatusResponse | null
-  token:                 string
+  token?:                string
   username:              string
   conversations:         ConversationSummary[]
   activeConversationId:  string | null
@@ -29,7 +29,7 @@ interface Props {
 }
 
 export default function Sidebar({
-  status, token, username, conversations, activeConversationId,
+  status, username, conversations, activeConversationId,
   isOpen, onToggle,
   onUpload, onNewChat, onSignOut,
   onSelectConversation, onDeleteConversation, onRenameConversation,
@@ -53,7 +53,7 @@ export default function Sidebar({
     setUploading(true)
     setUploadMsg(null)
     try {
-      const res = await uploadDocument(file, token)
+      const res = await uploadDocument(file)
       setUploadMsg({ text: res.message, ok: true })
       onUpload()
     } catch (err) {
@@ -72,7 +72,7 @@ export default function Sidebar({
     if (!confirm(`Remove "${filename}" from your library?`)) return
     setDeleting(filename)
     try {
-      await deleteDocument(filename, token)
+      await deleteDocument(filename)
       onUpload()
     } catch {}
     setDeleting(null)

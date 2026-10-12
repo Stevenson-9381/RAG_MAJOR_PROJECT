@@ -49,6 +49,8 @@ CONNECTIONS:
 """
 
 import os
+import hmac
+import hashlib
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
@@ -228,3 +230,31 @@ def decode_access_token(token: str) -> Optional[dict]:
         return payload
     except JWTError:
         return None
+
+
+# ─── CSRF Protection ─────────────────────────────────────────────────────────
+
+def make_csrf_token(session_jwt: str) -> str:
+    """
+    Generate a stateless CSRF token bound to the user's session JWT.
+    csrf = HMAC-SHA256(key=JWT_SECRET_KEY, message=<the session JWT string>) as hex.
+    """
+    if not session_jwt:
+        return ""
+    return hmac.new(
+        SECRET_KEY.encode("utf-8"),
+        session_jwt.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+
+def verify_csrf_token(session_jwt: str, csrf_token: Optional[str]) -> bool:
+    """
+    Verify that the provided CSRF token matches the expected HMAC for the session JWT.
+    Uses constant-time comparison (hmac.compare_digest).
+    """
+    if not session_jwt or not csrf_token:
+        return False
+    expected = make_csrf_token(session_jwt)
+    return hmac.compare_digest(expected, csrf_token)
+

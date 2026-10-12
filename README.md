@@ -145,6 +145,12 @@ When enabled (`QUERY_REWRITING_ENABLED=true` or requested via API parameter):
 - **Per-User LangGraph Checkpointer & Isolation**: Agent workflow state and human-in-the-loop pending approval checkpoints are stored via `PostgresSaver` (or `InMemorySaver`). The execution thread ID is strictly keyed as `f"{user_id}:{conversation_id}"` derived directly from the authenticated session in backend code, ensuring agent state and pending approvals are strictly isolated and never shared between users.
 - **Rate Limiting & Client Throttling**: SlowAPI protects auth, upload, and generation endpoints. Note: with more than one worker, in-memory limits are per worker (use Redis later).
 
+### 6. Authentication & Security
+- **httpOnly Cookie Sessions**: The browser session JWT is stored in an `httpOnly` cookie (`docmind_session`, `Path=/`, `Max-Age` matching token lifetime), inaccessible to client JavaScript to prevent XSS token theft.
+- **Stateless CSRF Protection**: For state-changing requests (`POST`, `PATCH`, `PUT`, `DELETE`) authenticated via session cookie, the server enforces constant-time validation of an HMAC-SHA256 CSRF token sent in the `X-CSRF-Token` header. The frontend retains the CSRF token in memory only.
+- **Bearer Tokens for Tools & MCP**: External scripts and MCP clients authenticate with `Authorization: Bearer <token>` headers, which bypass CSRF requirements.
+- **Cross-Site Production Deployments**: For deployments where the frontend and API run on different sites/domains, set `COOKIE_SAMESITE=none` and `COOKIE_SECURE=true`.
+
 ---
 
 ## 💻 Tech Stack

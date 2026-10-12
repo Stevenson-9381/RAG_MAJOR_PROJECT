@@ -10,7 +10,7 @@ import {
 import { clsx } from 'clsx'
 
 import { auth } from '@/lib/auth'
-import { listBenchmarkModels, runBenchmark, getBenchmarkResults } from '@/lib/api'
+import { getMe, listBenchmarkModels, runBenchmark, getBenchmarkResults } from '@/lib/api'
 import type { BenchmarkGroup, BenchmarkItem } from '@/types'
 
 const PRESET_QUESTIONS = [
@@ -22,7 +22,7 @@ const PRESET_QUESTIONS = [
 export default function BenchmarkPage() {
   const router = useRouter()
 
-  const [token, setToken] = useState<string | null>(null)
+  const [authenticated, setAuthenticated] = useState(false)
   const [availableModels, setAvailableModels] = useState<string[]>([])
   const [selectedModels, setSelectedModels] = useState<string[]>([])
   const [questionsInput, setQuestionsInput] = useState(PRESET_QUESTIONS.join('\n'))
@@ -40,22 +40,25 @@ export default function BenchmarkPage() {
   const [expandedAnswerId, setExpandedAnswerId] = useState<string | null>(null)
 
   useEffect(() => {
-    const t = auth.getToken()
-    if (!t) {
-      router.push('/auth')
-      return
-    }
-    setToken(t)
-    fetchInitialData(t)
+    getMe()
+      .then(user => {
+        auth.setUser(user.username, user.user_id)
+        setAuthenticated(true)
+        fetchInitialData()
+      })
+      .catch(() => {
+        auth.clear()
+        router.push('/auth')
+      })
   }, [router])
 
-  async function fetchInitialData(t: string) {
+  async function fetchInitialData() {
     setLoadingModels(true)
     setError(null)
     try {
       const [modelsRes, resultsRes] = await Promise.all([
-        listBenchmarkModels(t),
-        getBenchmarkResults(t),
+        listBenchmarkModels(),
+        getBenchmarkResults(),
       ])
 
       const models = modelsRes.models || []
@@ -85,7 +88,7 @@ export default function BenchmarkPage() {
   }
 
   async function handleRunBenchmark() {
-    if (!token) return
+    if (!authenticated) return
     if (selectedModels.length === 0) {
       setError('Please select at least one Ollama model to benchmark.')
       return
@@ -105,7 +108,7 @@ export default function BenchmarkPage() {
     setError(null)
 
     try {
-      const result = await runBenchmark(selectedModels, questions, token)
+      const result = await runBenchmark(selectedModels, questions)
       setCurrentRun(result)
       setPastRuns(prev => [result, ...prev])
     } catch (err) {
@@ -151,7 +154,7 @@ export default function BenchmarkPage() {
         </div>
 
         <button
-          onClick={() => token && fetchInitialData(token)}
+          onClick={() => fetchInitialData()}
           disabled={loadingModels || running}
           className="p-2 rounded-lg text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-colors text-xs flex items-center gap-1.5 font-medium"
           title="Refresh available models and history"

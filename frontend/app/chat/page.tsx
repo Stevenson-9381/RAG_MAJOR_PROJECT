@@ -8,7 +8,7 @@ import { clsx } from 'clsx'
 import { auth } from '@/lib/auth'
 import { speakText, isSTTSupported } from '@/lib/speech'
 import {
-  getStatus, streamAnswer, approveAgentAction, verifyToken,
+  getStatus, streamAnswer, approveAgentAction, getMe, logout,
   listConversations, getConversation, createConversation,
   deleteConversation as apiDeleteConversation,
   renameConversation as apiRenameConversation,
@@ -33,8 +33,8 @@ export default function ChatPage() {
   const inputRef  = useRef<HTMLTextAreaElement>(null)
 
   // ── Core state ──────────────────────────────────────────────────────────
-  const [token,           setToken]           = useState<string | null>(null)
-  const [username,        setUsername]         = useState('')
+  const [authenticated,   setAuthenticated]   = useState(false)
+  const [username,        setUsername]        = useState('')
   const [status,          setStatus]          = useState<StatusResponse | null>(null)
   const [messages,        setMessages]        = useState<Message[]>([])
   const [input,           setInput]           = useState('')
@@ -141,32 +141,34 @@ export default function ChatPage() {
 
   // ── Auth gate ─────────────────────────────────────────────────────────────
   useEffect(() => {
-    const t = auth.getToken()
-    if (!t) { router.replace('/auth'); return }
-
-    verifyToken(t).then(valid => {
-      if (!valid) { auth.clear(); router.replace('/auth'); return }
-      setToken(t)
-      setUsername(auth.getUsername() ?? '')
-    })
+    getMe()
+      .then(user => {
+        auth.setUser(user.username, user.user_id)
+        setUsername(user.username)
+        setAuthenticated(true)
+      })
+      .catch(() => {
+        auth.clear()
+        router.replace('/auth')
+      })
   }, [router])
 
-  // ── Load status + conversations on token ready ────────────────────────────
+  // ── Load status + conversations on auth ready ─────────────────────────────
   const refreshStatus = useCallback(async () => {
-    if (!token) return
+    if (!authenticated) return
     try {
-      const s = await getStatus(token)
+      const s = await getStatus()
       setStatus(s)
     } catch {}
-  }, [token])
+  }, [authenticated])
 
   const refreshConversations = useCallback(async () => {
-    if (!token) return
+    if (!authenticated) return
     try {
-      const convs = await listConversations(token)
+      const convs = await listConversations()
       setConversations(convs)
     } catch {}
-  }, [token])
+  }, [authenticated])
 
   useEffect(() => {
     refreshStatus()
@@ -180,10 +182,10 @@ export default function ChatPage() {
 
   // ── Handle selecting an existing conversation ─────────────────────────────
   async function handleSelectConversation(id: string) {
-    if (!token || id === conversationId) return
+    if (!authenticated || id === conversationId) return
     setLoadingConv(true)
     try {
-      const conv = await getConversation(id, token)
+      const conv = await getConversation(id)
       // Map backend messages → frontend Message[]
       const mapped: Message[] = conv.messages.map(m => ({
         id:        m.id,
@@ -207,9 +209,9 @@ export default function ChatPage() {
 
   // ── Handle creating a new chat ────────────────────────────────────────────
   async function handleNewChat() {
-    if (!token) return
+    if (!authenticated) return
     try {
-      const { id } = await createConversation(token)
+      const { id } = await createConversation()
       setConversationId(id)
       setMessages([])
       setInput('')
@@ -222,9 +224,9 @@ export default function ChatPage() {
 
   // ── Handle deleting a conversation ────────────────────────────────────────
   async function handleDeleteConversation(id: string) {
-    if (!token) return
+    if (!authenticated) return
     try {
-      await apiDeleteConversation(id, token)
+      await apiDeleteConversation(id)
       // If we deleted the active conversation, clear the chat
       if (id === conversationId) {
         setConversationId(null)
@@ -236,9 +238,9 @@ export default function ChatPage() {
 
   // ── Handle renaming a conversation ────────────────────────────────────────
   async function handleRenameConversation(id: string, title: string) {
-    if (!token) return
+    if (!authenticated) return
     try {
-      await apiRenameConversation(id, title, token)
+      await apiRenameConversation(id, title)
       refreshConversations()
     } catch {}
   }
@@ -258,7 +260,7 @@ export default function ChatPage() {
   async function handleSubmit(e?: React.FormEvent, overrideQuestion?: string) {
     e?.preventDefault()
     const question = (overrideQuestion || input).trim()
-    if (!question || !token || streaming) return
+    if (!question || !authenticated || streaming) return
     if (!status?.ready) return
 
     setInput('')
@@ -296,7 +298,6 @@ export default function ChatPage() {
       llmMode,
       showThinking,
       useAgent,
-      token,
       signal: controller.signal,
       onToken(t) {
         fullContent += t
@@ -391,7 +392,7 @@ export default function ChatPage() {
   }
 
   async function handleApproveAction(messageId: string, approved: boolean) {
-    if (!token || !conversationId || streaming) return
+    if (!authenticated || !conversationId || streaming) return
 
     // Disable buttons on the approval card
     setMessages(prev => prev.map(m =>
@@ -421,7 +422,6 @@ export default function ChatPage() {
     await approveAgentAction({
       conversationId,
       approved,
-      token,
       onToken(t) {
         fullContent += t
         setMessages(prev => prev.map(m =>
@@ -486,13 +486,13 @@ export default function ChatPage() {
   }
 
   // ── Sign out ──────────────────────────────────────────────────────────────
-  function handleSignOut() {
-    auth.clear()
+  async function handleSignOut() {
+    await logout()
     router.replace('/auth')
   }
 
   // ── Loading state ─────────────────────────────────────────────────────────
-  if (!token) {
+  if (!authenticated) {
     return (
       <div className="h-screen flex items-center justify-center">
         <div className="w-5 h-5 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin" />
@@ -509,7 +509,6 @@ export default function ChatPage() {
       {/* ── Sidebar ─────────────────────────────────────────────────────── */}
       <Sidebar
         status={status}
-        token={token}
         username={username}
         conversations={conversations}
         activeConversationId={conversationId}

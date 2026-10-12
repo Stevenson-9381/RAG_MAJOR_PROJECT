@@ -70,14 +70,17 @@ import traceback
 from typing import Optional, Literal
 
 from filelock import Timeout
-from fastapi import FastAPI, UploadFile, File, HTTPException, Depends, status, Request
+from fastapi import FastAPI, UploadFile, File, HTTPException, Depends, status, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from fastapi.security import OAuth2PasswordBearer
 from pydantic import BaseModel
 from dotenv import load_dotenv
 
-from src.auth import create_access_token, decode_access_token
+from src.auth import (
+    create_access_token, decode_access_token,
+    make_csrf_token, verify_csrf_token, ACCESS_TOKEN_EXPIRE_HOURS,
+)
 from src.user_store import (
     register_user, authenticate_user, get_user_by_id, get_user_count,
 )
@@ -115,6 +118,7 @@ from src.config import (
     RELEVANCE_GATE_ENABLED, RERANK_MIN_SCORE, AGENT_ENABLED,
     CORS_ORIGINS, MAX_DOCS_PER_USER,
     RATE_LIMIT_AUTH, RATE_LIMIT_UPLOAD, RATE_LIMIT_CHAT,
+    COOKIE_NAME, COOKIE_SECURE, COOKIE_SAMESITE, RETURN_TOKEN_IN_BODY,
 )
 from src.guardrails.upload_check import verify_file_content, UploadRejected
 from src.rate_limit import limiter, rate_limit_exceeded_handler, get_ip_key
@@ -193,36 +197,41 @@ def shutdown_event():
 # OAuth2PasswordBearer reads the token from:
 #   Authorization: Bearer <token>
 # tokenUrl is shown in /docs — the URL clients should POST to for a token.
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login", auto_error=False)
 
 
-async def get_current_user(token: str = Depends(oauth2_scheme)) -> dict:
+async def get_current_user(
+    request: Request,
+    bearer_token: Optional[str] = Depends(oauth2_scheme),
+) -> dict:
     """
-    FastAPI dependency: validate JWT and return user dict.
-
-    HOW FASTAPI DEPENDENCY INJECTION WORKS:
-      When you add  user: dict = Depends(get_current_user)  to an endpoint,
-      FastAPI automatically:
-        1. Extracts the token from the Authorization header
-        2. Calls this function with that token
-        3. Passes the returned dict to the endpoint as "user"
-        4. If this function raises HTTPException → the endpoint never runs
-
-    WHY Depends() INSTEAD OF MANUAL TOKEN PARSING?
-      - DRY: write auth logic once, use everywhere
-      - Testable: swap get_current_user in tests easily
-      - Self-documenting: /docs shows which endpoints require auth
-      - Cannot be forgotten: forgetting Depends() = unprotected endpoint
-        (visible in code review), not a subtle bug
-
-    RAISES:
-      401 Unauthorized if token is missing, invalid, or expired.
+    FastAPI dependency: validate JWT from Bearer header or httpOnly session cookie.
+    Enforces stateless CSRF token verification on state-changing requests when
+    authenticated via cookie.
     """
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Invalid or expired token. Please log in again.",
         headers={"WWW-Authenticate": "Bearer"},
     )
+
+    token = None
+    is_bearer = False
+
+    # 1. Bearer header first
+    if bearer_token:
+        token = bearer_token
+        is_bearer = True
+    elif request.headers.get("Authorization", "").startswith("Bearer "):
+        token = request.headers.get("Authorization").split(" ", 1)[1].strip()
+        is_bearer = True
+    # 2. Cookie second
+    elif COOKIE_NAME in request.cookies:
+        token = request.cookies[COOKIE_NAME]
+        is_bearer = False
+
+    if not token:
+        raise credentials_exception
 
     payload = decode_access_token(token)
     if payload is None:
@@ -236,6 +245,19 @@ async def get_current_user(token: str = Depends(oauth2_scheme)) -> dict:
     user = get_user_by_id(user_id)
     if user is None:
         raise credentials_exception
+
+    # 3. CSRF rule: if authenticated by COOKIE and method not GET/HEAD/OPTIONS
+    if not is_bearer:
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            csrf_header = request.headers.get("X-CSRF-Token")
+            if not verify_csrf_token(token, csrf_header):
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Invalid or missing CSRF token.",
+                )
+
+    request.state.auth_token = token
+    request.state.is_bearer = is_bearer
 
     return user
 
@@ -259,11 +281,12 @@ class LoginRequest(BaseModel):
 
 
 class TokenResponse(BaseModel):
-    access_token: str
-    token_type: str
+    access_token: str = ""
+    token_type: str = "bearer"
     username: str
     user_id: str
     message: str
+    csrf_token: str = ""
 
 
 class QuestionRequest(BaseModel):
@@ -385,20 +408,10 @@ def _build_messages(question: str, context: str, history: list[dict]) -> list[di
 
 @app.post("/auth/register", response_model=TokenResponse, status_code=201)
 @limiter.limit(RATE_LIMIT_AUTH, key_func=get_ip_key)
-def register(request: Request, body: RegisterRequest):
+def register(request: Request, response: Response, body: RegisterRequest):
     """
-    Register a new user and return a JWT token immediately.
-
-    WHY LOG IN AUTOMATICALLY AFTER REGISTER?
-      Better UX — user doesn't have to fill the login form again.
-      Standard practice in modern web apps.
-
-    WHAT HAPPENS:
-      1. Validate username/password format
-      2. Check username is not taken
-      3. Hash password with bcrypt and save
-      4. Create JWT token
-      5. Return token (client stores it, includes in future requests)
+    Register a new user, issue a JWT token, set an httpOnly session cookie,
+    and return the CSRF token.
     """
     try:
         user = register_user(
@@ -414,26 +427,36 @@ def register(request: Request, body: RegisterRequest):
         "username": user["username"],
     })
 
+    # Set httpOnly session cookie
+    response.set_cookie(
+        key=COOKIE_NAME,
+        value=token,
+        max_age=ACCESS_TOKEN_EXPIRE_HOURS * 3600,
+        path="/",
+        secure=COOKIE_SECURE,
+        httponly=True,
+        samesite=COOKIE_SAMESITE,
+    )
+
+    csrf_token = make_csrf_token(token)
+    token_str = token if RETURN_TOKEN_IN_BODY else ""
+
     return TokenResponse(
-        access_token=token,
+        access_token=token_str,
         token_type="bearer",
         username=user["username"],
         user_id=user["user_id"],
         message=f"Welcome, {user['username']}! Your account has been created.",
+        csrf_token=csrf_token,
     )
 
 
 @app.post("/auth/login", response_model=TokenResponse)
 @limiter.limit(RATE_LIMIT_AUTH, key_func=get_ip_key)
-def login(request: Request, body: LoginRequest):
+def login(request: Request, response: Response, body: LoginRequest):
     """
-    Authenticate a user and return a JWT token.
-
-    WHAT HAPPENS:
-      1. Look up username in registry
-      2. Verify password against bcrypt hash
-      3. If valid → create and return JWT token
-      4. If invalid → 401 Unauthorized (same error for wrong user/password)
+    Authenticate a user, issue a JWT token, set an httpOnly session cookie,
+    and return the CSRF token.
     """
     user = authenticate_user(body.username, body.password)
     if not user:
@@ -448,27 +471,60 @@ def login(request: Request, body: LoginRequest):
         "username": user["username"],
     })
 
+    # Set httpOnly session cookie
+    response.set_cookie(
+        key=COOKIE_NAME,
+        value=token,
+        max_age=ACCESS_TOKEN_EXPIRE_HOURS * 3600,
+        path="/",
+        secure=COOKIE_SECURE,
+        httponly=True,
+        samesite=COOKIE_SAMESITE,
+    )
+
+    csrf_token = make_csrf_token(token)
+    token_str = token if RETURN_TOKEN_IN_BODY else ""
+
     return TokenResponse(
-        access_token=token,
+        access_token=token_str,
         token_type="bearer",
         username=user["username"],
         user_id=user["user_id"],
         message=f"Welcome back, {user['username']}!",
+        csrf_token=csrf_token,
     )
+
+
+@app.post("/auth/logout")
+def logout(request: Request, response: Response):
+    """
+    Clear the session cookie to log out.
+    Works even if the token is expired or invalid.
+    """
+    response.delete_cookie(
+        key=COOKIE_NAME,
+        path="/",
+        secure=COOKIE_SECURE,
+        samesite=COOKIE_SAMESITE,
+        httponly=True,
+    )
+    return {"message": "Logged out successfully."}
 
 
 @app.get("/auth/me")
 def get_me(request: Request, user: dict = Depends(get_current_user)):
     """
-    Return the authenticated user's profile.
-    The frontend calls this on load to verify the stored token is still valid.
-    If the token has expired, this returns 401 and the frontend shows the login page.
+    Return the authenticated user's profile and current CSRF token.
+    The frontend calls this on load to verify session validity and obtain the CSRF token.
     """
+    auth_token = getattr(request.state, "auth_token", "")
+    csrf_token = make_csrf_token(auth_token)
     return {
-        "user_id":   user["user_id"],
-        "username":  user["username"],
-        "email":     user.get("email", ""),
+        "user_id":    user["user_id"],
+        "username":   user["username"],
+        "email":      user.get("email", ""),
         "created_at": user.get("created_at", ""),
+        "csrf_token": csrf_token,
     }
 
 

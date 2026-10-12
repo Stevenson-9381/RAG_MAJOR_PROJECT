@@ -54,6 +54,12 @@ services:
         value: "50"
       - key: RATE_LIMIT_ENABLED
         value: "true"
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: COOKIE_SAMESITE
+        value: "none"
+      - key: RETURN_TOKEN_IN_BODY
+        value: "true"
       # Set GROQ_API_KEY in the Render dashboard:
       # GROQ_API_KEY
 

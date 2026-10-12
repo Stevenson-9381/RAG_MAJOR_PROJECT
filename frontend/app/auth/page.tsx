@@ -41,7 +41,7 @@ export default function AuthPage() {
         ? await login(username.trim(), password)
         : await register(username.trim(), password)
 
-      auth.setToken(data.access_token, data.username, data.user_id)
+      auth.setUser(data.username, data.user_id)
       router.replace('/chat')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong.')
