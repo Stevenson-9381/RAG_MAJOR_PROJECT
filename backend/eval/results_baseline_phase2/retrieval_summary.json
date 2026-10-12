@@ -1,0 +1,126 @@
+{
+  "A: FAISS Only": {
+    "overall_hit_at_4_pct": 98.18,
+    "overall_mrr": 0.9379,
+    "overall_latency_ms": 32.05,
+    "by_type": {
+      "paraphrased": {
+        "count": 20,
+        "hit_at_4": 95.0,
+        "mrr": 0.95,
+        "latency_ms": 43.25
+      },
+      "keyword_heavy": {
+        "count": 15,
+        "hit_at_4": 100.0,
+        "mrr": 0.8722,
+        "latency_ms": 32.48
+      },
+      "multi_chunk": {
+        "count": 10,
+        "hit_at_4": 100.0,
+        "mrr": 1.0,
+        "latency_ms": 25.32
+      },
+      "near_miss": {
+        "count": 10,
+        "hit_at_4": 100.0,
+        "mrr": 0.95,
+        "latency_ms": 22.44
+      }
+    }
+  },
+  "B: BM25 Only": {
+    "overall_hit_at_4_pct": 80.0,
+    "overall_mrr": 0.703,
+    "overall_latency_ms": 0.75,
+    "by_type": {
+      "paraphrased": {
+        "count": 20,
+        "hit_at_4": 75.0,
+        "mrr": 0.5833,
+        "latency_ms": 0.74
+      },
+      "keyword_heavy": {
+        "count": 15,
+        "hit_at_4": 66.67,
+        "mrr": 0.6,
+        "latency_ms": 0.6
+      },
+      "multi_chunk": {
+        "count": 10,
+        "hit_at_4": 90.0,
+        "mrr": 0.8,
+        "latency_ms": 0.99
+      },
+      "near_miss": {
+        "count": 10,
+        "hit_at_4": 100.0,
+        "mrr": 1.0,
+        "latency_ms": 0.79
+      }
+    }
+  },
+  "C: Hybrid (FAISS 0.6 + BM25 0.4)": {
+    "overall_hit_at_4_pct": 98.18,
+    "overall_mrr": 0.8682,
+    "overall_latency_ms": 28.67,
+    "by_type": {
+      "paraphrased": {
+        "count": 20,
+        "hit_at_4": 95.0,
+        "mrr": 0.8083,
+        "latency_ms": 19.61
+      },
+      "keyword_heavy": {
+        "count": 15,
+        "hit_at_4": 100.0,
+        "mrr": 0.8389,
+        "latency_ms": 19.92
+      },
+      "multi_chunk": {
+        "count": 10,
+        "hit_at_4": 100.0,
+        "mrr": 0.9,
+        "latency_ms": 41.92
+      },
+      "near_miss": {
+        "count": 10,
+        "hit_at_4": 100.0,
+        "mrr": 1.0,
+        "latency_ms": 38.39
+      }
+    }
+  },
+  "D: Hybrid + CrossEncoder": {
+    "overall_hit_at_4_pct": 100.0,
+    "overall_mrr": 0.9818,
+    "overall_latency_ms": 2634.45,
+    "by_type": {
+      "paraphrased": {
+        "count": 20,
+        "hit_at_4": 100.0,
+        "mrr": 0.95,
+        "latency_ms": 2597.8
+      },
+      "keyword_heavy": {
+        "count": 15,
+        "hit_at_4": 100.0,
+        "mrr": 1.0,
+        "latency_ms": 2786.96
+      },
+      "multi_chunk": {
+        "count": 10,
+        "hit_at_4": 100.0,
+        "mrr": 1.0,
+        "latency_ms": 2553.64
+      },
+      "near_miss": {
+        "count": 10,
+        "hit_at_4": 100.0,
+        "mrr": 1.0,
+        "latency_ms": 2717.31
+      }
+    }
+  }
+}

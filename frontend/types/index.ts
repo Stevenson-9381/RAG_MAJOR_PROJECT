@@ -61,6 +61,7 @@ export interface Message {
     message: string
     resolved?: boolean
   }
+  warnings?: string[]
 }
 
 
@@ -142,7 +143,8 @@ export interface ApprovalRequiredEvent {
 export type StreamEvent =
   | { type: 'token';     content: string }
   | { type: 'reasoning'; content: string }
-  | { type: 'metadata';  sources: Source[]; conversation_id: string; provider: string }
+  | { type: 'metadata';  sources: Source[]; conversation_id: string; provider: string; warnings?: string[] }
+  | { type: 'warning';   content: string }
   | { type: 'error';     content: string }
   | StepEvent
   | VerificationEvent

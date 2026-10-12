@@ -30,6 +30,8 @@ services:
       - COOKIE_SECURE=${COOKIE_SECURE:-false}
       - COOKIE_SAMESITE=${COOKIE_SAMESITE:-lax}
       - RETURN_TOKEN_IN_BODY=${RETURN_TOKEN_IN_BODY:-true}
+      - INJECTION_DEFENSE_ENABLED=${INJECTION_DEFENSE_ENABLED:-true}
+      - MAX_QUESTION_CHARS=${MAX_QUESTION_CHARS:-2000}
     restart: unless-stopped
     networks:
       - rag_network

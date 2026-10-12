@@ -214,11 +214,23 @@ export default function ChatMessage({ message, onRetry, onApprove }: Props) {
                         {children}
                       </td>
                     ),
-                    a: ({ children, href }) => (
-                      <a href={href} target="_blank" rel="noopener noreferrer" className="text-indigo-600 hover:text-indigo-800 underline">
-                        {children}
-                      </a>
-                    ),
+                    img: () => null,
+                    a: ({ children, href }) => {
+                      const isHttp = typeof href === 'string' && /^https?:\/\//i.test(href)
+                      if (!isHttp) {
+                        return <span>{children}</span>
+                      }
+                      return (
+                        <a
+                          href={href}
+                          target="_blank"
+                          rel="noopener noreferrer nofollow"
+                          className="text-indigo-600 hover:text-indigo-800 underline"
+                        >
+                          {children}
+                        </a>
+                      )
+                    },
                   }}
                 >
                   {processMessageContent(message.content)}
@@ -230,6 +242,21 @@ export default function ChatMessage({ message, onRetry, onApprove }: Props) {
           </>
           )}
         </div>
+
+        {/* Warnings note under the answer */}
+        {!isUser && message.warnings && message.warnings.length > 0 && (
+          <div className="w-full max-w-lg mt-1.5 space-y-1">
+            {message.warnings.map((warningText, idx) => (
+              <div
+                key={idx}
+                className="flex items-center gap-1.5 px-2.5 py-1 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg shadow-xs"
+              >
+                <span className="text-amber-500 font-bold select-none">⚠</span>
+                <span>{warningText}</span>
+              </div>
+            ))}
+          </div>
+        )}
 
         {/* Approval Card for Human-In-The-Loop actions */}
         {message.approval && (

@@ -27,6 +27,7 @@ from src.logger import get_logger
 from src.observability import span
 from src.query_rewriter import rewrite_query
 from src.retriever import format_sources, retrieve_and_rerank
+from src.guardrails.injection import build_context_block, filter_chunks
 from src.tools.schemas import SummarizeInput
 from src.tools.service import list_docs, summarize_doc
 
@@ -102,13 +103,17 @@ def retrieve_node(state: AgentState, config: Optional[Dict[str, Any]] = None) ->
             logger.warning(f"Retrieval error: {e}")
             docs = []
 
+        docs, warnings = filter_chunks(docs)
+        existing_warnings = list(state.get("warnings") or [])
+        existing_warnings.extend(warnings)
+
         sources = format_sources(docs)
         emit({"type": "step", "node": "retrieve", "status": "end", "detail": f"Retrieved {len(docs)} chunks"})
         sp.update(
             output={"hit_count": len(docs), "sources_count": len(sources)},
             metadata={"hit_count": len(docs)},
         )
-        return {"hits": docs, "sources": sources}
+        return {"hits": docs, "sources": sources, "warnings": existing_warnings}
 
 
 # ─── 3. Grade Documents Node ─────────────────────────────────────────────────
@@ -126,7 +131,7 @@ def grade_documents_node(state: AgentState, config: Optional[Dict[str, Any]] = N
         relevant = gate_passed
 
         if llm_grader_enabled and gate_passed and hits:
-            chunks_text = "\n---\n".join(d.page_content[:300] for d in hits[:3])
+            chunks_text = build_context_block(hits[:3])
             messages = [
                 {
                     "role": "system",
@@ -187,13 +192,7 @@ def answer_node(state: AgentState, config: Optional[Dict[str, Any]] = None) -> D
         emit, provider = _get_emit_and_provider(config, state)
         emit({"type": "step", "node": "answer", "status": "start"})
 
-        context_parts = []
-        for i, doc in enumerate(state.get("hits", []), 1):
-            src = doc.metadata.get("source", "unknown")
-            page = doc.metadata.get("page", 0) + 1
-            context_parts.append(f"[Source {i}: {src}, Page {page}]\n{doc.page_content}")
-        context = "\n\n".join(context_parts)
-
+        context = build_context_block(state.get("hits", []))
         messages = _build_messages(state["question"], context, state.get("history", []))
 
         full_answer = ""
@@ -222,7 +221,7 @@ def self_check_node(state: AgentState, config: Optional[Dict[str, Any]] = None) 
         emit, provider = _get_emit_and_provider(config, state)
         emit({"type": "step", "node": "self_check", "status": "start"})
 
-        chunks_text = "\n\n".join(d.page_content for d in state.get("hits", [])[:4])
+        chunks_text = build_context_block(state.get("hits", [])[:4])
         verify_messages = [
             {
                 "role": "system",

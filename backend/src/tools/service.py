@@ -255,8 +255,10 @@ def summarize_doc(user_id: str, input_data: SummarizeInput) -> SummarizeOutput:
     chunk_groups = [chunks[i:i + 6] for i in range(0, len(chunks), 6)]
     partial_summaries: List[str] = []
 
+    from src.guardrails.injection import build_context_block
+
     for group in chunk_groups:
-        group_text = "\n\n".join(c.page_content for c in group)
+        group_text = build_context_block(group)
         messages = [
             {
                 "role": "system",

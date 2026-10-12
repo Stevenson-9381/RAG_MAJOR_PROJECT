@@ -107,4 +107,9 @@ COOKIE_SECURE = os.getenv("COOKIE_SECURE", "false").lower() in ("true", "1", "ye
 COOKIE_SAMESITE = os.getenv("COOKIE_SAMESITE", "lax").lower()
 RETURN_TOKEN_IN_BODY = os.getenv("RETURN_TOKEN_IN_BODY", "true").lower() in ("true", "1", "yes")
 
+# ─── Security: Prompt Injection & Question Guard ─────────────────────────────
+INJECTION_DEFENSE_ENABLED = os.getenv("INJECTION_DEFENSE_ENABLED", "true").lower() in ("true", "1", "yes")
+MAX_QUESTION_CHARS = int(os.getenv("MAX_QUESTION_CHARS", 2000))
+
+
 

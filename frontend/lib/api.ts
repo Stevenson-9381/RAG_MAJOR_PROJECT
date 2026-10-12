@@ -238,11 +238,12 @@ export async function streamAnswer(params: {
   onStep?:         (step: StepEvent) => void
   onVerification?: (verification: VerificationEvent) => void
   onApproval?:     (approval: ApprovalRequiredEvent) => void
-  onMetadata:      (sources: Source[], conversationId: string, provider: string) => void
+  onWarning?:      (warning: string) => void
+  onMetadata:      (sources: Source[], conversationId: string, provider: string, warnings?: string[]) => void
   onError:         (message: string) => void
   onDone:          () => void
 }): Promise<void> {
-  const { question, conversationId, llmMode, showThinking, useAgent, signal, onToken, onReasoning, onStep, onVerification, onApproval, onMetadata, onError, onDone } = params
+  const { question, conversationId, llmMode, showThinking, useAgent, signal, onToken, onReasoning, onStep, onVerification, onApproval, onWarning, onMetadata, onError, onDone } = params
 
   let response: Response
   try {
@@ -322,8 +323,11 @@ export async function streamAnswer(params: {
             case 'approval_required':
               onApproval?.(event)
               break
+            case 'warning':
+              onWarning?.(event.content)
+              break
             case 'metadata':
-              onMetadata(event.sources, event.conversation_id, event.provider)
+              onMetadata(event.sources, event.conversation_id, event.provider, event.warnings)
               break
             case 'error':
               console.warn('[STREAM] Received error event:', event.content)

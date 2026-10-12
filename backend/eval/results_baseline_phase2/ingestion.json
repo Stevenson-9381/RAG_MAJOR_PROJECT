@@ -1,0 +1,58 @@
+{
+  "ingestion_scaling": [
+    {
+      "filename": "enterprise_handbook_1mb.pdf",
+      "format": "PDF (1 MB)",
+      "size_mb": 0.134,
+      "page_or_block_count": 94,
+      "chunk_count": 376,
+      "elapsed_seconds": 15.46,
+      "throughput_mb_s": 0.01
+    },
+    {
+      "filename": "compliance_knowledge_base_10mb.pdf",
+      "format": "PDF (10 MB)",
+      "size_mb": 1.078,
+      "page_or_block_count": 749,
+      "chunk_count": 2996,
+      "elapsed_seconds": 12.68,
+      "throughput_mb_s": 0.09
+    },
+    {
+      "filename": "system_audit_master_archive_50mb.pdf",
+      "format": "PDF (50 MB)",
+      "size_mb": 5.029,
+      "page_or_block_count": 3499,
+      "chunk_count": 13996,
+      "elapsed_seconds": 35.32,
+      "throughput_mb_s": 0.14
+    },
+    {
+      "filename": "real_course_exam.docx",
+      "format": "DOCX",
+      "size_mb": 0.093,
+      "page_or_block_count": 1,
+      "chunk_count": 9,
+      "elapsed_seconds": 1.93,
+      "throughput_mb_s": 0.05
+    },
+    {
+      "filename": "real_job_postings.csv",
+      "format": "CSV",
+      "size_mb": 2.411,
+      "page_or_block_count": 4,
+      "chunk_count": 4,
+      "elapsed_seconds": 7.92,
+      "throughput_mb_s": 0.3
+    }
+  ],
+  "embedding_cache": {
+    "test_file": "enterprise_handbook_1mb.pdf",
+    "file_size_mb": 0.134,
+    "chunks_indexed": 376,
+    "cold_cache_seconds": 24.29,
+    "warm_cache_seconds": 0.19,
+    "speedup_factor": 127.84,
+    "latency_reduction_pct": 99.22
+  }
+}

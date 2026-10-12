@@ -291,6 +291,7 @@ export default function ChatPage() {
     let   hasError = false
     const steps: string[] = []
     let   verification: { grounded: boolean | null; unsupported_claims: string[] } | undefined = undefined
+    const finalWarnings: string[] = []
 
     await streamAnswer({
       question,
@@ -339,9 +340,21 @@ export default function ChatPage() {
           } : m
         ))
       },
-      onMetadata(sources, newConversationId, provider) {
+      onWarning(w) {
+        finalWarnings.push(w)
+        setMessages(prev => prev.map(m =>
+          m.id === assistantId ? { ...m, warnings: [...finalWarnings] } : m
+        ))
+      },
+      onMetadata(sources, newConversationId, provider, warnings) {
         finalSources = sources
         resolvedProvider = provider as Message['provider']
+        if (warnings && warnings.length > 0) {
+          finalWarnings.push(...warnings)
+        }
+        setMessages(prev => prev.map(m =>
+          m.id === assistantId ? { ...m, warnings: finalWarnings.length > 0 ? [...finalWarnings] : m.warnings } : m
+        ))
         if (newConversationId && newConversationId !== conversationId) {
           setConversationId(newConversationId)
         }
@@ -373,6 +386,7 @@ export default function ChatPage() {
             content: finalContent,
             reasoning: fullReasoning || m.reasoning || undefined,
             sources: finalSources,
+            warnings: finalWarnings.length > 0 ? finalWarnings : m.warnings,
             isStreaming: false,
             provider: resolvedProvider,
             error: !isApproval && (hasError || !hasValidContent),

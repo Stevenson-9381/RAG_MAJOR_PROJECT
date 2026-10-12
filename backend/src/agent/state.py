@@ -24,3 +24,5 @@ class AgentState(TypedDict):
     relevant: bool
     verification: Dict[str, Any]
     error: Optional[str]
+    warnings: List[str]
+

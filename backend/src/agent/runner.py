@@ -48,6 +48,7 @@ def run_agent(
         "relevant": False,
         "verification": {},
         "error": None,
+        "warnings": [],
     }
 
     config = {

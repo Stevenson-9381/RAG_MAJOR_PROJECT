@@ -58,6 +58,10 @@ services:
         value: "true"
       - key: COOKIE_SAMESITE
         value: "none"
+      - key: INJECTION_DEFENSE_ENABLED
+        value: "true"
+      - key: MAX_QUESTION_CHARS
+        value: "2000"
       - key: RETURN_TOKEN_IN_BODY
         value: "true"
       # Set GROQ_API_KEY in the Render dashboard:
