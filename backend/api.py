@@ -47,6 +47,14 @@ HOW get_current_user DEPENDENCY WORKS:
 import sys
 import os
 os.environ["PYTHONIOENCODING"] = "utf-8"
+
+# Early PyTorch initialization on the main thread (Windows DLL loader requirement)
+# Prevents WinError 1114 / c10.dll initialization failure in worker threads
+try:
+    import torch  # noqa: F401
+except ImportError:
+    pass
+
 import json
 import time
 
@@ -673,6 +681,9 @@ async def upload_document(
     except Timeout:
         log_error("API_UPLOAD", f"Index lock timeout for '{safe_filename}'", None)
         raise HTTPException(status_code=503, detail="Index busy, try again")
+    except ValueError as e:
+        logger.warning(f"[API_UPLOAD] Document validation error for '{safe_filename}': {e}")
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         log_error("API_UPLOAD", f"Ingestion failed for '{safe_filename}'", e)
         raise HTTPException(status_code=500, detail=f"Ingestion failed: {str(e)}")

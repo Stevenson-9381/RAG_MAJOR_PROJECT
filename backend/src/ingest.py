@@ -11,6 +11,12 @@ Supports: .pdf, .docx, .pptx, .txt, .csv, .xlsx, .xls
 import os
 os.environ.setdefault("TRANSFORMERS_NO_TF", "1")
 
+# Early PyTorch initialization on the main thread (Windows DLL loader requirement)
+try:
+    import torch  # noqa: F401
+except ImportError:
+    pass
+
 import json
 import time
 import hashlib
@@ -509,6 +515,12 @@ def run_ingestion(
         progress_callback("Chunking...", 0.35)
 
     chunks = chunk_documents(documents)
+    if not chunks:
+        raise ValueError(
+            f"No extractable text found in '{display_name}'. "
+            "If this document contains scanned images, OCR is required."
+        )
+
     embedding_model = get_embedding_model()
 
     total_chunks = append_to_user_index(
