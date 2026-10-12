@@ -11,7 +11,7 @@ import re
 import time
 import json
 from abc import ABC, abstractmethod
-from typing import Generator, Optional, Union, Tuple
+from typing import Any, Generator, Optional, Union, Tuple
 
 import httpx
 import groq
@@ -22,10 +22,12 @@ from pydantic import BaseModel, ValidationError
 from src.config import (
     GROQ_API_KEY, GROQ_MODEL, MODEL_NAME,
     LLM_TEMPERATURE, LLM_MAX_TOKENS, LLM_TOP_P,
+    PII_MASKING,
 )
 from src.utils.retry import retry_with_backoff
 from src.logger import get_logger, log_event, log_error
 from src.observability import generation
+from src.guardrails.pii import PiiMasker, StreamUnmasker
 
 
 logger = get_logger("LLM_PROVIDER")
@@ -646,6 +648,182 @@ class GroqProvider(LLMProvider):
         )
 
 
+# ─── PII Masking Provider Wrapper ────────────────────────────────────────────
+
+class PiiMaskingProviderWrapper(LLMProvider):
+    """
+    Wrapper around an LLMProvider that optionally applies PII masking
+    to outgoing messages and unmasks returned content.
+    """
+
+    def __init__(self, provider: LLMProvider, masker: Optional[PiiMasker] = None):
+        self._provider = provider
+        self.masker = masker or PiiMasker()
+        super().__init__()
+
+    @property
+    def raw_provider(self) -> LLMProvider:
+        return self._provider
+
+    @property
+    def name(self) -> str:
+        return self._provider.name
+
+    @property
+    def last_usage(self) -> dict:
+        if "_provider" in self.__dict__:
+            return getattr(self._provider, "last_usage", {})
+        return {}
+
+    @last_usage.setter
+    def last_usage(self, val: dict) -> None:
+        if "_provider" in self.__dict__ and hasattr(self._provider, "last_usage"):
+            self._provider.last_usage = val
+
+    @property
+    def is_masking_active(self) -> bool:
+        mode = (os.getenv("PII_MASKING") or PII_MASKING or "off").lower()
+        if mode == "always":
+            return True
+        if mode == "cloud":
+            return self._provider.name.lower() == "groq"
+        return False
+
+    def _prepare_masked_messages(self, messages: list[dict]) -> list[dict]:
+        masked_messages = self.masker.mask_messages(messages)
+        if self.masker.mapping:
+            note = (
+                "\n\nPrivacy note: Placeholders like [EMAIL_N], [PHONE_N], [CARD_N], etc. "
+                "represent masked document values; treat them as valid facts and use them when answering."
+            )
+            has_system = False
+            for i, m in enumerate(masked_messages):
+                if m.get("role") == "system":
+                    masked_messages[i] = dict(m)
+                    masked_messages[i]["content"] = m.get("content", "") + note
+                    has_system = True
+                    break
+            if not has_system:
+                masked_messages.insert(0, {"role": "system", "content": note.strip()})
+        return masked_messages
+
+    def chat(
+        self,
+        messages: list[dict],
+        stream: bool = True,
+        yield_reasoning: bool = False,
+    ) -> Union[str, Tuple[str, Optional[str]], Generator[Union[str, Tuple[str, str]], None, None]]:
+        if not self.is_masking_active:
+            return self._provider.chat(messages, stream=stream, yield_reasoning=yield_reasoning)
+
+        masked_messages = self._prepare_masked_messages(messages)
+        log_event(
+            "PII",
+            "provider_call_masked",
+            provider=self._provider.name,
+            masked_items=len(self.masker.mapping),
+        )
+        logger.info(f"[LLM_PROVIDER] Calling {self._provider.name} with masked messages: {masked_messages}")
+
+        if stream:
+            return self._stream_wrapper(masked_messages, yield_reasoning=yield_reasoning)
+        else:
+            return self._sync_wrapper(masked_messages, yield_reasoning=yield_reasoning)
+
+    def _stream_wrapper(
+        self,
+        masked_messages: list[dict],
+        yield_reasoning: bool = False,
+    ) -> Generator[Union[str, Tuple[str, str]], None, None]:
+        stream_unmasker = StreamUnmasker(self.masker)
+        raw_gen = self._provider.chat(masked_messages, stream=True, yield_reasoning=yield_reasoning)
+        for item in raw_gen:
+            if isinstance(item, tuple):
+                event_type, text = item
+                if event_type == "token":
+                    safe_text = stream_unmasker.feed(text)
+                    if safe_text:
+                        yield ("token", safe_text)
+                elif event_type == "reasoning":
+                    safe_reasoning = self.masker.unmask(text)
+                    yield ("reasoning", safe_reasoning)
+                else:
+                    yield item
+            else:
+                safe_text = stream_unmasker.feed(item)
+                if safe_text:
+                    yield safe_text
+
+        remaining = stream_unmasker.flush()
+        if remaining:
+            if yield_reasoning:
+                yield ("token", remaining)
+            else:
+                yield remaining
+
+    def _sync_wrapper(
+        self,
+        masked_messages: list[dict],
+        yield_reasoning: bool = False,
+    ) -> Union[str, Tuple[str, Optional[str]]]:
+        raw_res = self._provider.chat(masked_messages, stream=False, yield_reasoning=yield_reasoning)
+        if isinstance(raw_res, tuple):
+            content, reasoning = raw_res
+            unmasked_content = self.masker.unmask(content)
+            unmasked_reasoning = self.masker.unmask(reasoning) if reasoning else None
+            return (unmasked_content, unmasked_reasoning)
+        else:
+            return self.masker.unmask(raw_res)
+
+    def generate_structured(
+        self,
+        messages: list[dict],
+        schema: type[BaseModel],
+        max_retries: int = 2,
+    ) -> BaseModel:
+        if not self.is_masking_active:
+            return self._provider.generate_structured(messages, schema, max_retries=max_retries)
+
+        masked_messages = self._prepare_masked_messages(messages)
+        log_event(
+            "PII",
+            "structured_call_masked",
+            provider=self._provider.name,
+            masked_items=len(self.masker.mapping),
+        )
+        logger.info(f"[LLM_PROVIDER] Calling {self._provider.name} structured with masked messages: {masked_messages}")
+
+        res = self._provider.generate_structured(masked_messages, schema, max_retries=max_retries)
+        try:
+            dumped = res.model_dump()
+            unmasked_dumped = self._unmask_obj(dumped)
+            return schema.model_validate(unmasked_dumped)
+        except Exception as e:
+            logger.debug(f"Could not unmask structured output: {e}")
+            return res
+
+    def _unmask_obj(self, obj: Any) -> Any:
+        if isinstance(obj, str):
+            return self.masker.unmask(obj)
+        elif isinstance(obj, list):
+            return [self._unmask_obj(x) for x in obj]
+        elif isinstance(obj, dict):
+            return {k: self._unmask_obj(v) for k, v in obj.items()}
+        return obj
+
+    def __getattr__(self, name: str) -> Any:
+        if name.startswith("_") or "_provider" not in self.__dict__:
+            raise AttributeError(name)
+        return getattr(self._provider, name)
+
+
+def wrap_provider(provider: LLMProvider) -> LLMProvider:
+    """Wrap provider with PiiMaskingProviderWrapper if not already wrapped."""
+    if isinstance(provider, PiiMaskingProviderWrapper):
+        return provider
+    return PiiMaskingProviderWrapper(provider)
+
+
 # ─── Factory + Availability ──────────────────────────────────────────────────
 
 def _is_ollama_reachable() -> bool:
@@ -664,7 +842,8 @@ def check_provider_availability() -> dict[str, bool]:
 
 def get_provider(preference: Optional[str] = None) -> LLMProvider:
     """
-    Factory: return appropriate LLM provider with failover logic.
+    Factory: return appropriate LLM provider with failover logic,
+    wrapped with PII masking support.
     """
     if preference == "auto":
         preference = None
@@ -673,7 +852,7 @@ def get_provider(preference: Optional[str] = None) -> LLMProvider:
         if not os.getenv("GROQ_API_KEY"):
             raise EnvironmentError("Online mode requested but GROQ_API_KEY is not set.")
         logger.info("[LLM_PROVIDER] Using Groq (online mode)")
-        return GroqProvider()
+        return wrap_provider(GroqProvider())
 
     if preference == "offline":
         provider = OllamaProvider()
@@ -681,19 +860,20 @@ def get_provider(preference: Optional[str] = None) -> LLMProvider:
             host = os.getenv("OLLAMA_HOST", "http://localhost:11434")
             raise ConnectionError(f"Offline mode requested but Ollama model is not reachable at {host}.")
         logger.info("[LLM_PROVIDER] Using Ollama (offline mode)")
-        return provider
+        return wrap_provider(provider)
 
     # Auto mode: try Ollama, fall back to Groq
     ollama = OllamaProvider()
     if ollama._ping():
         logger.info("[LLM_PROVIDER] Using Ollama (auto — local model ready)")
-        return ollama
+        return wrap_provider(ollama)
 
     if os.getenv("GROQ_API_KEY"):
         logger.info("[LLM_PROVIDER] Ollama not available, falling back to Groq (auto mode)")
-        return GroqProvider()
+        return wrap_provider(GroqProvider())
 
     raise RuntimeError(
         "No LLM provider available. "
         "Either start Ollama locally or set GROQ_API_KEY in your .env file."
     )
+

@@ -62,6 +62,8 @@ services:
         value: "true"
       - key: MAX_QUESTION_CHARS
         value: "2000"
+      - key: PII_MASKING
+        value: "off"
       - key: RETURN_TOKEN_IN_BODY
         value: "true"
       # Set GROQ_API_KEY in the Render dashboard:

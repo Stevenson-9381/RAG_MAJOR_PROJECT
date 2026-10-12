@@ -111,5 +111,8 @@ RETURN_TOKEN_IN_BODY = os.getenv("RETURN_TOKEN_IN_BODY", "true").lower() in ("tr
 INJECTION_DEFENSE_ENABLED = os.getenv("INJECTION_DEFENSE_ENABLED", "true").lower() in ("true", "1", "yes")
 MAX_QUESTION_CHARS = int(os.getenv("MAX_QUESTION_CHARS", 2000))
 
+# ─── Privacy: PII Masking ────────────────────────────────────────────────────
+PII_MASKING = os.getenv("PII_MASKING", "off").lower()
+
 
 

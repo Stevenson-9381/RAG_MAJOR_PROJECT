@@ -32,6 +32,7 @@ services:
       - RETURN_TOKEN_IN_BODY=${RETURN_TOKEN_IN_BODY:-true}
       - INJECTION_DEFENSE_ENABLED=${INJECTION_DEFENSE_ENABLED:-true}
       - MAX_QUESTION_CHARS=${MAX_QUESTION_CHARS:-2000}
+      - PII_MASKING=${PII_MASKING:-off}
     restart: unless-stopped
     networks:
       - rag_network

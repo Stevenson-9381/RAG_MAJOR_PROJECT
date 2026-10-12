@@ -325,7 +325,34 @@ TABULAR_ROWS_PER_CHUNK=200
 # ── Feature Flags ──
 QUERY_REWRITING_ENABLED=false
 SHOW_THINKING_PROCESS=false
+PII_MASKING=off  # Options: "off", "cloud", "always"
 ```
+
+### 🔒 Personally Identifiable Information (PII) Masking
+
+DocMind includes optional PII masking to protect sensitive personal data before queries and document passages leave the server for cloud LLMs (Groq).
+
+- **Configuration (`PII_MASKING`)**:
+  - `off` (default): Masking is disabled.
+  - `cloud`: Masks data only when requests are dispatched to cloud providers (`GroqProvider`). Local Ollama calls remain untouched.
+  - `always`: Masks data for all providers.
+
+- **What is Detected & Masked**:
+  - **Email addresses**: Standard RFC patterns replaced with `[EMAIL_1]`, `[EMAIL_2]`, etc.
+  - **Phone numbers**: Indian mobile (+91 / 10-digit mobile starting with 6–9) and international formats (`+<country code> ...`) replaced with `[PHONE_1]`, etc.
+  - **Aadhaar numbers**: 12-digit Indian identification (grouped 4-4-4 or plain) replaced with `[AADHAAR_1]`, etc.
+  - **PAN numbers**: Indian Permanent Account Numbers (5 letters, 4 digits, 1 letter) replaced with `[PAN_1]`, etc.
+  - **Credit/Debit Card numbers**: 13–19 digit card numbers verified by the Luhn checksum algorithm replaced with `[CARD_1]`, etc.
+  - **US Social Security Numbers (SSN)**: Standard `###-##-####` format replaced with `[SSN_1]`, etc.
+
+- **Limits**:
+  - **Regex only**: Masking uses deterministic, lightweight regular expressions and mathematical checks (e.g., Luhn). It does not use heavy NLP or NER dependencies.
+  - **Unrecognized types**: Personal names, physical street addresses, and arbitrary unstructured identifiers are not detected.
+
+- **Trade-offs**:
+  - Masking replaces sensitive values with deterministic tokens like `[EMAIL_1]` before transmission to the cloud model and unmasks them in the answer returned to the user.
+  - However, replacing tokens can obscure fine-grained numerical details or exact formats if the user is explicitly querying about formatting rules or digit sequences. Thus, PII masking is configurable and defaults to `off`.
+
 
 ### Frontend (`merged/frontend/.env.local`)
 
