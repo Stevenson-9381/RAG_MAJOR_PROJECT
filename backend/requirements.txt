@@ -15,6 +15,11 @@ langchain==0.2.16
 langchain-community==0.2.17
 langchain-groq==0.1.9
 langgraph==0.2.76
+langgraph-checkpoint==2.1.2
+langgraph-checkpoint-postgres==2.0.25
+psycopg[binary,pool]==3.3.6
+psycopg-binary==3.3.6
+psycopg-pool==3.3.3
 sentence-transformers==3.0.1
 faiss-cpu==1.8.0.post1
 rank-bm25==0.2.2

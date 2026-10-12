@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 # ─── Schemas for Agent Decisions ─────────────────────────────────────────────
 
 class RouterDecision(BaseModel):
-    action: Literal["search_docs", "list_docs", "summarize_doc", "direct_reply"]
+    action: Literal["search_docs", "list_docs", "summarize_doc", "direct_reply", "delete_document"]
     filename: Optional[str] = None
     reason: str = ""
 
@@ -60,6 +60,7 @@ Do not:
 ROUTER_PROMPT_TEMPLATE = """\
 You route requests for a document assistant. Choose list_docs when the user asks what documents exist; \
 summarize_doc when the user asks to summarize ONE named document; \
+choose delete_document only when the user clearly asks to delete or remove a named document; \
 direct_reply ONLY for greetings or thanks (e.g. 'hello', 'hi', 'thanks'); for all questions and other queries choose search_docs. When in doubt choose search_docs.
 
 User's uploaded document filenames:

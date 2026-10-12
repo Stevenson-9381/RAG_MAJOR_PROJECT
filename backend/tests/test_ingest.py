@@ -103,3 +103,52 @@ def test_shared_embedding_model_singleton():
     m1 = get_embedding_model()
     m2 = get_embedding_model()
     assert m1 is m2
+
+
+def test_remove_document_from_index():
+    """Verify remove_document_from_index rebuilds FAISS removing only the target file's chunks."""
+    import shutil
+    from langchain_community.vectorstores import FAISS
+    from src.ingest import remove_document_from_index, get_user_index_path
+    from src.document_store import remove_document, get_all_documents
+
+    user_id = f"test_remove_doc_{int(time.time())}"
+    with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as f1:
+        f1.write("Content of alpha document for testing index deletion.")
+        p1 = f1.name
+    with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as f2:
+        f2.write("Content of beta document for testing index preservation.")
+        p2 = f2.name
+
+    try:
+        run_ingestion(p1, user_id=user_id, original_filename="alpha.txt")
+        run_ingestion(p2, user_id=user_id, original_filename="beta.txt")
+
+        # Confirm both are initially in FAISS
+        idx_path = get_user_index_path(user_id)
+        vs = FAISS.load_local(idx_path, get_embedding_model(), allow_dangerous_deserialization=True)
+        sources = [d.metadata.get("source") for d in vs.docstore._dict.values()]
+        assert "alpha.txt" in sources
+        assert "beta.txt" in sources
+
+        # Delete alpha.txt
+        removed_chunks = remove_document_from_index(user_id, "alpha.txt")
+        remove_document(user_id, "alpha.txt")
+        assert removed_chunks > 0
+
+        # Reload FAISS: alpha.txt must be gone, beta.txt preserved
+        vs_after = FAISS.load_local(idx_path, get_embedding_model(), allow_dangerous_deserialization=True)
+        remaining_sources = [d.metadata.get("source") for d in vs_after.docstore._dict.values()]
+        assert "alpha.txt" not in remaining_sources
+        assert "beta.txt" in remaining_sources
+
+        # Delete beta.txt: should clean up index
+        remove_document_from_index(user_id, "beta.txt")
+        remove_document(user_id, "beta.txt")
+        assert not os.path.exists(idx_path)
+    finally:
+        for p in (p1, p2):
+            if os.path.exists(p):
+                os.unlink(p)
+        shutil.rmtree(f"vectorstore/{user_id}", ignore_errors=True)
+

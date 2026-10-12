@@ -53,7 +53,14 @@ export interface Message {
   provider?: string           // which LLM provider answered (assistant only)
   steps?: string[]            // list of agent node names executed
   verification?: { grounded: boolean | null; unsupported_claims: string[] }
+  approval?: {
+    action: string
+    filename: string
+    message: string
+    resolved?: boolean
+  }
 }
+
 
 export interface DocumentInfo {
   filename: string
@@ -120,6 +127,14 @@ export interface ConversationMessage {
   created_at: string
 }
 
+export interface ApprovalRequiredEvent {
+  type: 'approval_required'
+  thread_id: string
+  action: string
+  filename: string
+  message: string
+}
+
 // ── SSE event types streamed from POST /stream ────────────────────────────────
 
 export type StreamEvent =
@@ -129,6 +144,8 @@ export type StreamEvent =
   | { type: 'error';     content: string }
   | StepEvent
   | VerificationEvent
+  | ApprovalRequiredEvent
+
 
 // ── Benchmark types ──────────────────────────────────────────────────────────
 

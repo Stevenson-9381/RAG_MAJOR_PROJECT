@@ -364,3 +364,70 @@ def direct_reply_node(state: AgentState, config: Optional[Dict[str, Any]] = None
         emit({"type": "step", "node": "direct_reply_node", "status": "end", "detail": "Direct reply sent"})
         sp.update(output=answer)
         return {"answer": answer, "sources": []}
+
+
+# ─── 11. Confirm Delete Node (Human In The Loop) ─────────────────────────────
+
+def confirm_delete_node(state: AgentState, config: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """
+    Validate document existence, interrupt for human approval, and execute
+    deletion from registry and FAISS index only when approved.
+    """
+    from langgraph.types import interrupt
+
+    with span("confirm_delete_node", input={"action_args": state.get("action_args")}) as sp:
+        emit, _ = _get_emit_and_provider(config, state)
+        emit({"type": "step", "node": "confirm_delete", "status": "start"})
+
+        user_id = state["user_id"]
+        user_docs = document_store.get_all_documents(user_id)
+        all_filenames = [d["filename"] for d in user_docs]
+        requested_file = (state.get("action_args") or {}).get("filename")
+
+        matched_name = None
+        if requested_file:
+            for f in all_filenames:
+                if f.lower() == requested_file.strip().lower():
+                    matched_name = f
+                    break
+
+        if not matched_name:
+            if all_filenames:
+                avail = ", ".join(f"'{f}'" for f in all_filenames)
+                answer = f"I couldn't find '{requested_file}' in your library. Available documents are: {avail}."
+            else:
+                answer = "Your document library is empty. There are no documents to delete."
+            emit({"type": "token", "content": answer})
+            emit({"type": "step", "node": "confirm_delete", "status": "end", "detail": "Filename not found"})
+            sp.update(output=answer)
+            return {"answer": answer, "sources": []}
+
+        # Step 5: Call interrupt with approval payload
+        approval_result = interrupt({
+            "type": "approval",
+            "action": "delete_document",
+            "filename": matched_name,
+            "message": f"Delete {matched_name}? This cannot be undone.",
+        })
+
+        is_approved = bool(
+            approval_result
+            and isinstance(approval_result, dict)
+            and approval_result.get("approved") is True
+        )
+
+        if is_approved:
+            document_store.remove_document(user_id, matched_name)
+            from src.ingest import remove_document_from_index
+            remove_document_from_index(user_id, matched_name)
+            from src.retriever import invalidate_user_cache
+            invalidate_user_cache(user_id)
+            answer = f"Deleted {matched_name}."
+        else:
+            answer = "Okay, nothing was deleted."
+
+        emit({"type": "token", "content": answer})
+        emit({"type": "step", "node": "confirm_delete", "status": "end", "detail": f"Decision: {'approved' if is_approved else 'rejected'}"})
+        sp.update(output=answer)
+        return {"answer": answer, "sources": []}
+

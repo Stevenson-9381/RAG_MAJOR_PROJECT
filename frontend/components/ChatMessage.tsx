@@ -14,6 +14,7 @@ import { speakText, stopSpeech, isTTSSupported } from '@/lib/speech'
 interface Props {
   message: Message
   onRetry?: () => void
+  onApprove?: (messageId: string, approved: boolean) => void
 }
 
 function formatTime(date: Date): string {
@@ -229,6 +230,48 @@ export default function ChatMessage({ message, onRetry }: Props) {
           </>
           )}
         </div>
+
+        {/* Approval Card for Human-In-The-Loop actions */}
+        {message.approval && (
+          <div className="w-full max-w-lg mt-2 p-3.5 bg-amber-50/80 border border-amber-200 rounded-xl shadow-xs">
+            <div className="flex items-center gap-1.5 mb-1.5">
+              <span className="text-xs font-semibold text-amber-800">
+                Action Requires Confirmation
+              </span>
+            </div>
+            <p className="text-xs text-slate-700 font-medium mb-3">
+              {message.approval.message}
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={message.approval.resolved}
+                onClick={() => onApprove?.(message.id, true)}
+                className={clsx(
+                  "px-3 py-1.5 text-xs font-semibold rounded-lg transition-all",
+                  message.approval.resolved
+                    ? "bg-slate-200 text-slate-400 cursor-not-allowed"
+                    : "bg-red-600 hover:bg-red-700 active:scale-95 text-white shadow-xs cursor-pointer"
+                )}
+              >
+                Approve
+              </button>
+              <button
+                type="button"
+                disabled={message.approval.resolved}
+                onClick={() => onApprove?.(message.id, false)}
+                className={clsx(
+                  "px-3 py-1.5 text-xs font-medium rounded-lg transition-all border",
+                  message.approval.resolved
+                    ? "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed"
+                    : "bg-white hover:bg-slate-50 active:scale-95 text-slate-700 border-slate-300 shadow-xs cursor-pointer"
+                )}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Source panel (assistant only, after streaming completes) */}
         {!isUser && !message.isStreaming && message.sources && message.sources.length > 0 && (

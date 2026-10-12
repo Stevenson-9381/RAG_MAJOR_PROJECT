@@ -70,6 +70,8 @@ RELEVANCE_GATE_ENABLED = os.getenv("RELEVANCE_GATE_ENABLED", "true").lower() in 
 RERANK_MIN_SCORE = float(os.getenv("RERANK_MIN_SCORE", "0.0"))
 AGENT_ENABLED = os.getenv("AGENT_ENABLED", "false").lower() in ("true", "1", "yes")
 MCP_SERVER_ENABLED = os.getenv("MCP_SERVER_ENABLED", "true").lower() in ("true", "1", "yes")
+AGENT_CHECKPOINTER = os.getenv("AGENT_CHECKPOINTER", "memory").lower()
+POSTGRES_URL = os.getenv("POSTGRES_URL", "postgresql://postgres:postgres@localhost:5432/docmind")
 
 # ─── Langfuse Observability & Tracing ────────────────────────────────────────
 LANGFUSE_PUBLIC_KEY = os.getenv("LANGFUSE_PUBLIC_KEY", "")

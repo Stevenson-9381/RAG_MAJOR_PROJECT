@@ -9,8 +9,10 @@ from __future__ import annotations
 
 from langgraph.graph import END, START, StateGraph
 
+from src.agent.checkpointer import get_checkpointer
 from src.agent.nodes import (
     answer_node,
+    confirm_delete_node,
     direct_reply_node,
     grade_documents_node,
     list_docs_node,
@@ -27,7 +29,7 @@ from src.agent.state import AgentState
 def route_action(state: AgentState) -> str:
     """Route from router node to target branch based on chosen action."""
     action = state.get("action", "search_docs")
-    if action in ("search_docs", "list_docs", "summarize_doc", "direct_reply"):
+    if action in ("search_docs", "list_docs", "summarize_doc", "direct_reply", "delete_document"):
         return action
     return "search_docs"
 
@@ -41,8 +43,8 @@ def route_grade(state: AgentState) -> str:
     return "refuse"
 
 
-def build_agent_graph():
-    """Build and compile the document agent StateGraph."""
+def build_agent_graph(checkpointer=None):
+    """Build and compile the document agent StateGraph with checkpointer persistence."""
     builder = StateGraph(AgentState)
 
     # Register nodes
@@ -56,6 +58,7 @@ def build_agent_graph():
     builder.add_node("list_docs_node", list_docs_node)
     builder.add_node("summarize_node", summarize_node)
     builder.add_node("direct_reply_node", direct_reply_node)
+    builder.add_node("confirm_delete", confirm_delete_node)
 
     # START -> router
     builder.add_edge(START, "router")
@@ -69,6 +72,7 @@ def build_agent_graph():
             "list_docs": "list_docs_node",
             "summarize_doc": "summarize_node",
             "direct_reply": "direct_reply_node",
+            "delete_document": "confirm_delete",
         },
     )
 
@@ -98,9 +102,12 @@ def build_agent_graph():
     builder.add_edge("list_docs_node", END)
     builder.add_edge("summarize_node", END)
     builder.add_edge("direct_reply_node", END)
+    builder.add_edge("confirm_delete", END)
 
-    return builder.compile()
+    cp = checkpointer if checkpointer is not None else get_checkpointer()
+    return builder.compile(checkpointer=cp)
 
 
-# Compile once at import
+# Compile once at import with active checkpointer
 agent_graph = build_agent_graph()
+

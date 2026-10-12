@@ -3,5 +3,10 @@
 -r requirements.txt
 filelock>=3.13.0
 langgraph==0.2.76
+langgraph-checkpoint==2.1.2
+langgraph-checkpoint-postgres==2.0.25
+psycopg[binary,pool]==3.3.6
+psycopg-binary==3.3.6
+psycopg-pool==3.3.3
 langfuse==4.17.0
 mcp==2.3.0

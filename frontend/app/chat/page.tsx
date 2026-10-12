@@ -8,7 +8,7 @@ import { clsx } from 'clsx'
 import { auth } from '@/lib/auth'
 import { speakText, isSTTSupported } from '@/lib/speech'
 import {
-  getStatus, streamAnswer, verifyToken,
+  getStatus, streamAnswer, approveAgentAction, verifyToken,
   listConversations, getConversation, createConversation,
   deleteConversation as apiDeleteConversation,
   renameConversation as apiRenameConversation,
@@ -324,6 +324,20 @@ export default function ChatPage() {
           m.id === assistantId ? { ...m, verification } : m
         ))
       },
+      onApproval(appr) {
+        setMessages(prev => prev.map(m =>
+          m.id === assistantId ? {
+            ...m,
+            approval: {
+              threadId: appr.thread_id,
+              action: appr.action,
+              filename: appr.filename,
+              message: appr.message,
+              resolved: false,
+            }
+          } : m
+        ))
+      },
       onMetadata(sources, newConversationId, provider) {
         finalSources = sources
         resolvedProvider = provider as Message['provider']
@@ -344,8 +358,9 @@ export default function ChatPage() {
         setMessages(prev => prev.map(m => {
           if (m.id !== assistantId) return m
           const hasValidContent = fullContent.trim().length > 0
+          const isApproval = !!m.approval
           let finalContent = fullContent
-          if (!hasValidContent) {
+          if (!hasValidContent && !isApproval) {
             if (hasError && m.content && m.content.startsWith('⚠️')) {
               finalContent = m.content
             } else {
@@ -359,7 +374,7 @@ export default function ChatPage() {
             sources: finalSources,
             isStreaming: false,
             provider: resolvedProvider,
-            error: hasError || !hasValidContent,
+            error: !isApproval && (hasError || !hasValidContent),
             steps: steps.length > 0 ? steps : m.steps,
             verification: verification || m.verification,
           }
@@ -371,6 +386,85 @@ export default function ChatPage() {
         if (autoReadRef.current && fullContent && !hasError) {
           speakText(fullContent)
         }
+      },
+    })
+  }
+
+  async function handleApproveAction(messageId: string, approved: boolean) {
+    if (!token || !conversationId || streaming) return
+
+    // Disable buttons on the approval card
+    setMessages(prev => prev.map(m =>
+      m.id === messageId && m.approval
+        ? { ...m, approval: { ...m.approval, resolved: true } }
+        : m
+    ))
+
+    setStreaming(true)
+    const replyId = newId()
+    const replyPlaceholder: Message = {
+      id: replyId,
+      role: 'assistant',
+      content: '',
+      sources: [],
+      isStreaming: true,
+      timestamp: new Date(),
+    }
+    setMessages(prev => [...prev, replyPlaceholder])
+
+    let fullContent = ''
+    let finalSources: Source[] = []
+    let resolvedProvider: Message['provider'] = undefined
+    let hasError = false
+    const steps: string[] = []
+
+    await approveAgentAction({
+      conversationId,
+      approved,
+      token,
+      onToken(t) {
+        fullContent += t
+        setMessages(prev => prev.map(m =>
+          m.id === replyId ? { ...m, content: fullContent } : m
+        ))
+      },
+      onStep(step) {
+        if (step.status === 'start' && !steps.includes(step.node)) {
+          steps.push(step.node)
+          setMessages(prev => prev.map(m =>
+            m.id === replyId ? { ...m, steps: [...steps] } : m
+          ))
+        }
+      },
+      onMetadata(sources, _newId, provider) {
+        finalSources = sources
+        resolvedProvider = provider as Message['provider']
+      },
+      onError(msg) {
+        hasError = true
+        setMessages(prev => prev.map(m =>
+          m.id === replyId
+            ? { ...m, content: `⚠️ ${msg}`, isStreaming: false, error: true }
+            : m
+        ))
+      },
+      onDone() {
+        setMessages(prev => prev.map(m => {
+          if (m.id !== replyId) return m
+          const hasValidContent = fullContent.trim().length > 0
+          return {
+            ...m,
+            content: hasValidContent ? fullContent : (hasError ? m.content : 'Done.'),
+            sources: finalSources,
+            isStreaming: false,
+            provider: resolvedProvider,
+            error: hasError,
+            steps: steps.length > 0 ? steps : m.steps,
+          }
+        }))
+        setStreaming(false)
+        refreshStatus()
+        refreshConversations()
       },
     })
   }
@@ -509,7 +603,12 @@ export default function ChatPage() {
 
           {/* Rendered messages */}
           {hasMessages && messages.map(msg => (
-            <ChatMessage key={msg.id} message={msg} onRetry={handleRetry} />
+            <ChatMessage
+              key={msg.id}
+              message={msg}
+              onRetry={handleRetry}
+              onApprove={handleApproveAction}
+            />
           ))}
 
           <div ref={bottomRef} />

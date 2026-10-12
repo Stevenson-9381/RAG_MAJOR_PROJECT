@@ -540,3 +540,90 @@ def run_ingestion(
         "chunks": total_chunks,
         "elapsed_seconds": total_seconds,
     }
+
+
+def remove_document_from_index(user_id: str, filename: str) -> int:
+    """
+    Remove all chunks matching `filename` from the user's FAISS index.
+    Rebuilds the index from the remaining chunks by reading all docstore entries
+    whose source != filename, re-using cached embeddings from the embedding cache,
+    and saving the updated index. If no chunks remain, removes the index directory.
+    Uses the per-user file lock. Invalidate retriever cache upon completion.
+    Returns the number of removed chunks.
+    """
+    import shutil
+    index_path = get_user_index_path(user_id)
+    faiss_file = os.path.join(index_path, "index.faiss")
+    if not os.path.exists(faiss_file):
+        return 0
+
+    embedding_model = get_embedding_model()
+    lock = get_user_lock(user_id)
+    with lock:
+        existing_vs = FAISS.load_local(
+            index_path,
+            embedding_model,
+            allow_dangerous_deserialization=True,
+        )
+
+        remaining_docs: List[Document] = []
+        removed_count = 0
+        for doc in existing_vs.docstore._dict.values():
+            meta = doc.metadata or {}
+            if meta.get("source") == filename:
+                removed_count += 1
+            else:
+                remaining_docs.append(doc)
+
+        if not remaining_docs:
+            shutil.rmtree(index_path, ignore_errors=True)
+            logger.info(f"User '{user_id[:8]}': all chunks removed, deleted FAISS index directory.")
+        else:
+            texts = [d.page_content for d in remaining_docs]
+            metadatas = [d.metadata for d in remaining_docs]
+            text_hashes = [_hash_text(t) for t in texts]
+
+            conn = _get_cache_conn()
+            cursor = conn.cursor()
+            cached_embeddings: Dict[str, List[float]] = {}
+            for i in range(0, len(text_hashes), 500):
+                batch = text_hashes[i:i + 500]
+                placeholders = ",".join("?" for _ in batch)
+                cursor.execute(
+                    f"SELECT hash, embedding FROM chunk_embeddings WHERE hash IN ({placeholders})",
+                    batch,
+                )
+                for h, emb_json in cursor.fetchall():
+                    try:
+                        cached_embeddings[h] = json.loads(emb_json)
+                    except Exception:
+                        pass
+
+            missing = [t for t, h in zip(texts, text_hashes) if h not in cached_embeddings]
+            if missing:
+                if hasattr(embedding_model, "client") and hasattr(embedding_model.client, "encode"):
+                    new_embs = embedding_model.client.encode(
+                        missing,
+                        batch_size=EMBEDDING_BATCH_SIZE,
+                        show_progress_bar=False,
+                        normalize_embeddings=True,
+                    ).tolist()
+                else:
+                    new_embs = embedding_model.embed_documents(missing)
+                for t, emb in zip(missing, new_embs):
+                    h = _hash_text(t)
+                    cached_embeddings[h] = emb
+
+            embeddings = [cached_embeddings[h] for h in text_hashes]
+            text_embeddings = list(zip(texts, embeddings))
+            rebuilt_vs = FAISS.from_embeddings(text_embeddings, embedding_model, metadatas=metadatas)
+            rebuilt_vs.save_local(index_path)
+            logger.info(
+                f"User '{user_id[:8]}': rebuilt FAISS index with {len(remaining_docs)} remaining chunks (removed {removed_count})."
+            )
+
+        from src.retriever import invalidate_user_cache
+        invalidate_user_cache(user_id)
+
+    return removed_count
+

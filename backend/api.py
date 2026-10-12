@@ -81,7 +81,7 @@ from src.auth import create_access_token, decode_access_token
 from src.user_store import (
     register_user, authenticate_user, get_user_by_id, get_user_count,
 )
-from src.ingest import run_ingestion, ALLOWED_EXTENSIONS
+from src.ingest import run_ingestion, remove_document_from_index, ALLOWED_EXTENSIONS
 from src.retriever import (
     get_hybrid_retriever, build_qa_chain,
     format_sources, invalidate_user_cache,
@@ -279,6 +279,12 @@ class ChatResponse(BaseModel):
 
 class RenameRequest(BaseModel):
     title: str
+
+
+class ApproveRequest(BaseModel):
+    conversation_id: str
+    approved: bool
+
 
 
 class UploadResponse(BaseModel):
@@ -568,13 +574,12 @@ def delete_document(
     user: dict = Depends(get_current_user),
 ):
     user_id = user["user_id"]
-    # NOTE: Document deletion currently only updates the metadata registry (documents.json)
-    # and does not touch FAISS index directly.
     removed = remove_document(user_id, filename)
     if not removed:
         raise HTTPException(
             status_code=404, detail=f"'{filename}' not found in your library."
         )
+    remove_document_from_index(user_id, filename)
     invalidate_user_cache(user_id)
     return {
         "status": "removed",
@@ -760,6 +765,7 @@ async def stream_answer(
                                 user_id=user_id,
                                 question=question,
                                 history=history,
+                                conversation_id=conversation_id,
                                 llm_mode=request.llm_mode,
                                 emit=token_queue.put,
                                 provider=provider,
@@ -839,8 +845,12 @@ async def stream_answer(
             full_answer = agent_result["full_answer"]
         sources = agent_result.get("sources", [])
         provider_used = agent_result.get("provider", provider_name)
+        is_paused = bool((agent_result.get("state") or {}).get("paused"))
 
-        if full_answer.strip() and not has_error:
+        if is_paused:
+            add_message(conversation_id, "user", question)
+            yield f"data: {json.dumps({'type':'metadata','sources':[],'conversation_id':conversation_id,'provider':provider_used,'paused':True})}\n\n"
+        elif full_answer.strip() and not has_error:
             latency = round(time.time() - t_start, 2)
             logger.info(f"[DEBUG_STREAM] Answer generation completed successfully: length={len(full_answer)}, latency={latency}s")
             usage = getattr(provider, "last_usage", None)
@@ -866,6 +876,120 @@ async def stream_answer(
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+@app.post("/agent/approve")
+async def approve_agent_action(
+    request: ApproveRequest,
+    user: dict = Depends(get_current_user),
+):
+    """
+    Resume an interrupted LangGraph agent execution for the authenticated user.
+    Rebuilds thread_id from the authenticated user (user_id:conversation_id).
+    Returns 404 if no pending approval exists for this user and conversation.
+    Streams the resumed output with the same SSE format as /stream.
+    """
+    from src.agent.graph import agent_graph
+    from langgraph.types import Command
+
+    user_id = user["user_id"]
+    conv_id = request.conversation_id
+    thread_id = f"{user_id}:{conv_id}"
+
+    cfg = {"configurable": {"thread_id": thread_id}}
+    graph_state = agent_graph.get_state(cfg)
+    has_pending = False
+    if graph_state and graph_state.tasks:
+        for task in graph_state.tasks:
+            if task.interrupts:
+                has_pending = True
+                break
+
+    if not has_pending:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No pending approval found for conversation '{conv_id}'.",
+        )
+
+    provider = get_provider("auto")
+
+    async def generate():
+        token_queue: queue.Queue = queue.Queue()
+        error_box: list = []
+        result_box: dict = {}
+
+        resume_config = {
+            "recursion_limit": 12,
+            "configurable": {
+                "thread_id": thread_id,
+                "emit": token_queue.put,
+                "provider": provider,
+            },
+        }
+
+        def worker():
+            try:
+                res = agent_graph.invoke(
+                    Command(resume={"approved": request.approved}),
+                    config=resume_config,
+                )
+                result_box["final_state"] = res
+            except Exception as e:
+                logger.error(f"Error resuming graph: {e}")
+                error_box.append(str(e))
+            finally:
+                token_queue.put(None)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+        full_answer = ""
+        while True:
+            try:
+                item = token_queue.get(timeout=60)
+            except queue.Empty:
+                yield f"data: {json.dumps({'type':'error','content':'Resume stream timed out.'})}\n\n"
+                break
+
+            if item is None:
+                break
+
+            if error_box:
+                yield f"data: {json.dumps({'type':'error','content':error_box[0]})}\n\n"
+                break
+
+            if isinstance(item, dict):
+                ev = item.get("type")
+                if ev == "token":
+                    full_answer += item.get("content", "")
+                yield f"data: {json.dumps(item, ensure_ascii=False)}\n\n"
+            else:
+                text = str(item)
+                full_answer += text
+                yield f"data: {json.dumps({'type':'token','content':text})}\n\n"
+            await asyncio.sleep(0)
+
+        final_ans = full_answer.strip() or (result_box.get("final_state") or {}).get("answer", "")
+        if final_ans:
+            try:
+                add_message(conv_id, "assistant", final_ans, provider="agent:approve")
+            except Exception as e:
+                logger.warning(f"Could not persist approved message to conversation {conv_id}: {e}")
+
+        metadata_event = {
+            "type": "metadata",
+            "conversation_id": conv_id,
+            "provider": "agent",
+            "sources": [],
+        }
+        yield f"data: {json.dumps(metadata_event)}\n\n"
+        yield "data: [DONE]\n\n"
+
+    return StreamingResponse(
+        generate(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
 
 
 

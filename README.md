@@ -142,6 +142,7 @@ When enabled (`QUERY_REWRITING_ENABLED=true` or requested via API parameter):
 ### 5. State Management & Memory
 - **In-Memory Buffer**: Sliding window history for low-latency prompt construction.
 - **Persistent SQLite Store**: `vectorstore/chat_history.db` stores conversation metadata, individual user/assistant messages, cited sources, provider tags, and generation latencies.
+- **Per-User LangGraph Checkpointer & Isolation**: Agent workflow state and human-in-the-loop pending approval checkpoints are stored via `PostgresSaver` (or `InMemorySaver`). The execution thread ID is strictly keyed as `f"{user_id}:{conversation_id}"` derived directly from the authenticated session in backend code, ensuring agent state and pending approvals are strictly isolated and never shared between users.
 
 ---
 

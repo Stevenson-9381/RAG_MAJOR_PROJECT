@@ -9,6 +9,7 @@
 import type {
   TokenResponse, StatusResponse, DocumentLibrary,
   UploadResponse, Source, StreamEvent, StepEvent, VerificationEvent,
+  ApprovalRequiredEvent,
   ConversationSummary, Conversation, LLMMode, BenchmarkGroup,
   AnalyticsSummary,
 } from '@/types'
@@ -177,11 +178,12 @@ export async function streamAnswer(params: {
   onReasoning?:    (text: string) => void
   onStep?:         (step: StepEvent) => void
   onVerification?: (verification: VerificationEvent) => void
+  onApproval?:     (approval: ApprovalRequiredEvent) => void
   onMetadata:      (sources: Source[], conversationId: string, provider: string) => void
   onError:         (message: string) => void
   onDone:          () => void
 }): Promise<void> {
-  const { question, conversationId, llmMode, showThinking, useAgent, token, signal, onToken, onReasoning, onStep, onVerification, onMetadata, onError, onDone } = params
+  const { question, conversationId, llmMode, showThinking, useAgent, token, signal, onToken, onReasoning, onStep, onVerification, onApproval, onMetadata, onError, onDone } = params
 
   let response: Response
   try {
@@ -263,6 +265,9 @@ export async function streamAnswer(params: {
             case 'verification':
               onVerification?.(event)
               break
+            case 'approval_required':
+              onApproval?.(event)
+              break
             case 'metadata':
               onMetadata(event.sources, event.conversation_id, event.provider)
               break
@@ -283,6 +288,99 @@ export async function streamAnswer(params: {
     onDone()
   }
 }
+
+export async function approveAgentAction(params: {
+  conversationId: string
+  approved: boolean
+  token: string
+  signal?: AbortSignal
+  onToken: (token: string) => void
+  onStep?: (step: StepEvent) => void
+  onMetadata?: (sources: Source[], conversationId: string, provider: string) => void
+  onError: (message: string) => void
+  onDone: () => void
+}): Promise<void> {
+  const { conversationId, approved, token, signal, onToken, onStep, onMetadata, onError, onDone } = params
+
+  let response: Response
+  try {
+    response = await fetch(`${API_URL}/agent/approve`, {
+      method: 'POST',
+      headers: authHeaders(token),
+      signal,
+      body: JSON.stringify({
+        conversation_id: conversationId,
+        approved,
+      }),
+    })
+  } catch (err: any) {
+    if (err?.name === 'AbortError') {
+      onError('Action cancelled by user.')
+    } else {
+      onError('Cannot connect to the backend.')
+    }
+    onDone()
+    return
+  }
+
+  if (!response.ok) {
+    let msg = `HTTP ${response.status}`
+    try { msg = (await response.json()).detail ?? msg } catch {}
+    onError(msg)
+    onDone()
+    return
+  }
+
+  const reader = response.body!.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+
+      buffer += decoder.decode(value, { stream: true })
+      const lines = buffer.split('\n')
+      buffer = lines.pop() ?? ''
+
+      for (const line of lines) {
+        const trimmed = line.trim()
+        if (!trimmed.startsWith('data: ')) continue
+
+        const payload = trimmed.slice(6)
+        if (payload === '[DONE]') {
+          onDone()
+          return
+        }
+
+        try {
+          const event = JSON.parse(payload) as StreamEvent
+          switch (event.type) {
+            case 'token':
+              onToken(event.content)
+              break
+            case 'step':
+              onStep?.(event)
+              break
+            case 'metadata':
+              onMetadata?.(event.sources, event.conversation_id, event.provider)
+              break
+            case 'error':
+              onError(event.content)
+              break
+          }
+        } catch {}
+      }
+    }
+  } catch (err) {
+    console.error('[STREAM] Stream reading error:', err)
+    onError(err instanceof Error ? err.message : 'Stream interrupted')
+  } finally {
+    onDone()
+  }
+}
+
 
 // ── Legacy session management (kept for backward compat) ─────────────────────
 
