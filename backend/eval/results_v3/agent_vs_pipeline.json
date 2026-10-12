@@ -1,0 +1,37 @@
+{
+  "dataset_size": 60,
+  "unanswerable_count": 5,
+  "metrics_side_by_side": {
+    "answered_count": {
+      "agent": 17,
+      "pipeline": 19
+    },
+    "refused_count": {
+      "agent": 43,
+      "pipeline": 41
+    },
+    "citation_accuracy_on_answered_pct": {
+      "agent": 5.88,
+      "pipeline": 10.53,
+      "agent_raw": "1/17",
+      "pipeline_raw": "2/19"
+    },
+    "hallucination_on_unanswerable": {
+      "agent_count": 0,
+      "pipeline_count": 0,
+      "agent_rate_pct": 0.0,
+      "pipeline_rate_pct": 0.0,
+      "out_of": 5
+    },
+    "average_latency_seconds": {
+      "agent": 38.263,
+      "pipeline": 24.191
+    }
+  },
+  "agent_specific_metrics": {
+    "average_steps": 4.77,
+    "rewrite_rate_pct": 46.67,
+    "self_check_grounded_rate_pct": 100.0,
+    "grounded_count": "17/17"
+  }
+}

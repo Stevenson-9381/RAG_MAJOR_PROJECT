@@ -1,0 +1,13 @@
+{
+  "judge_model": "openai/gpt-oss-120b",
+  "temperature": 0.0,
+  "total_evaluated": 17,
+  "mean_scores": {
+    "faithfulness": 3.65,
+    "relevancy": 4.47,
+    "correctness": 4.35
+  },
+  "faithfulness_pass_rate_pct": 70.59,
+  "pass_count": "12/17",
+  "sanity_test_passed": true
+}

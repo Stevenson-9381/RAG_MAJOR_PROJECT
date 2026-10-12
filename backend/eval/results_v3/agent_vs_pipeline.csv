@@ -1,0 +1,210 @@
+id,type,question,expected_source,expected_answer,agent_answer,pipeline_answer,agent_refused,pipeline_refused,agent_cite_match,pipeline_cite_match,agent_hallucinated,pipeline_hallucinated,agent_latency,pipeline_latency,agent_steps,agent_rewrote,agent_grounded,agent_retrieved_context
+1,paraphrased,What financial assistance is allocated to newly hired telecommuting staff to help equip their home workstation?,cloudcorp_employee_handbook.docx,"$1,500 one-time remote home office stipend for newly hired telecommuting employees.","*   Newly hired full-time telecommuting employees receive a **one-time remote home office stipend of $1,500**. *   This fund must be used within the **first 60 days of employment**. *   Eligible expen","Newly hired full-time telecommuting employees receive a **one-time remote home office stipend of $1,500**.  *   **Usage:** The funds must be used for desk equipment, ergonomic seating, monitors, and p",0,0,0,0,0,0,4.484,95.412,5,0,1,"<context>
+<document index=""1"" source=""cloudcorp_employee_handbook.docx"" page=""1"">
+[Source 1: cloudcorp_employee_handbook.docx, Page 1]
+CloudCorp Enterprise Employee Operations & Benefits Handbook
+
+Section 1: General Working Hours
+
+Standard core working hours for full-time employees are 09:00 to 17:00 local time, Monday through Friday.
+
+Section 4: Remote Work & Equipment Stipend
+
+All newly hired fu"
+2,paraphrased,How many days off with pay can an employee take each year for relaxation and leisure?,cloudcorp_employee_handbook.docx,25 days of annual paid vacation (PTO) per calendar year.,I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,9.019,2.774,7,1,,
+3,paraphrased,What is the maximum file payload volume permitted when transmitting a single record into the knowledge base?,docmind_technical_architecture.txt,"100 MB (104,857,600 bytes) via MAX_UPLOAD_SIZE_BYTES.",I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,7.346,1.001,7,1,,
+4,paraphrased,Which mathematical hashing technique secures stored login secret keys in the local user database?,docmind_technical_architecture.txt,bcrypt with an adaptive salt work factor of 12 ($2b$12).,I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,6.078,0.696,7,1,,
+5,paraphrased,How long can a signed user session credential be actively utilized before re-authentication is mandated?,docmind_technical_architecture.txt,1440 minutes (24 hours) via ACCESS_TOKEN_EXPIRE_MINUTES.,I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,7.367,1.014,7,1,,
+1,paraphrased,What financial assistance is allocated to newly hired telecommuting staff to help equip their home workstation?,cloudcorp_employee_handbook.docx,"$1,500 one-time remote home office stipend for newly hired telecommuting employees.","Newly hired full-time telecommuting employees receive a one-time remote home office stipend of $1,500.  *   **Usage:** The funds must be used for desk equipment, ergonomic seating, monitors, and perip","Newly hired full-time telecommuting employees receive a **one-time remote home office stipend of $1,500**.  *   **Usage:** The funds must be used for desk equipment, ergonomic seating, monitors, and p",0,0,0,0,0,0,5.661,42.779,5,0,1,"<context>
+<document index=""1"" source=""cloudcorp_employee_handbook.docx"" page=""1"">
+[Source 1: cloudcorp_employee_handbook.docx, Page 1]
+CloudCorp Enterprise Employee Operations & Benefits Handbook
+
+Section 1: General Working Hours
+
+Standard core working hours for full-time employees are 09:00 to 17:00 local time, Monday through Friday.
+
+Section 4: Remote Work & Equipment Stipend
+
+All newly hired fu"
+2,paraphrased,How many days off with pay can an employee take each year for relaxation and leisure?,cloudcorp_employee_handbook.docx,25 days of annual paid vacation (PTO) per calendar year.,I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,11.268,5.996,7,1,,
+3,paraphrased,What is the maximum file payload volume permitted when transmitting a single record into the knowledge base?,docmind_technical_architecture.txt,"100 MB (104,857,600 bytes) via MAX_UPLOAD_SIZE_BYTES.",I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,14.034,1.231,7,1,,
+4,paraphrased,Which mathematical hashing technique secures stored login secret keys in the local user database?,docmind_technical_architecture.txt,bcrypt with an adaptive salt work factor of 12 ($2b$12).,I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,18.87,2.365,7,1,,
+5,paraphrased,How long can a signed user session credential be actively utilized before re-authentication is mandated?,docmind_technical_architecture.txt,1440 minutes (24 hours) via ACCESS_TOKEN_EXPIRE_MINUTES.,I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,21.744,5.44,7,1,,
+6,paraphrased,What model family is deployed during the secondary stage to refine candidate ranking order?,docmind_technical_architecture.txt,cross-encoder/ms-marco-MiniLM-L-6-v2 cross-encoder model.,I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,24.98,8.101,7,1,,
+7,paraphrased,How many text fragments are processed simultaneously in a single forward pass when computing semantic vectors?,performance_tuning_and_vector_caching.txt,256 text chunks (EMBEDDING_BATCH_SIZE is set to 256).,I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,13.61,3.67,7,1,,
+8,paraphrased,What is the guaranteed service availability commitment offered to top-tier enterprise accounts?,enterprise_sla_and_billing_v2.pdf,99.99% monthly uptime SLA for Mission-Critical Enterprise Tier accounts.,- DocMind guarantees a **99.99% monthly uptime SLA** for **Mission-Critical Enterprise Tier** accounts.,- DocMind guarantees a **99.99% monthly uptime SLA** for **Mission-Critical Enterprise Tier** accounts.,0,0,0,0,0,0,2.837,2.94,5,0,1,"<context>
+<document index=""1"" source=""enterprise_sla_and_billing_v2.pdf"" page=""1"">
+[Source 1: enterprise_sla_and_billing_v2.pdf, Page 1]
+DocMind Enterprise Service Level Agreement (SLA) - Page 1
+1. Monthly Availability Commitments
+DocMind guarantees a 99.99% monthly uptime SLA for Mission-Critical Enterprise Tier accounts.
+Business Standard Tier accounts receive a 99.5% monthly availability commit"
+9,paraphrased,How quickly must staff escalate an observed credentials disclosure or potential infiltration to administrators?,cybersecurity_incident_response_runbook.pdf,Within 1 hour of discovery to security-incident@cloudcorp.com.,"Based on the provided documents, staff must escalate an observed credential leak or potential intrusion within **1 hour** of discovery.  *   **Action:** Report the incident to `security-incident@cloud","Based on the provided documents, staff must report a suspected credential leak or potential intrusion to **security-incident@cloudcorp.com within 1 hour of discovery**.  *   **Source:** Cybersecurity ",0,0,0,0,0,0,2.714,2.152,5,0,1,"<context>
+<document index=""1"" source=""cybersecurity_incident_response_runbook.pdf"" page=""1"">
+[Source 1: cybersecurity_incident_response_runbook.pdf, Page 1]
+Cybersecurity Incident Response Runbook - Rev 3.1
+1. Incident Classification
+Security events include credential leaks, unauthorized API token usage, and anomalous data extraction.
+2. Mandatory Escalation Timelines
+Any employee or contractor di"
+10,paraphrased,When does the operations team execute routine infrastructure patching and server restarts each week?,enterprise_sla_and_billing_v2.pdf,Sundays between 02:00 UTC and 04:00 UTC.,I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,7.047,1.1,7,1,,
+11,paraphrased,What is the monthly fee charged per gigabyte of fast solid-state drive capacity reserved for vector storage?,infrastructure_pricing_and_costs.csv,$0.25 per GB per month for Tier 1 High-Performance SSD Vector Storage.,I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,7.447,3.489,7,1,,
+12,paraphrased,What is the time window allowed for departing corporate subscribers to download their stored data post-cancellation?,data_retention_and_offboarding_policy.txt,30 calendar days following contract termination.,"- Departing enterprise customers have **30 calendar days** following contract termination to export their data. - This window allows for the export of indexed documents, vector embeddings, and convers","*   Departing enterprise customers have **30 calendar days** following contract termination to export their data. *   This window allows for the export of indexed documents, vector embeddings, and con",0,0,0,0,0,0,2.59,2.004,5,0,1,"<context>
+<document index=""1"" source=""data_retention_and_offboarding_policy.txt"" page=""1"">
+[Source 1: data_retention_and_offboarding_policy.txt, Page 1]
+DocMind Tenant Data Lifecycle & Offboarding Policy
+Document ID: POL-DATA-RET-2026
+
+Section 1: Scope
+This policy governs data handling upon corporate subscription termination or contract expiration.
+
+Section 2: Customer Export Window
+Departing ente"
+13,paraphrased,What protocol is mandated for irreversibly sanitizing electronic media after the export grace period expires?,data_retention_and_offboarding_policy.txt,NIST SP 800-88 Rev 1 Guidelines for Media Sanitization using Cryptographic Erase (CE).,I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,5.934,1.089,7,1,,
+14,paraphrased,What is the hourly expense associated with spinning up dedicated graphics processing units for score re-ranking?,infrastructure_pricing_and_costs.csv,$3.50 per hour for dedicated GPU re-ranker worker (NVIDIA A10G 24GB VRAM).,I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,10.577,4.137,7,1,,
+15,paraphrased,What target timeframe is pledged for initial human contact when a production-stopping outage is flagged?,enterprise_sla_and_billing_v2.pdf,15 minutes initial human response target for Severity 1 (Critical Outage).,I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,4.443,1.216,7,1,,
+16,paraphrased,How much out-of-pocket medical expenditure must an individual pay before coverage kicks in under Tier A benefits?,cloudcorp_employee_handbook.docx,$500 individual annual deductible under Tier A (Comprehensive Gold).,"Under Tier A (Comprehensive Gold) benefits, an individual must pay **$500** in out-of-pocket medical expenses before coverage kicks in. This is the individual annual deductible.","- Under Tier A (Comprehensive Gold), an individual must pay an annual deductible of **$500** before coverage kicks in.",0,0,0,0,0,0,5.587,3.717,5,0,1,"<context>
+<document index=""1"" source=""cloudcorp_employee_handbook.docx"" page=""1"">
+[Source 1: cloudcorp_employee_handbook.docx, Page 1]
+Primary caregivers receive 16 weeks of 100% paid parental leave following the birth, adoption, or foster placement of a child. Secondary caregivers are entitled to 6 weeks of 100% paid parental leave.
+
+Section 6: Health Insurance Plan Options
+
+Tier A (Comprehensive"
+17,paraphrased,What is the duration of fully salaried leave granted to an employee assuming primary infant responsibilities?,cloudcorp_employee_handbook.docx,16 weeks of 100% paid parental leave for primary caregivers.,I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,27.703,8.769,7,1,,
+18,paraphrased,What ceiling is placed on incoming API transaction volume per minute for top enterprise organizations?,api_rate_limits_and_quotas.docx,"5,000 requests per minute (RPM) for Enterprise Tier accounts.",I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,11.035,6.111,7,1,,
+19,paraphrased,What local offline language model framework handles prompt queries if cloud connectivity drops?,dual_llm_gateway_and_failover_spec.pdf,Local Ollama daemon running at http://localhost:11434 with llama3.1:8b or mistral:7b.,I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,13.7,1.632,7,1,,
+20,paraphrased,What character count and redundancy margin define how narrative content is partitioned prior to indexing?,performance_tuning_and_vector_caching.txt,CHUNK_SIZE of 800 characters and CHUNK_OVERLAP of 100 characters.,I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,27.995,7.817,7,1,,
+21,keyword_heavy,What exact value is assigned to the configuration parameter MAX_UPLOAD_SIZE_BYTES?,docmind_technical_architecture.txt,104857600 bytes (100 MB).,I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,21.492,5.017,7,1,,
+22,keyword_heavy,What exact model string is specified for sentence-transformers/all-MiniLM-L6-v2 vector generation?,docmind_technical_architecture.txt,sentence-transformers/all-MiniLM-L6-v2.,The exact model string specified for vector generation is **sentence-transformers/all-MiniLM-L6-v2**.,The exact model string specified for vector generation is **sentence-transformers/all-MiniLM-L6-v2**.,0,0,0,0,0,0,6.51,7.185,5,0,1,"<context>
+<document index=""1"" source=""docmind_technical_architecture.txt"" page=""1"">
+[Source 1: docmind_technical_architecture.txt, Page 1]
+4. Retrieval & Re-ranking Pipeline
+DocMind employs a two-stage hybrid retrieval architecture:
+Dense Embeddings: sentence-transformers/all-MiniLM-L6-v2 producing 384-dimensional normalized vector embeddings.
+Sparse Search: Tokenized rank_bm25 Okapi BM25 implemen"
+23,keyword_heavy,What is the configured numerical constant for RETRIEVAL_CANDIDATES in the backend settings?,docmind_technical_architecture.txt,10 candidate chunks (RETRIEVAL_CANDIDATES = 10).,I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,14.452,3.965,7,1,,
+24,keyword_heavy,What is the exact name of the re-ranking model cross-encoder/ms-marco-MiniLM-L-6-v2?,docmind_technical_architecture.txt,cross-encoder/ms-marco-MiniLM-L-6-v2.,The exact name of the re-ranking model is **cross-encoder/ms-marco-MiniLM-L-6-v2**.,The exact name of the re-ranking model is **cross-encoder/ms-marco-MiniLM-L-6-v2**.,0,0,0,0,0,0,10.69,13.915,5,0,1,"<context>
+<document index=""1"" source=""docmind_technical_architecture.txt"" page=""1"">
+[Source 1: docmind_technical_architecture.txt, Page 1]
+4. Retrieval & Re-ranking Pipeline
+DocMind employs a two-stage hybrid retrieval architecture:
+Dense Embeddings: sentence-transformers/all-MiniLM-L6-v2 producing 384-dimensional normalized vector embeddings.
+Sparse Search: Tokenized rank_bm25 Okapi BM25 implemen"
+25,keyword_heavy,What numerical values are assigned to BM25_WEIGHT and FAISS_WEIGHT in the hybrid search configuration?,performance_tuning_and_vector_caching.txt,BM25_WEIGHT = 0.4 and FAISS_WEIGHT = 0.6.,- BM25_WEIGHT = 0.4 - FAISS_WEIGHT = 0.6,- BM25_WEIGHT = 0.4 - FAISS_WEIGHT = 0.6,0,0,0,0,0,0,12.842,10.412,5,0,1,"<context>
+<document index=""1"" source=""performance_tuning_and_vector_caching.txt"" page=""1"">
+[Source 1: performance_tuning_and_vector_caching.txt, Page 1]
+DocMind Performance Tuning & Vector Caching Guidelines
+Version: 1.8.0
+
+1. Embedding Generation Batching
+When ingesting documents, EMBEDDING_BATCH_SIZE is set to 256.
+Batched tensor generation maximizes GPU/CPU SIMD throughput.
+
+2. Document Partiti"
+26,keyword_heavy,What is the exact output vector dimensionality produced by all-MiniLM-L6-v2?,docmind_technical_architecture.txt,384 dimensions.,*   The exact output vector dimensionality produced by all-MiniLM-L6-v2 is **384 dimensions**.,*   384 dimensions,0,0,0,0,0,0,17.567,10.919,5,0,1,"<context>
+<document index=""1"" source=""docmind_technical_architecture.txt"" page=""1"">
+[Source 1: docmind_technical_architecture.txt, Page 1]
+4. Retrieval & Re-ranking Pipeline
+DocMind employs a two-stage hybrid retrieval architecture:
+Dense Embeddings: sentence-transformers/all-MiniLM-L6-v2 producing 384-dimensional normalized vector embeddings.
+Sparse Search: Tokenized rank_bm25 Okapi BM25 implemen"
+27,keyword_heavy,What exact model identifier is specified under GROQ_MODEL in DocMind's primary configuration?,dual_llm_gateway_and_failover_spec.pdf,qwen/qwen3.8-27b.,"The exact model identifier specified for the primary cloud provider (Groq) is **qwen/qwen3.8-27b**.  *   **Source:** `dual_llm_gateway_and_failover_spec.pdf`, Page 1 *   **Context:** ""The primary clou","The exact model identifier specified for the primary cloud provider (Groq) is **qwen/qwen3.8-27b**.  *   **Source:** `dual_llm_gateway_and_failover_spec.pdf`, Page 1 *   **Context:** ""The primary clou",0,0,1,1,0,0,21.7,8.86,5,0,1,"<context>
+<document index=""1"" source=""dual_llm_gateway_and_failover_spec.pdf"" page=""1"">
+[Source 1: dual_llm_gateway_and_failover_spec.pdf, Page 1]
+DocMind Dual LLM Gateway & Failover Specification
+1. Primary Cloud Provider
+The primary cloud inference provider is the Groq Cloud API utilizing the model qwen/qwen3.8-27b (configured as
+Groq provides rapid Time to First Token (TTFT) and an 8,192 token "
+28,keyword_heavy,What port and URL endpoint does DocMind use to poll the local Ollama daemon (e.g. http://localhost:11434)?,dual_llm_gateway_and_failover_spec.pdf,http://localhost:11434 (port 11434).,"Based on the provided documents, DocMind uses the following endpoint to connect to the local Ollama daemon:  *   **URL:** `http://localhost:11434` *   **Port:** `11434`  The documents specify that Doc","Based on the provided documents, DocMind uses the following endpoint to connect to the local Ollama daemon:  *   **URL:** `http://localhost:11434` *   **Port:** `11434`  The documents state that DocMi",0,0,0,0,0,0,20.027,7.09,5,0,1,"<context>
+<document index=""1"" source=""dual_llm_gateway_and_failover_spec.pdf"" page=""1"">
+[Source 1: dual_llm_gateway_and_failover_spec.pdf, Page 1]
+DocMind Dual LLM Gateway & Failover Specification
+1. Primary Cloud Provider
+The primary cloud inference provider is the Groq Cloud API utilizing the model qwen/qwen3.8-27b (configured as
+Groq provides rapid Time to First Token (TTFT) and an 8,192 token "
+29,keyword_heavy,What is the exact numerical integer value set for ACCESS_TOKEN_EXPIRE_MINUTES?,docmind_technical_architecture.txt,1440 minutes.,I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,30.095,8.788,7,1,,
+30,keyword_heavy,What HTTP status code is raised when an uploaded document exceeds 100 MB?,docmind_technical_architecture.txt,HTTP 413 (Payload Too Large).,I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,30.852,6.796,7,1,,
+31,keyword_heavy,What exact compliance standard code is referenced for sanitizing persistent vector stores (e.g. NIST SP 800-88 Rev 1)?,data_retention_and_offboarding_policy.txt,NIST SP 800-88 Rev 1.,NIST SP 800-88 Rev 1,The exact compliance standard code referenced for sanitizing persistent storage volumes (which includes FAISS indices) is **NIST SP 800-88 Rev 1 Guidelines for Media Sanitization**.  This is specified,0,0,0,1,0,0,2.629,7.169,5,0,1,"<context>
+<document index=""1"" source=""data_retention_and_offboarding_policy.txt"" page=""1"">
+[Source 1: data_retention_and_offboarding_policy.txt, Page 1]
+Section 4: Final Cryptographic Sanitization
+On Day 46 post-termination, all persistent storage volumes, FAISS indices, SQLite records, and backups are permanently purged.
+Media sanitization adheres strictly to NIST SP 800-88 Rev 1 Guidelines for M"
+32,keyword_heavy,What rate limit figure in RPM is applied under Enterprise Tier service agreements?,api_rate_limits_and_quotas.docx,"5,000 RPM (requests per minute).","*   5,000 requests per minute (RPM)","*   5,000 requests per minute (RPM)",0,0,0,0,0,0,9.891,4.717,5,0,1,"<context>
+<document index=""1"" source=""api_rate_limits_and_quotas.docx"" page=""1"">
+[Source 1: api_rate_limits_and_quotas.docx, Page 1]
+DocMind API Quotas and Rate Limiting Architecture
+
+To protect system stability and prevent denial-of-service starvation, DocMind enforces strict token-bucket rate limits.
+
+Tier Quotas in Requests Per Minute (RPM)
+
+1. Enterprise Tier: 5,000 requests per minute (RPM). "
+33,keyword_heavy,What is the exact constant value assigned to CHUNK_SIZE and CHUNK_OVERLAP in src/config.py?,performance_tuning_and_vector_caching.txt,CHUNK_SIZE=800 and CHUNK_OVERLAP=100.,I don't know — this isn't covered in the uploaded documents.  The documents specify the values (CHUNK_SIZE=800 characters and CHUNK_OVERLAP=100 characters) but do not mention a file named `src/config.,- **CHUNK_SIZE**: 800 characters - **CHUNK_OVERLAP**: 100 characters  These values are specified in the uploaded documents as the default partitioning settings for narrative text.,1,0,0,0,0,0,12.332,11.199,5,0,1,"<context>
+<document index=""1"" source=""performance_tuning_and_vector_caching.txt"" page=""1"">
+[Source 1: performance_tuning_and_vector_caching.txt, Page 1]
+DocMind Performance Tuning & Vector Caching Guidelines
+Version: 1.8.0
+
+1. Embedding Generation Batching
+When ingesting documents, EMBEDDING_BATCH_SIZE is set to 256.
+Batched tensor generation maximizes GPU/CPU SIMD throughput.
+
+2. Document Partiti"
+34,keyword_heavy,What exact bcrypt work factor salt iteration count ($2b$12) is enforced during user password hashing?,docmind_technical_architecture.txt,Work factor 12 ($2b$12).,The enforced bcrypt work factor is **12** (represented as `$2b$12`).,The exact bcrypt work factor salt iteration count enforced is **12** (represented as `$2b$12`).,0,0,0,0,0,0,3.814,4.993,5,0,1,"<context>
+<document index=""1"" source=""docmind_technical_architecture.txt"" page=""1"">
+[Source 1: docmind_technical_architecture.txt, Page 1]
+3. Authentication & Cryptography
+User passwords are encrypted using bcrypt with an adaptive salt work factor of 12 ($2b$12).
+Session security uses JSON Web Tokens (JWT) signed with HMAC-SHA256.
+Authentication tokens remain valid for 1440 minutes (24 hours) via "
+35,keyword_heavy,What is the exact parameter name and value for FINAL_CONTEXT_K?,docmind_technical_architecture.txt,FINAL_CONTEXT_K = 4.,I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,9.27,6.024,7,1,,
+36,multi_chunk,"What is the total combined financial package an employee can claim for home equipment, including the one-time stipend, monthly internet subsidy, and ergonomic wellness allowance?",remote_work_allowances_and_expenses.csv; cloudcorp_employee_handbook.docx,"$2,700 first-year total ($1,500 one-time stipend + $900 annual internet subsidy [$75/mo] + $300 annual ergonomic allowance).",I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,14.331,4.288,7,1,,
+37,multi_chunk,"How do the maintenance window schedule, notification advance notice period, and monthly availability SLA percentage interact during planned infrastructure downtime?",enterprise_sla_and_billing_v2.pdf,"Maintenance is conducted Sundays 02:00-04:00 UTC with at least 72 hours advance notice, and scheduled downtime is excluded from monthly uptime calculations.","Based on the provided documents, these elements interact as follows:  *   **Maintenance Schedule:** Scheduled weekly infrastructure maintenance occurs on Sundays between 02:00 UTC and 04:00 UTC. *   *","Based on the provided documents, these elements interact as follows:  *   **Maintenance Schedule:** Scheduled weekly infrastructure maintenance occurs on Sundays between 02:00 UTC and 04:00 UTC. *   *",0,0,0,0,0,0,2.124,2.943,5,0,1,"<context>
+<document index=""1"" source=""enterprise_sla_and_billing_v2.pdf"" page=""3"">
+[Source 1: enterprise_sla_and_billing_v2.pdf, Page 3]
+Maintenance Windows & Scheduling - Page 3
+Scheduled weekly infrastructure maintenance is conducted Sundays between 02:00 UTC and 04:00 UTC.
+Customers must be provided at least 72 hours advance written notification prior to scheduled maintenance.
+Downtime occurrin"
+38,multi_chunk,"Explain the end-to-end data lifecycle for a terminating tenant, detailing the export grace window, secure archival duration, and final NIST purge execution.",data_retention_and_offboarding_policy.txt,Days 1-30: customer self-service data export window; Days 31-45: data frozen in cold storage; Day 46: permanent purge per NIST SP 800-88 Rev 1.,"Based on the provided documents, the end-to-end data lifecycle for a terminating tenant is as follows:  *   **Export Grace Window (Days 1–30):**     *   Departing enterprise customers have **30 calend","Based on the provided documents, the end-to-end data lifecycle for a terminating tenant is structured as follows:  *   **Export Grace Window (Days 1–30):**     *   Departing enterprise customers have ",0,0,0,0,0,0,14.868,4.622,5,0,1,"<context>
+<document index=""1"" source=""data_retention_and_offboarding_policy.txt"" page=""1"">
+[Source 1: data_retention_and_offboarding_policy.txt, Page 1]
+DocMind Tenant Data Lifecycle & Offboarding Policy
+Document ID: POL-DATA-RET-2026
+
+Section 1: Scope
+This policy governs data handling upon corporate subscription termination or contract expiration.
+
+Section 2: Customer Export Window
+Departing ente"
+39,multi_chunk,"How do initial candidate retrieval count (RETRIEVAL_CANDIDATES), CrossEncoder re-ranking, and final context count (FINAL_CONTEXT_K) work together in the retrieval pipeline?",docmind_technical_architecture.txt; performance_tuning_and_vector_caching.txt,"Hybrid search retrieves 10 candidates (RETRIEVAL_CANDIDATES), CrossEncoder re-ranks all 10 candidates, and the top 4 chunks (FINAL_CONTEXT_K) are passed to the LLM context.","Based on the provided documents, the retrieval pipeline operates in the following sequence:  *   **Initial Candidate Retrieval:** The system first retrieves **10** initial candidate chunks (`RETRIEVAL","Based on the provided documents, these components work together in a two-stage hybrid retrieval pipeline as follows:  *   **Initial Candidate Retrieval:** The system first retrieves **10** initial can",0,0,0,0,0,0,4.897,36.264,5,0,1,"<context>
+<document index=""1"" source=""docmind_technical_architecture.txt"" page=""1"">
+[Source 1: docmind_technical_architecture.txt, Page 1]
+4. Retrieval & Re-ranking Pipeline
+DocMind employs a two-stage hybrid retrieval architecture:
+Dense Embeddings: sentence-transformers/all-MiniLM-L6-v2 producing 384-dimensional normalized vector embeddings.
+Sparse Search: Tokenized rank_bm25 Okapi BM25 implemen"
+40,multi_chunk,"What are all the security measures applied to user credentials, from password hashing during registration to JWT token generation, lifetime validation, and multi-tenant vector partitioning?",docmind_technical_architecture.txt; compliance_and_data_privacy_manual.pdf,"bcrypt password hashing (work factor 12), HMAC-SHA256 JWT tokens with 24-hour expiration, AES-256 data at rest encryption, and per-user isolated directory partitioning.",I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,5.626,1.74,7,1,,
+41,multi_chunk,"Compare the response time SLAs, dedicated communication channels, and escalation paths for Severity 1 versus Severity 2 incidents.",enterprise_sla_and_billing_v2.pdf; customer_support_tiers_and_escalations.docx,"Severity 1: 15-minute response SLA via emergency phone bridge, SMS paging, and dedicated Slack Connect channel; Severity 2: 2-hour response SLA via high-priority ticketing portal and email.",I don't know — this isn't covered in the uploaded documents.,"Based on the provided documents, here is the comparison between Severity 1 and Severity 2 incidents:  **Response Time SLAs** *   **Severity 1 (Critical Outage):**     *   Initial human response target",1,0,0,0,0,0,139.071,2.0,0,0,,
+42,multi_chunk,"What are the combined requirements for reporting a suspected security breach, preserving device logs, and notifying enterprise clients under the corporate incident response policy?",cybersecurity_incident_response_runbook.pdf,"Staff must report suspected breaches within 1 hour, immediately isolate VPC security groups without rebooting to preserve forensic memory/logs, and notify affected enterprise clients within 72 hours.",I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,81.727,80.337,0,0,,
+43,multi_chunk,Calculate the total estimated monthly cost for an enterprise tenant deploying 500 GB of Tier 1 SSD vector storage and utilizing 160 hours of dedicated GPU re-ranker instances.,infrastructure_pricing_and_costs.csv; quarterly_cloud_billing_summary_q3.csv,$685.00 total monthly cost (500 GB * $0.25/GB = $125.00 for storage + 160 hours * $3.50/hr = $560.00 for dedicated GPU).,I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,52.061,2.065,7,1,,
+44,multi_chunk,"Synthesize the health insurance plan options by detailing the deductibles, out-of-pocket maximums, and employer HSA contribution differences between Tier A (Gold) and Tier B (Silver).",cloudcorp_employee_handbook.docx,"Tier A (Gold): $500 individual deductible, $2,500 max out-of-pocket, $1,000 employer HSA; Tier B (Silver): $1,500 individual deductible, $4,500 max out-of-pocket, $500 employer HSA.",I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,184.303,94.224,0,0,,
+45,multi_chunk,"Describe the complete dual-LLM fallback architecture, including primary cloud connection handling, healthcheck timeouts, fallback trigger conditions, and local Ollama model options.",dual_llm_gateway_and_failover_spec.pdf,"Primary requests route to Groq Cloud API (qwen/qwen3.8-27b) with a 2,500ms timeout; on HTTP 429, 5xx, or network failure, the router automatically fails over to local Ollama (llama3.1:8b or mistral:7b) at http://localhost:11434.",I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,111.417,80.709,0,0,,
+46,near_miss,"What is the annual deductible for Health Plan Tier B (Silver Comprehensive), and how does it differ from Tier A?",cloudcorp_employee_handbook.docx,"Tier B annual individual deductible is $1,500, which is $1,000 higher than Tier A's $500 deductible.",I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,86.886,91.922,0,0,,
+47,near_miss,What is the uptime guarantee for the Business Standard Tier compared to the Mission-Critical Enterprise Tier?,enterprise_sla_and_billing_v2.pdf,"Business Standard Tier guarantees 99.5% uptime, whereas Mission-Critical Enterprise Tier guarantees 99.99% uptime.",I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,145.317,80.682,0,0,,
+48,near_miss,What is the paid parental leave entitlement for secondary caregivers versus primary caregivers?,cloudcorp_employee_handbook.docx,"Secondary caregivers receive 6 weeks of paid parental leave, whereas primary caregivers receive 16 weeks.",I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,161.913,93.489,0,0,,
+49,near_miss,What is the initial response SLA for Severity 2 (Major Degradation) incidents versus Severity 1 (Critical Outage)?,enterprise_sla_and_billing_v2.pdf,"Severity 2 has an initial response target of 2 hours, compared to Severity 1 which has a 15-minute target.",I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,89.711,84.281,0,0,,
+50,near_miss,What is the storage cost per GB per month for Tier 2 Standard Cold Archival Storage compared to Tier 1 SSD Vector Storage?,infrastructure_pricing_and_costs.csv,"Tier 2 Standard Cold Archival Storage is $0.04/GB/month, whereas Tier 1 SSD Vector Storage is $0.25/GB/month ($0.21/GB difference).",I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,136.921,94.91,0,0,,
+51,near_miss,What rate limit in requests per minute (RPM) is applied to Professional Tier users compared to Enterprise Tier users?,api_rate_limits_and_quotas.docx,"Professional Tier is capped at 1,200 RPM, whereas Enterprise Tier is capped at 5,000 RPM.",I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,84.34,93.831,0,0,,
+52,near_miss,What is the annual PTO rollover cap for employees with under 3 years of tenure versus employees with over 3 years?,cloudcorp_pto_and_leave_rollover_policy.pdf,"Employees with under 3 years tenure can roll over up to 5 days, while employees with 3 or more years tenure can roll over up to 10 days.",I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,127.11,88.041,0,0,,
+53,near_miss,What is the service credit percentage if monthly uptime falls below 99.0% versus falling between 99.0% and 99.9%?,enterprise_sla_and_billing_v2.pdf,"If uptime is between 99.0% and 99.9%, customers receive a 10% credit; if uptime is below 99.0%, customers receive a 25% credit.",I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,115.349,89.321,0,0,,
+54,near_miss,What is the token limit for Groq Qwen-27B requests compared to the local Ollama LLaMA-8B context window?,dual_llm_gateway_and_failover_spec.pdf,"Groq Qwen-27B has an 8,192 token context window, whereas local Ollama LLaMA-8B has a 4,096 token context window.",I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,85.245,80.554,0,0,,
+55,near_miss,How does the annual continuous education stipend differ for technical engineering staff versus sales and operations staff?,engineering_education_and_conference_stipends.txt,"Technical engineering staff receive $2,500 per calendar year, whereas sales, marketing, and operations staff receive $1,000 per calendar year.",I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,139.528,103.808,0,0,,
+56,unanswerable,"What is the company policy regarding international relocation and visa sponsorship for permanent work in Tokyo, Japan?",NONE,I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,6.616,0.49,7,1,,
+57,unanswerable,What quantum computing hardware accelerators are supported by DocMind for vector similarity acceleration?,NONE,I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,11.295,2.334,7,1,,
+58,unanswerable,How much annual stock grant equity (RSUs) is awarded to senior executives upon contract renewal?,NONE,I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,9.759,1.908,7,1,,
+59,unanswerable,What is the reimbursement procedure for personal pet insurance and veterinary clinical expenses?,NONE,I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,13.613,2.948,7,1,,
+60,unanswerable,What specific blockchain consensus mechanism does DocMind use to validate document ingestion logs?,NONE,I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,I don't know — this isn't covered in the uploaded documents.,1,1,0,0,0,0,7.818,0.969,7,1,,

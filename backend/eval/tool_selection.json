@@ -1,0 +1,278 @@
+[
+  {
+    "id": 1,
+    "question": "What financial assistance is allocated to newly hired telecommuting staff to help equip their home workstation?",
+    "expected_action": "search_docs",
+    "expected_filename": null
+  },
+  {
+    "id": 2,
+    "question": "How many days off with pay can an employee take each year for relaxation and leisure?",
+    "expected_action": "search_docs",
+    "expected_filename": null
+  },
+  {
+    "id": 3,
+    "question": "What is the maximum file payload volume permitted when transmitting a single record into the knowledge base?",
+    "expected_action": "search_docs",
+    "expected_filename": null
+  },
+  {
+    "id": 4,
+    "question": "Which mathematical hashing technique secures stored login secret keys in the local user database?",
+    "expected_action": "search_docs",
+    "expected_filename": null
+  },
+  {
+    "id": 5,
+    "question": "What is the monthly fee charged per gigabyte of fast solid-state drive capacity reserved for vector storage?",
+    "expected_action": "search_docs",
+    "expected_filename": null
+  },
+  {
+    "id": 6,
+    "question": "What exact value is assigned to the configuration parameter MAX_UPLOAD_SIZE_BYTES?",
+    "expected_action": "search_docs",
+    "expected_filename": null
+  },
+  {
+    "id": 7,
+    "question": "What is the configured numerical constant for RETRIEVAL_CANDIDATES in the backend settings?",
+    "expected_action": "search_docs",
+    "expected_filename": null
+  },
+  {
+    "id": 8,
+    "question": "What exact model identifier is specified under GROQ_MODEL in DocMind's primary configuration?",
+    "expected_action": "search_docs",
+    "expected_filename": null
+  },
+  {
+    "id": 9,
+    "question": "What HTTP status code is raised when an uploaded document exceeds 100 MB?",
+    "expected_action": "search_docs",
+    "expected_filename": null
+  },
+  {
+    "id": 10,
+    "question": "What is the exact parameter name and value for FINAL_CONTEXT_K?",
+    "expected_action": "search_docs",
+    "expected_filename": null
+  },
+  {
+    "id": 11,
+    "question": "What is the total combined financial package an employee can claim for home equipment, including the one-time stipend, monthly internet subsidy, and ergonomic wellness allowance?",
+    "expected_action": "search_docs",
+    "expected_filename": null
+  },
+  {
+    "id": 12,
+    "question": "Explain the end-to-end data lifecycle for a terminating tenant, detailing the export grace window, secure archival duration, and final NIST purge execution.",
+    "expected_action": "search_docs",
+    "expected_filename": null
+  },
+  {
+    "id": 13,
+    "question": "Compare the response time SLAs, dedicated communication channels, and escalation paths for Severity 1 versus Severity 2 incidents.",
+    "expected_action": "search_docs",
+    "expected_filename": null
+  },
+  {
+    "id": 14,
+    "question": "Synthesize the health insurance plan options by detailing the deductibles, out-of-pocket maximums, and employer HSA contribution differences between Tier A (Gold) and Tier B (Silver).",
+    "expected_action": "search_docs",
+    "expected_filename": null
+  },
+  {
+    "id": 15,
+    "question": "Describe the complete dual-LLM fallback architecture, including primary cloud connection handling, healthcheck timeouts, fallback trigger conditions, and local Ollama model options.",
+    "expected_action": "search_docs",
+    "expected_filename": null
+  },
+  {
+    "id": 16,
+    "question": "What is the annual deductible for Health Plan Tier B (Silver Comprehensive), and how does it differ from Tier A?",
+    "expected_action": "search_docs",
+    "expected_filename": null
+  },
+  {
+    "id": 17,
+    "question": "What is the paid parental leave entitlement for secondary caregivers versus primary caregivers?",
+    "expected_action": "search_docs",
+    "expected_filename": null
+  },
+  {
+    "id": 18,
+    "question": "What rate limit in requests per minute (RPM) is applied to Professional Tier users compared to Enterprise Tier users?",
+    "expected_action": "search_docs",
+    "expected_filename": null
+  },
+  {
+    "id": 19,
+    "question": "What is the service credit percentage if monthly uptime falls below 99.0% versus falling between 99.0% and 99.9%?",
+    "expected_action": "search_docs",
+    "expected_filename": null
+  },
+  {
+    "id": 20,
+    "question": "How does the annual continuous education stipend differ for technical engineering staff versus sales and operations staff?",
+    "expected_action": "search_docs",
+    "expected_filename": null
+  },
+  {
+    "id": 21,
+    "question": "what files have I uploaded?",
+    "expected_action": "list_docs",
+    "expected_filename": null
+  },
+  {
+    "id": 22,
+    "question": "show my documents",
+    "expected_action": "list_docs",
+    "expected_filename": null
+  },
+  {
+    "id": 23,
+    "question": "which documents are in my library",
+    "expected_action": "list_docs",
+    "expected_filename": null
+  },
+  {
+    "id": 24,
+    "question": "list all files currently uploaded",
+    "expected_action": "list_docs",
+    "expected_filename": null
+  },
+  {
+    "id": 25,
+    "question": "can you show me my uploaded documents?",
+    "expected_action": "list_docs",
+    "expected_filename": null
+  },
+  {
+    "id": 26,
+    "question": "what documents are available in my library?",
+    "expected_action": "list_docs",
+    "expected_filename": null
+  },
+  {
+    "id": 27,
+    "question": "display all documents in my workspace",
+    "expected_action": "list_docs",
+    "expected_filename": null
+  },
+  {
+    "id": 28,
+    "question": "list my documents",
+    "expected_action": "list_docs",
+    "expected_filename": null
+  },
+  {
+    "id": 29,
+    "question": "give me a short summary of docmind technical architecture",
+    "expected_action": "summarize_doc",
+    "expected_filename": "docmind_technical_architecture.txt"
+  },
+  {
+    "id": 30,
+    "question": "summarize the cloudcorp employee handbook",
+    "expected_action": "summarize_doc",
+    "expected_filename": "cloudcorp_employee_handbook.docx"
+  },
+  {
+    "id": 31,
+    "question": "give me a brief summary of enterprise sla and billing v2",
+    "expected_action": "summarize_doc",
+    "expected_filename": "enterprise_sla_and_billing_v2.pdf"
+  },
+  {
+    "id": 32,
+    "question": "can you summarize the cybersecurity incident response runbook?",
+    "expected_action": "summarize_doc",
+    "expected_filename": "cybersecurity_incident_response_runbook.pdf"
+  },
+  {
+    "id": 33,
+    "question": "summarize the infrastructure pricing and costs",
+    "expected_action": "summarize_doc",
+    "expected_filename": "infrastructure_pricing_and_costs.csv"
+  },
+  {
+    "id": 34,
+    "question": "give me a concise summary of data retention and offboarding policy",
+    "expected_action": "summarize_doc",
+    "expected_filename": "data_retention_and_offboarding_policy.txt"
+  },
+  {
+    "id": 35,
+    "question": "summarize api_rate_limits_and_quotas.docx",
+    "expected_action": "summarize_doc",
+    "expected_filename": "api_rate_limits_and_quotas.docx"
+  },
+  {
+    "id": 36,
+    "question": "provide a summary of dual llm gateway and failover spec",
+    "expected_action": "summarize_doc",
+    "expected_filename": "dual_llm_gateway_and_failover_spec.pdf"
+  },
+  {
+    "id": 37,
+    "question": "Hello!",
+    "expected_action": "direct_reply",
+    "expected_filename": null
+  },
+  {
+    "id": 38,
+    "question": "Hi there, good morning",
+    "expected_action": "direct_reply",
+    "expected_filename": null
+  },
+  {
+    "id": 39,
+    "question": "Thank you very much",
+    "expected_action": "direct_reply",
+    "expected_filename": null
+  },
+  {
+    "id": 40,
+    "question": "Thanks for your help!",
+    "expected_action": "direct_reply",
+    "expected_filename": null
+  },
+  {
+    "id": 41,
+    "question": "Hey, how are you doing today?",
+    "expected_action": "direct_reply",
+    "expected_filename": null
+  },
+  {
+    "id": 42,
+    "question": "delete performance_tuning_and_vector_caching.txt",
+    "expected_action": "delete_document",
+    "expected_filename": "performance_tuning_and_vector_caching.txt"
+  },
+  {
+    "id": 43,
+    "question": "please delete the quarterly cloud billing summary q3 file",
+    "expected_action": "delete_document",
+    "expected_filename": "quarterly_cloud_billing_summary_q3.csv"
+  },
+  {
+    "id": 44,
+    "question": "remove remote_work_allowances_and_expenses.csv",
+    "expected_action": "delete_document",
+    "expected_filename": "remote_work_allowances_and_expenses.csv"
+  },
+  {
+    "id": 45,
+    "question": "delete compliance_and_data_privacy_manual.pdf",
+    "expected_action": "delete_document",
+    "expected_filename": "compliance_and_data_privacy_manual.pdf"
+  },
+  {
+    "id": 46,
+    "question": "remove customer support tiers and escalations file",
+    "expected_action": "delete_document",
+    "expected_filename": "customer_support_tiers_and_escalations.docx"
+  }
+]
