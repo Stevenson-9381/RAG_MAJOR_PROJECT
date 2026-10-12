@@ -23,7 +23,7 @@ import time
 import random
 import re
 from pathlib import Path
-from typing import List, Dict, Any, Tuple
+from typing import List, Dict, Any
 
 # Ensure backend root is on Python path
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -40,7 +40,7 @@ np.random.seed(SEED)
 
 from src.retriever import retrieve_and_rerank, format_sources
 from src.llm_provider import get_provider
-from api import _build_messages, SYSTEM_PROMPT
+from api import _build_messages
 
 EVAL_USER_ID = "eval_test_runner"
 QUESTIONS_FILE = BACKEND_DIR / "eval" / "questions.json"

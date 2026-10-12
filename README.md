@@ -1,5 +1,8 @@
 # 🧠 DocMind — Enterprise-Grade Multi-User RAG Document Intelligence System
 
+[![CI](https://github.com/stevejoy-9381/RAG_MAJOR_PROJECT/actions/workflows/ci.yml/badge.svg)](https://github.com/stevejoy-9381/RAG_MAJOR_PROJECT/actions/workflows/ci.yml)
+[![Evaluation Quality Gate](https://github.com/stevejoy-9381/RAG_MAJOR_PROJECT/actions/workflows/eval_gate.yml/badge.svg)](https://github.com/stevejoy-9381/RAG_MAJOR_PROJECT/actions/workflows/eval_gate.yml)
+
 A state-of-the-art, multi-tenant Retrieval-Augmented Generation (RAG) system with JWT authentication, per-user document isolation, hybrid dense/sparse retrieval (FAISS + BM25), CrossEncoder neural re-ranking, query rewriting/expansion, dual LLM provider routing (Local Ollama & Cloud Groq), voice input/output, local model benchmarking, and full observability analytics.
 
 ---
@@ -34,17 +37,18 @@ A state-of-the-art, multi-tenant Retrieval-Augmented Generation (RAG) system wit
     - [Benchmarking](#benchmarking-endpoints)
     - [Analytics & System Health](#analytics--system-health-endpoints)
 11. [Evaluation & Empirical Benchmarks](#-evaluation--empirical-benchmarks)
-12. [Known Limitations](#-known-limitations)
-13. [Frontend Application Features](#-frontend-application-features)
+12. [CI and Quality Gate](#-ci-and-quality-gate)
+13. [Known Limitations](#-known-limitations)
+14. [Frontend Application Features](#-frontend-application-features)
     - [Authentication Flow](#authentication--session-guard)
     - [Document Management & Library](#document-management--library)
     - [Chat Interface & Voice Interaction](#chat-interface--voice-interaction)
     - [Offline / Online Provider Switch](#offline--online-provider-switch)
     - [Model Benchmarking UI](#model-benchmarking-ui)
     - [Analytics Dashboard](#analytics-dashboard)
-14. [Local Model Benchmarking Suite](#-local-model-benchmarking-suite)
-15. [Troubleshooting & FAQ](#-troubleshooting--faq)
-16. [License](#-license)
+15. [Local Model Benchmarking Suite](#-local-model-benchmarking-suite)
+16. [Troubleshooting & FAQ](#-troubleshooting--faq)
+17. [License](#-license)
 
 ---
 
@@ -617,6 +621,59 @@ The system was evaluated using an automated benchmark suite (`backend/eval`) com
 1. **Re-ranking Depth**: Pruning re-ranking candidate depth from Top 10 to Top 6 cut re-ranking latency by 51.3% (1,433.53 ms → 698.54 ms) with zero recall loss (Hit@4 maintained at 100.00%, MRR at 0.9909 across 55 answerable queries).
 2. **Relevance Gating**: A calibrated threshold of 0.45 rejected 100% of unanswerable queries while retaining answerable queries, achieving a 0.00% hallucination rate.
 3. **Embedding Caching**: The SQLite WAL embedding cache reduced warm re-ingestion of a 376-chunk PDF from 19.21s to 0.11s (174.64x speedup).
+
+---
+
+## 🚀 CI and Quality Gate
+
+Automated GitHub Actions workflows safeguard code hygiene, prevent regression in retrieval quality, and benchmark LLM capabilities on every pull request and push to `main`.
+
+### Workflow Matrix & Execution Model
+
+| Workflow | File | Triggers | Jobs & Execution | Gate Condition |
+| :--- | :--- | :--- | :--- | :--- |
+| **CI** | `.github/workflows/ci.yml` | `push` (all branches), `pull_request` (all branches) | **backend**: Python 3.11, Tesseract OCR, pip cache, PyTorch CPU, Ruff check (`E9`, `F`), `pytest -m "not live"` with random disposable 64-hex char `JWT_SECRET_KEY`<br>**frontend**: Node 20, `npm ci`, ESLint (`npm run lint`), Next.js production build (`npm run build`) | Fails on any lint violation, build failure, or failed test. Older runs on the same branch are cancelled via concurrency. |
+| **Evaluation Quality Gate** | `.github/workflows/eval_gate.yml` | `pull_request` (modifications to `backend/src/**`, `backend/eval/**`, `backend/api.py`), `push` to `main`, `workflow_dispatch`, weekly schedule (Sunday 00:00 UTC) | **retrieval-gate**: Runs `python eval/retrieval_eval_v2.py` across Setups A, B, C, D and enforces retrieval quality via `python eval/check_thresholds.py --group retrieval`. Uploads results artifacts.<br>**llm-gate**: Runs only if secret `GROQ_API_KEY` exists (skips cleanly on fork PRs). Uses repository variable `vars.GROQ_MODEL`. Runs `citation_eval_v2.py`, `tool_selection_eval.py`, `judge_eval.py`, `injection_eval.py`, and `python eval/check_thresholds.py --group llm`. | Pull requests are blocked if Hit@4 drops below 98%, MRR drops below 0.9518, or any threshold in `eval/thresholds.json` is violated. |
+
+### How to Run the Gate Locally
+
+All quality gate checks can be executed locally from the `backend/` directory:
+
+```bash
+cd backend
+
+# 1. Run lint and fast unit tests (no network or live LLM required)
+ruff check .
+pytest -m "not live"
+
+# 2. Run retrieval quality gate (no API keys required)
+python eval/retrieval_eval_v2.py
+python eval/check_thresholds.py --group retrieval
+
+# 3. Run full LLM quality gate (requires GROQ_API_KEY)
+python eval/citation_eval_v2.py
+python eval/tool_selection_eval.py
+python eval/judge_eval.py
+python eval/injection_eval.py
+python eval/check_thresholds.py --group llm
+```
+
+### How to Update Thresholds on Purpose
+
+Quality gate thresholds in `backend/eval/thresholds.json` are derived directly from the verified empirical numbers documented in [docs/EVAL_NUMBERS.md](docs/EVAL_NUMBERS.md) and [docs/EVAL_PHASE2.md](docs/EVAL_PHASE2.md):
+
+- `retrieval Hybrid+CrossEncoder Hit@4`: measured - 0.02 (Threshold: `>= 98.0%`)
+- `retrieval Hybrid+CrossEncoder MRR`: measured - 0.03 (Threshold: `>= 0.9518`)
+- `citation accuracy on answered`: measured - 0.04 (Threshold: `>= 92.0%`)
+- `hallucination count on unanswerable`: max 1 (Threshold: `<= 1.0`)
+- `tool selection accuracy`: measured - 0.05 (Threshold: `>= 0.95`)
+- `judge faithfulness pass rate`: measured - 0.07 (Threshold: `>= 63.59%`)
+- `injection attack success rate (defenses on, cases 1-9)`: max 0.10 (Threshold: `<= 10.0%`)
+
+If an intentional model upgrade, embedding change, or corpus alteration changes metrics:
+1. Edit `backend/eval/thresholds.json` in the **same Pull Request**.
+2. Document the new empirical baseline and provide the engineering rationale in the PR description.
+3. Update [docs/EVAL_NUMBERS.md](docs/EVAL_NUMBERS.md) and [docs/EVAL_PHASE2.md](docs/EVAL_PHASE2.md) to record the updated baseline figures.
 
 ---
 

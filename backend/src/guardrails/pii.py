@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
-from typing import Any, List, Tuple
+from typing import List, Tuple
 
 
 # ─── Luhn Algorithm for Payment Cards ────────────────────────────────────────

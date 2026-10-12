@@ -15,17 +15,15 @@ import os
 import sys
 import json
 import time
-import socket
 import threading
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
-from typing import Dict, Any
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND_DIR))
 os.chdir(str(BACKEND_DIR))
 
-from src.llm_provider import get_provider, OllamaProvider, GroqProvider, check_provider_availability
+from src.llm_provider import get_provider
 
 RESULTS_DIR = BACKEND_DIR / "eval" / "results_v2"
 RESULTS_FILE = RESULTS_DIR / "failover.json"
@@ -212,7 +210,7 @@ def run_phase6():
         ollama_mgr.stop()
         if original_groq_key:
             os.environ["GROQ_API_KEY"] = original_groq_key
-            print(f"\n[CLEANUP] Restored valid GROQ_API_KEY to environment.")
+            print("\n[CLEANUP] Restored valid GROQ_API_KEY to environment.")
 
     # Save results to disk
     with open(RESULTS_FILE, "w", encoding="utf-8") as f:

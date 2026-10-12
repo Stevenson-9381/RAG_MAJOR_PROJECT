@@ -25,7 +25,7 @@ from langchain_community.embeddings import HuggingFaceEmbeddings
 
 def run_test():
     print(f"\n{'='*70}")
-    print(f"  MULTILINGUAL EMBEDDING & PROMPT VERIFICATION")
+    print("  MULTILINGUAL EMBEDDING & PROMPT VERIFICATION")
     print(f"  Active EMBEDDING_MODEL: {EMBEDDING_MODEL}")
     print(f"{'='*70}\n")
 
@@ -57,7 +57,7 @@ def run_test():
     sim_hi = dot_product(doc_vec, hi_vec)
     sim_te = dot_product(doc_vec, te_vec)
 
-    print(f"\n[STEP 3] Cross-lingual Semantic Similarity:")
+    print("\n[STEP 3] Cross-lingual Semantic Similarity:")
     print(f"  * Hindi Query -> English Doc Cosine Similarity:  {sim_hi:.4f}")
     print(f"  * Telugu Query -> English Doc Cosine Similarity: {sim_te:.4f}")
 

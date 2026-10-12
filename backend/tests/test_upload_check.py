@@ -14,7 +14,6 @@ Verifies:
 
 import os
 import sys
-import io
 import zipfile
 import tempfile
 import pytest

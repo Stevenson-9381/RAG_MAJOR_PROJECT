@@ -3,7 +3,6 @@ test_full_system.py — Programmatic validation of the entire RAG pipeline
 """
 
 import os
-import sys
 import json
 import time
 import requests
@@ -75,7 +74,7 @@ def test_system():
 
     # 6. Ask question via /chat (non-streaming)
     question = "What is the operating temperature and power efficiency of the Quantum Neural Engine?"
-    print(f"\n[TEST 6] Asking Question via /chat endpoint:")
+    print("\n[TEST 6] Asking Question via /chat endpoint:")
     print(f"  Question: '{question}'")
     chat_payload = {"question": question, "llm_mode": "auto"}
     res = requests.post(f"{BASE_URL}/chat", headers=headers, json=chat_payload)
@@ -86,7 +85,7 @@ def test_system():
     print(f"  -> Sources Cited: {len(chat_res.get('sources', []))} passage(s)")
 
     # 7. Ask question via /stream (SSE streaming)
-    print(f"\n[TEST 7] Testing SSE Streaming Answer via /stream endpoint...")
+    print("\n[TEST 7] Testing SSE Streaming Answer via /stream endpoint...")
     stream_payload = {"question": "Who created the QNE and what is its primary use case?", "llm_mode": "auto"}
     res = requests.post(f"{BASE_URL}/stream", headers=headers, json=stream_payload, stream=True)
     assert res.status_code == 200, f"Stream call failed: {res.text}"

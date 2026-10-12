@@ -10,7 +10,7 @@ import os
 import time
 import logging
 import traceback
-from typing import Any, Callable, Optional
+from typing import Any, Optional
 
 
 # Ensure UTF-8 logging on Windows consoles

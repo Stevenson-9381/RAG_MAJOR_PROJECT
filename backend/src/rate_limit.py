@@ -16,9 +16,6 @@ from slowapi.errors import RateLimitExceeded
 from src.auth import decode_access_token
 from src.config import (
     RATE_LIMIT_ENABLED,
-    RATE_LIMIT_AUTH,
-    RATE_LIMIT_UPLOAD,
-    RATE_LIMIT_CHAT,
     RATE_LIMIT_DEFAULT,
 )
 

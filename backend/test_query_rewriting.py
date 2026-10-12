@@ -61,7 +61,7 @@ def run_test():
     question = TEST_QUESTION
 
     print(f"\n{'='*70}")
-    print(f"  QUERY REWRITING COMPARISON TEST")
+    print("  QUERY REWRITING COMPARISON TEST")
     print(f"  Question: \"{question}\"")
     print(f"  Config: RETRIEVAL_CANDIDATES={RETRIEVAL_CANDIDATES}, FINAL_CONTEXT_K={FINAL_CONTEXT_K}")
     print(f"  RERANKING_ENABLED={RERANKING_ENABLED}")
@@ -77,7 +77,7 @@ def run_test():
         sys.exit(1)
 
     # ── Phase 1: Retrieve WITHOUT query rewriting ─────────────────────────
-    print(f"─── STEP 1: Retrieval WITHOUT query rewriting (Phase 4 only) ───\n")
+    print("─── STEP 1: Retrieval WITHOUT query rewriting (Phase 4 only) ───\n")
 
     t0 = time.time()
     docs_without = retrieve_and_rerank(question, user_id, queries=None)
@@ -90,14 +90,14 @@ def run_test():
         print(f"  {i}. {s['file']} (p{s['page']}){score_str}")
 
     # ── Phase 2: Rewrite the query ────────────────────────────────────────
-    print(f"\n─── STEP 2: Query rewriting ───\n")
+    print("\n─── STEP 2: Query rewriting ───\n")
 
     t1 = time.time()
     rewritten = rewrite_query(question, provider)
     rewrite_ms = (time.time() - t1) * 1000
 
     # ── Phase 3: Retrieve WITH rewritten queries ──────────────────────────
-    print(f"─── STEP 3: Retrieval WITH query rewriting ───\n")
+    print("─── STEP 3: Retrieval WITH query rewriting ───\n")
 
     t2 = time.time()
     docs_with = retrieve_and_rerank(question, user_id, queries=rewritten)
@@ -110,7 +110,7 @@ def run_test():
         print(f"  {i}. {s['file']} (p{s['page']}){score_str}")
 
     # ── Side-by-side comparison ───────────────────────────────────────────
-    print(f"\n─── STEP 4: Side-by-side comparison ───\n")
+    print("\n─── STEP 4: Side-by-side comparison ───\n")
     print(f"{'WITHOUT rewriting':<40} {'WITH rewriting':<40}")
     print(f"{'─'*40} {'─'*40}")
 
@@ -151,7 +151,7 @@ def run_test():
 
     # ── Latency summary ──────────────────────────────────────────────────
     print(f"\n{'='*70}")
-    print(f"  LATENCY SUMMARY")
+    print("  LATENCY SUMMARY")
     print(f"  Without rewriting:  {time_without:>7.0f}ms")
     print(f"  Query rewriting:    {rewrite_ms:>7.0f}ms  ({len(rewritten)} queries generated)")
     print(f"  With rewriting:     {time_with:>7.0f}ms  (retrieval only)")

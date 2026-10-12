@@ -66,7 +66,6 @@ import tempfile
 import threading
 import queue
 from pathlib import Path
-import traceback
 from typing import Optional, Literal
 
 from filelock import Timeout
@@ -86,7 +85,6 @@ from src.user_store import (
 )
 from src.ingest import run_ingestion, remove_document_from_index, ALLOWED_EXTENSIONS
 from src.retriever import (
-    get_hybrid_retriever, build_qa_chain,
     format_sources, invalidate_user_cache,
     retrieve_and_rerank,
 )

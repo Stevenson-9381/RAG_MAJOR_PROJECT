@@ -6,9 +6,7 @@ import os
 import sys
 import tempfile
 import numpy as np
-import pytest
 from pathlib import Path
-from langchain.schema import Document
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 if str(BACKEND_DIR) not in sys.path:

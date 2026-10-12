@@ -34,7 +34,6 @@ CONNECTIONS:
 """
 
 import os
-import json
 import uuid
 import time
 import sqlite3
@@ -43,7 +42,7 @@ from datetime import datetime, timezone
 
 import httpx
 
-from src.retriever import retrieve_and_rerank, format_sources
+from src.retriever import retrieve_and_rerank
 
 
 # ─── Database ─────────────────────────────────────────────────────────────────
@@ -156,7 +155,7 @@ def run_benchmark(
     all_results = []
     model_stats: dict[str, list[float]] = {m: [] for m in models}
 
-    print(f"\n[BENCHMARK] ═══ Starting benchmark run ═══")
+    print("\n[BENCHMARK] ═══ Starting benchmark run ═══")
     print(f"[BENCHMARK] Run ID: {run_group_id[:8]}...")
     print(f"[BENCHMARK] Models: {models}")
     print(f"[BENCHMARK] Questions: {len(questions)}")
@@ -175,11 +174,11 @@ def run_benchmark(
                 context_parts.append(f"[Source {i}: {src}, Page {page}]\n{doc.page_content}")
             context = "\n\n".join(context_parts)
         except FileNotFoundError:
-            print(f"[BENCHMARK] ⚠ No documents found — skipping question")
+            print("[BENCHMARK] ⚠ No documents found — skipping question")
             continue
 
         if not context:
-            print(f"[BENCHMARK] ⚠ Empty context — skipping question")
+            print("[BENCHMARK] ⚠ Empty context — skipping question")
             continue
 
         messages = [
@@ -257,8 +256,8 @@ def run_benchmark(
                 "total_questions": len(latencies),
             }
 
-    print(f"\n[BENCHMARK] ═══ Benchmark complete ═══")
-    print(f"[BENCHMARK] Summary:")
+    print("\n[BENCHMARK] ═══ Benchmark complete ═══")
+    print("[BENCHMARK] Summary:")
     for model, stats in summary.items():
         print(f"[BENCHMARK]   {model}: avg {stats['avg_latency']}s "
               f"(min {stats['min_latency']}s, max {stats['max_latency']}s)")

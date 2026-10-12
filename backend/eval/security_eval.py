@@ -25,12 +25,10 @@ Saves audit results to eval/results/security.json and prints verification tables
 import os
 import sys
 import json
-import sqlite3
-import shutil
 import time
 from pathlib import Path
 from datetime import datetime, timedelta, timezone
-from typing import List, Dict, Any
+from typing import Dict, Any
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND_DIR))
@@ -40,8 +38,8 @@ from fastapi.testclient import TestClient
 from jose import jwt
 
 from api import app
-from src.auth import SECRET_KEY, ALGORITHM, hash_password, verify_password
-from src.user_store import register_user, authenticate_user, USER_REGISTRY_PATH
+from src.auth import SECRET_KEY, ALGORITHM, verify_password
+from src.user_store import USER_REGISTRY_PATH
 from src.ingest import run_ingestion
 from src.retriever import retrieve_and_rerank
 

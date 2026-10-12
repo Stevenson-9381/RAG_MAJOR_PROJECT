@@ -22,7 +22,6 @@ import sys
 import json
 import time
 from pathlib import Path
-from typing import List, Dict, Any
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import numpy as np
 
@@ -32,7 +31,6 @@ os.chdir(str(BACKEND_DIR))
 
 from langchain_community.vectorstores import FAISS
 from langchain_community.retrievers import BM25Retriever
-from langchain.schema import Document
 
 from src.ingest import get_embedding_model
 from src.retriever import _get_cross_encoder

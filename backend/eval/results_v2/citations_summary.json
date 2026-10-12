@@ -4,5 +4,8 @@
   "citation_accuracy_after_pct": 50.0,
   "absolute_improvement_pct": 41.67,
   "post_generation_fallbacks_applied": 0,
-  "fallback_rate_pct": 0.0
+  "fallback_rate_pct": 0.0,
+  "answered_count": 25,
+  "citation_accuracy_on_answered_pct": 96.0,
+  "hallucination_count_on_unanswerable": 0
 }

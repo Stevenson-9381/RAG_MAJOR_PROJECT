@@ -20,7 +20,7 @@ from src.config import EMBEDDING_MODEL
 from src.ingest import run_ingestion
 from src.retriever import retrieve_and_rerank, invalidate_user_cache
 from src.llm import get_prompt_template
-from src.llm_provider import get_provider, check_provider_availability
+from src.llm_provider import check_provider_availability
 from src.document_store import remove_document, get_all_documents
 
 
@@ -28,7 +28,7 @@ TEST_USER = "test_multilingual_user_123"
 
 def run_verification():
     print(f"\n{'='*70}")
-    print(f"  MULTILINGUAL END-TO-END VERIFICATION")
+    print("  MULTILINGUAL END-TO-END VERIFICATION")
     print(f"  Active EMBEDDING_MODEL: {EMBEDDING_MODEL}")
     print(f"{'='*70}\n")
 
@@ -57,7 +57,7 @@ def run_verification():
 
     # 2. Query in Hindi (non-English) about facts only in the English document
     hindi_question = "प्रोजेक्ट ओरियन (Project Orion) क्या है और इसकी सटीकता (accuracy) कितनी है?"
-    print(f"\n[STEP 2] Asking Question in Hindi against English Document:")
+    print("\n[STEP 2] Asking Question in Hindi against English Document:")
     print(f"  Hindi Question: '{hindi_question}'")
 
     print("\n[STEP 3] Performing Multilingual Vector Retrieval & Re-ranking...")
@@ -69,9 +69,9 @@ def run_verification():
 
     # Check if retrieval retrieved the relevant English text
     retrieval_success = any("Project Orion" in d.page_content for d in retrieved_docs)
-    print(f"\n  [VERIFICATION RESULT 1] Multilingual Cross-Lingual Retrieval:")
-    print(f"  - Query Language: Hindi")
-    print(f"  - Document Language: English")
+    print("\n  [VERIFICATION RESULT 1] Multilingual Cross-Lingual Retrieval:")
+    print("  - Query Language: Hindi")
+    print("  - Document Language: English")
     print(f"  - Target Passage Retrieved: {'SUCCESS' if retrieval_success else 'FAILED'}")
 
     # 3. Verify Prompt Template formatting

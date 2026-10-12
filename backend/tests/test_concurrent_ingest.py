@@ -10,7 +10,6 @@ import shutil
 import tempfile
 import threading
 import uuid
-import pytest
 from langchain_community.vectorstores import FAISS
 
 from src.ingest import run_ingestion, get_user_index_path, get_embedding_model

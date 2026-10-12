@@ -18,11 +18,10 @@ sys.path.insert(0, str(BACKEND_DIR))
 os.chdir(str(BACKEND_DIR))
 
 import numpy as np
-from langchain_community.vectorstores import FAISS
 
 from src.ingest import (
     load_document, enrich_metadata, chunk_documents,
-    append_to_user_index, get_embedding_model, get_user_index_path,
+    append_to_user_index, get_embedding_model,
 )
 from src.retriever import retrieve_and_rerank
 

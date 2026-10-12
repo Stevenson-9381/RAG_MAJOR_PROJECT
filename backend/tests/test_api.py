@@ -6,7 +6,6 @@ Verifies auth security, endpoints, document validation, and status reporting.
 
 import os
 import sys
-import pytest
 from fastapi.testclient import TestClient
 
 backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

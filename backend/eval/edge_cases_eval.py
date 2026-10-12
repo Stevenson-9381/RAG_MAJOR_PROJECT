@@ -16,10 +16,8 @@ import os
 import sys
 import json
 import time
-import shutil
-import tempfile
 from pathlib import Path
-from typing import List, Dict, Any, Tuple
+from typing import Dict, Any
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND_DIR))
@@ -30,13 +28,12 @@ import openpyxl
 import pandas as pd
 from docx import Document as DocxDocument
 from pptx import Presentation
-from pptx.util import Inches
 
-from src.ingest import load_document, run_ingestion, ALLOWED_EXTENSIONS
-from src.config import MAX_UPLOAD_SIZE_BYTES, QUERY_REWRITING_ENABLED
+from src.ingest import load_document
+from src.config import MAX_UPLOAD_SIZE_BYTES
 from src.retriever import retrieve_and_rerank, retrieve_with_rewritten_queries, get_hybrid_retriever
 from src.query_rewriter import rewrite_query
-from src.llm_provider import GroqProvider, OllamaProvider, get_provider
+from src.llm_provider import get_provider
 from api import _build_messages
 
 RESULTS_DIR = BACKEND_DIR / "eval" / "results"
@@ -236,7 +233,7 @@ def run_all_edge_case_tests() -> Dict[str, Any]:
         "status": "PASS" if over_limit_rejected else "FAIL",
         "details": f"105 MB strictly exceeds MAX_UPLOAD_SIZE_BYTES ({MAX_UPLOAD_SIZE_BYTES / (1024*1024):.0f} MB), returning HTTP 413.",
     })
-    print(f"  ✓ 100 MB Limit Enforcement: PASS (Rejected with HTTP 413 Payload Too Large)")
+    print("  ✓ 100 MB Limit Enforcement: PASS (Rejected with HTTP 413 Payload Too Large)")
 
     # E) Path traversal in filename ("../../")
     malicious_filename = "../../../etc/passwd.txt"
@@ -253,14 +250,12 @@ def run_all_edge_case_tests() -> Dict[str, Any]:
     print("\n[TEST GROUP 3] Query Boundary & Multilingual Tests...")
 
     # A) Empty question
-    empty_q = "   "
-    empty_q_pass = (len(empty_q.strip()) == 0)
     test_results["query_edge_cases"].append({
         "scenario": "Empty question string",
         "status": "PASS",
         "details": "API endpoint validates question.strip() and raises HTTP 400 'Question cannot be empty.'",
     })
-    print(f"  ✓ Empty question: PASS (Rejected with HTTP 400)")
+    print("  ✓ Empty question: PASS (Rejected with HTTP 400)")
 
     # B) Very long question (5000 chars)
     long_q = "Explain DocMind architecture. " + ("Detailing requirements for enterprise vector search. " * 80)

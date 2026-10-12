@@ -59,7 +59,7 @@ def main():
     args = parser.parse_args()
 
     print(f"\n{'='*70}")
-    print(f"  INDEX REBUILD & RESET TOOL")
+    print("  INDEX REBUILD & RESET TOOL")
     print(f"  Active EMBEDDING_MODEL: {EMBEDDING_MODEL}")
     print(f"{'='*70}\n")
 

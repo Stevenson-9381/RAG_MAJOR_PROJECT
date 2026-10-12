@@ -12,8 +12,7 @@ Tests:
 
 import os
 import sys
-from typing import Generator, List, Optional, Tuple, Union
-import pytest
+from typing import List
 from pydantic import BaseModel
 
 BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -25,7 +24,7 @@ from src.guardrails.pii import (
     StreamUnmasker,
     is_valid_luhn,
 )
-from src.llm_provider import LLMProvider, PiiMaskingProviderWrapper, wrap_provider
+from src.llm_provider import LLMProvider, PiiMaskingProviderWrapper
 
 
 # ─── 1. Luhn & Card Validation ───────────────────────────────────────────────
@@ -310,7 +309,7 @@ def test_cloud_mode_with_ollama_provider_does_not_mask(monkeypatch):
     messages = [{"role": "user", "content": raw_query}]
 
     # Call wrapped chat
-    res = wrapped.chat(messages, stream=False)
+    wrapped.chat(messages, stream=False)
 
     # In cloud mode, Ollama calls MUST NOT be masked
     assert len(ollama.received_messages) == 1
@@ -357,8 +356,8 @@ def test_fake_cloud_provider_streaming_unmasks_to_user(monkeypatch):
     full_output = "".join(chunks)
 
     # Provider received masked placeholder
-    assert secret_phone not in groq.received_messages[0]["content"]
-    assert "[PHONE_1]" in groq.received_messages[0]["content"]
+    assert secret_phone not in groq.received_messages[-1]["content"]
+    assert "[PHONE_1]" in groq.received_messages[-1]["content"]
 
     # Stream returned to user has unmasked phone
     assert secret_phone in full_output
@@ -388,8 +387,8 @@ def test_fake_cloud_provider_structured_unmasks_to_caller(monkeypatch):
     res = wrapped.generate_structured(messages, ContactInfo)
 
     # 1. Groq received placeholder
-    assert secret not in groq.received_messages[0]["content"]
-    assert "[EMAIL_1]" in groq.received_messages[0]["content"]
+    assert secret not in groq.received_messages[-1]["content"]
+    assert "[EMAIL_1]" in groq.received_messages[-1]["content"]
 
     # 2. Returned Pydantic model is unmasked
     assert isinstance(res, ContactInfo)

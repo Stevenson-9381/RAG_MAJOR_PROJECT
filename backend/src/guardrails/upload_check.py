@@ -8,7 +8,6 @@ ingesting user files.
 
 import os
 import zipfile
-from typing import Set
 
 
 class UploadRejected(Exception):

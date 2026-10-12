@@ -14,7 +14,7 @@ import pytest
 from pydantic import BaseModel, Field
 
 from src.llm_provider import LLMProvider, StructuredOutputError
-from src.schemas.answer import Citation, AnswerPayload, build_answer_payload
+from src.schemas.answer import AnswerPayload, build_answer_payload
 
 
 class SampleSchema(BaseModel):

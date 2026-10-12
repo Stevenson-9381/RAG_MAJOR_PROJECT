@@ -24,11 +24,11 @@ from langchain.schema import Document
 from src.llm import get_llm, get_prompt_template
 from src.ingest import get_user_index_path, get_embedding_model
 from src.config import (
-    EMBEDDING_MODEL, RERANKER_MODEL,
+    RERANKER_MODEL,
     RETRIEVAL_K, RETRIEVAL_CANDIDATES, FINAL_CONTEXT_K,
     BM25_WEIGHT, FAISS_WEIGHT, RERANKING_ENABLED,
 )
-from src.logger import get_logger, log_event, Timer
+from src.logger import get_logger
 from src.observability import span
 
 

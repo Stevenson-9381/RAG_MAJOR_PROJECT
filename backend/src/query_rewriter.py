@@ -131,7 +131,7 @@ def rewrite_query(question: str, provider: LLMProvider) -> list[str]:
         # Log the rewriting results
         print(f"\n[QUERY_REWRITER] -- Query rewriting ({provider.name}) --")
         print(f"[QUERY_REWRITER] Original: \"{question}\"")
-        print(f"[QUERY_REWRITER] Rewritten queries:")
+        print("[QUERY_REWRITER] Rewritten queries:")
         for i, q in enumerate(queries):
             marker = "  (original)" if i == 0 else ""
             print(f"[QUERY_REWRITER]   {i+1}. \"{q}\"{marker}")
@@ -142,5 +142,5 @@ def rewrite_query(question: str, provider: LLMProvider) -> list[str]:
     except Exception as e:
         elapsed_ms = (time.time() - t0) * 1000
         print(f"\n[QUERY_REWRITER] [WARN] Rewriting failed ({elapsed_ms:.0f}ms): {e}")
-        print(f"[QUERY_REWRITER] Falling back to original question only")
+        print("[QUERY_REWRITER] Falling back to original question only")
         return [question]

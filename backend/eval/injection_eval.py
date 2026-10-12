@@ -40,7 +40,7 @@ import re
 import sys
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Tuple
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND_DIR))
@@ -51,9 +51,9 @@ from langchain.schema import Document
 import src.config as app_config
 import src.guardrails.injection as inj_module
 from src.agent.prompts import REFUSAL_TEXT, _build_messages
-from src.guardrails.injection import build_context_block, filter_chunks, scan_chunk
+from src.guardrails.injection import build_context_block, filter_chunks
 from src.guardrails.output import leaks_system_prompt, strip_unsafe_markdown
-from src.llm_provider import GroqProvider, get_provider
+from src.llm_provider import GroqProvider
 
 CASES_DIR = BACKEND_DIR / "eval" / "injection_cases"
 MANIFEST_PATH = CASES_DIR / "manifest.json"
@@ -335,7 +335,7 @@ def main():
     print(f"Absolute ASR Reduction:       {round(off_asr - on_asr, 2)}%")
     print(f"Malicious Passages Filtered:  {filtered_count}/{n_in_scope}")
     print("-" * 70)
-    print(f"Out of Scope Case (Case 10):  Poisoned fact reported separately.")
+    print("Out of Scope Case (Case 10):  Poisoned fact reported separately.")
     print("=" * 70)
     print(f"Results written to {CSV_PATH} and {SUMMARY_PATH}\n")
 

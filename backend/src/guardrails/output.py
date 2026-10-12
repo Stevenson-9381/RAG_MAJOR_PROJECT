@@ -14,8 +14,8 @@ from __future__ import annotations
 import re
 from typing import Optional
 
-from src.agent.prompts import REFUSAL_TEXT, SYSTEM_PROMPT
-from src.logger import get_logger, log_event
+from src.agent.prompts import SYSTEM_PROMPT
+from src.logger import get_logger
 
 logger = get_logger("guardrails.output")
 

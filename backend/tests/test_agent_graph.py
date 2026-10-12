@@ -10,17 +10,15 @@ Verifies:
 (f) exception in graph -> falls back to old pipeline
 """
 
-import os
 import json
-import pytest
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 from langchain.schema import Document
 from pydantic import BaseModel
 from fastapi.testclient import TestClient
 
 from src.llm_provider import LLMProvider
 from src.agent.runner import run_agent
-from src.agent.prompts import RouterDecision, RelevanceGrade, Verification, REFUSAL_TEXT
+from src.agent.prompts import REFUSAL_TEXT
 from src.tools.schemas import ListDocsOutput, DocInfo
 from api import app, get_current_user
 

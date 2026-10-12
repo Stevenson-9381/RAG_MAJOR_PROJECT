@@ -374,7 +374,7 @@ def main():
     # Write judge_samples.md with up to 10 items
     sample_items = random.sample(all_judged, min(10, total))
     md_lines = [
-        f"# LLM-as-a-Judge Evaluation Samples",
+        "# LLM-as-a-Judge Evaluation Samples",
         f"\n**Judge Model:** `{judge_model}` | **Pass Rate (Faithfulness >= 4):** `{pass_rate_pct}%`\n",
         "| ID | Question | Agent Answer | Faithfulness | Relevancy | Correctness | Unsupported Claims |",
         "| :--- | :--- | :--- | :---: | :---: | :---: | :--- |"

@@ -10,8 +10,7 @@ from jose import jwt
 
 from api import app
 from src.auth import (
-    create_access_token, make_csrf_token, verify_csrf_token,
-    SECRET_KEY, ALGORITHM,
+    create_access_token, make_csrf_token, SECRET_KEY, ALGORITHM,
 )
 from src.user_store import register_user
 from src.config import COOKIE_NAME

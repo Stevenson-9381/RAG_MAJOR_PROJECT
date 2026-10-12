@@ -11,7 +11,6 @@ import sys
 import time
 import tempfile
 import pandas as pd
-import pytest
 
 # Add backend directory to sys.path
 backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -20,7 +19,7 @@ if backend_dir not in sys.path:
 
 from src.ingest import (
     load_document, chunk_documents, enrich_metadata,
-    append_to_user_index, run_ingestion, get_embedding_model,
+    run_ingestion, get_embedding_model,
 )
 
 
@@ -110,7 +109,7 @@ def test_remove_document_from_index():
     import shutil
     from langchain_community.vectorstores import FAISS
     from src.ingest import remove_document_from_index, get_user_index_path
-    from src.document_store import remove_document, get_all_documents
+    from src.document_store import remove_document
 
     user_id = f"test_remove_doc_{int(time.time())}"
     with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as f1:

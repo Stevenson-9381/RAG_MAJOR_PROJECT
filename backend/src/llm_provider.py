@@ -20,8 +20,7 @@ from dotenv import load_dotenv
 from pydantic import BaseModel, ValidationError
 
 from src.config import (
-    GROQ_API_KEY, GROQ_MODEL, MODEL_NAME,
-    LLM_TEMPERATURE, LLM_MAX_TOKENS, LLM_TOP_P,
+    GROQ_API_KEY, GROQ_MODEL, LLM_TEMPERATURE, LLM_MAX_TOKENS, LLM_TOP_P,
     PII_MASKING,
 )
 from src.utils.retry import retry_with_backoff

@@ -9,7 +9,7 @@ and isolation boundaries.
 from __future__ import annotations
 
 import os
-from typing import List, Optional
+from typing import List
 
 from langchain_community.vectorstores import FAISS
 

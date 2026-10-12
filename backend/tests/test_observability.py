@@ -22,8 +22,7 @@ from src.observability import (
     NoOpObservation,
 )
 from src import config
-from src import conversation_store
-from src.llm_provider import LLMProvider, GroqProvider, OllamaProvider
+from src.llm_provider import GroqProvider, OllamaProvider
 
 
 def test_hash_user_id():

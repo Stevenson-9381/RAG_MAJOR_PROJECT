@@ -16,7 +16,6 @@ import time
 import shutil
 import tempfile
 import pytest
-from unittest.mock import patch
 from pydantic import BaseModel
 from fastapi.testclient import TestClient
 
@@ -27,7 +26,6 @@ if backend_dir not in sys.path:
 
 from src.llm_provider import LLMProvider
 from src.agent.runner import run_agent
-from src.agent.prompts import RouterDecision
 from src.ingest import run_ingestion, get_user_index_path, get_embedding_model
 from src.document_store import get_all_documents
 from src.conversation_store import create_conversation

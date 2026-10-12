@@ -11,7 +11,6 @@ Supports: .pdf, .docx, .pptx, .txt, .csv, .xlsx, .xls
 import os
 os.environ.setdefault("TRANSFORMERS_NO_TF", "1")
 
-import sys
 import json
 import time
 import hashlib
@@ -21,7 +20,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Optional, List, Dict, Any
 
-from filelock import FileLock, Timeout
+from filelock import FileLock
 import pandas as pd
 from langchain_community.document_loaders import PyMuPDFLoader
 from langchain.text_splitter import RecursiveCharacterTextSplitter
@@ -34,7 +33,7 @@ from src.config import (
     EMBEDDING_MODEL, CHUNK_SIZE, CHUNK_OVERLAP,
     EMBEDDING_BATCH_SIZE, TABULAR_ROWS_PER_CHUNK,
 )
-from src.logger import get_logger, Timer, log_event
+from src.logger import get_logger, log_event
 
 logger = get_logger("INGEST")
 

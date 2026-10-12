@@ -53,7 +53,7 @@ def find_user_with_index() -> str:
 
 def run_test():
     print(f"\n{'='*70}")
-    print(f"  MODEL BENCHMARKING PIPELINE TEST")
+    print("  MODEL BENCHMARKING PIPELINE TEST")
     print(f"{'='*70}\n")
 
     user_id = find_user_with_index()

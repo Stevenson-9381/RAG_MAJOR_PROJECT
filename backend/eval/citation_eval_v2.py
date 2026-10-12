@@ -14,7 +14,6 @@ import os
 import sys
 import json
 import time
-import re
 from pathlib import Path
 from typing import List, Dict, Any, Tuple
 
@@ -178,7 +177,7 @@ Answer:"""
         )
         try:
             resp_before = llm.invoke(legacy_prompt).content.strip()
-        except Exception as e:
+        except Exception:
             time.sleep(2.0)
             resp_before = llm.invoke(legacy_prompt).content.strip()
 
@@ -194,7 +193,7 @@ Answer:"""
         )
         try:
             resp_after_raw = llm.invoke(updated_prompt).content.strip()
-        except Exception as e:
+        except Exception:
             time.sleep(2.0)
             resp_after_raw = llm.invoke(updated_prompt).content.strip()
 
@@ -224,6 +223,20 @@ Answer:"""
     after_pct = round((after_citations_count / total_questions) * 100, 2)
     fallback_pct = round((fallbacks_triggered / total_questions) * 100, 2)
 
+    answered_records = [
+        r for r in results_records
+        if "i don't know" not in r["answer_after"].lower()
+    ]
+    answered_count = len(answered_records)
+    answered_with_citations = sum(r["citation_after"] for r in answered_records)
+    answered_acc_pct = round((answered_with_citations / answered_count) * 100, 2) if answered_count > 0 else 0.0
+
+    unanswerable_records = [r for r in results_records if r["type"] == "unanswerable"]
+    unanswerable_hallucinations = sum(
+        1 for r in unanswerable_records
+        if "i don't know" not in r["answer_after"].lower()
+    )
+
     summary = {
         "total_questions": total_questions,
         "citation_accuracy_before_pct": before_pct,
@@ -231,6 +244,9 @@ Answer:"""
         "absolute_improvement_pct": round(after_pct - before_pct, 2),
         "post_generation_fallbacks_applied": fallbacks_triggered,
         "fallback_rate_pct": fallback_pct,
+        "answered_count": answered_count,
+        "citation_accuracy_on_answered_pct": answered_acc_pct,
+        "hallucination_count_on_unanswerable": unanswerable_hallucinations,
     }
 
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)

@@ -22,7 +22,6 @@ import os
 import sys
 import json
 import time
-import random
 from pathlib import Path
 from typing import List, Dict, Any, Tuple
 
@@ -32,18 +31,16 @@ os.chdir(str(BACKEND_DIR))
 
 import numpy as np
 import pandas as pd
-import torch
 from transformers import AutoTokenizer
 import onnxruntime as ort
 
 from langchain_community.vectorstores import FAISS
 from langchain_community.retrievers import BM25Retriever
-from langchain.retrievers import EnsembleRetriever
 from langchain.schema import Document
 
 from src.ingest import get_embedding_model
 from src.retriever import _get_cross_encoder
-from src.config import RETRIEVAL_CANDIDATES, FINAL_CONTEXT_K
+from src.config import FINAL_CONTEXT_K
 
 EVAL_USER_ID = "eval_v2_runner"
 QUESTIONS_FILE = BACKEND_DIR / "eval" / "questions_v2.json"

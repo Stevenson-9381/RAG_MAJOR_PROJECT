@@ -10,7 +10,7 @@ import functools
 from typing import Callable, Type, Tuple, Any
 
 from src.config import MAX_LLM_RETRIES, LLM_RETRY_BACKOFF_FACTOR
-from src.logger import get_logger, log_error
+from src.logger import get_logger
 
 logger = get_logger("RETRY")
 

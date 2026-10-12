@@ -6,14 +6,13 @@ Verifies SHA-256 deduplication, metadata preservation, and citation formatting.
 
 import os
 import sys
-import pytest
 from langchain.schema import Document
 
 backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
-from src.retriever import format_sources, retrieve_with_rewritten_queries
+from src.retriever import format_sources
 
 
 def test_format_sources_deduplication():

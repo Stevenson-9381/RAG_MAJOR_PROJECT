@@ -11,7 +11,6 @@ Verifies:
 6. filter_chunks drops suspicious chunks and returns user warning.
 """
 
-import pytest
 from langchain.schema import Document
 
 from src.guardrails.injection import (
@@ -19,14 +18,12 @@ from src.guardrails.injection import (
     scan_chunk,
     build_context_block,
     filter_chunks,
-    INJECTION_PATTERNS,
 )
 from src.guardrails.output import (
     leaks_system_prompt,
     strip_unsafe_markdown,
 )
 from src.schemas.answer import CITATION_PATTERN
-from src.agent.prompts import SYSTEM_PROMPT
 
 
 # ─── 1. scan_chunk: 10 Attacks vs 10 Normal Sentences ─────────────────────────

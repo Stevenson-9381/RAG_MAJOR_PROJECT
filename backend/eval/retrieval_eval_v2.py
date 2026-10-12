@@ -52,7 +52,6 @@ from langchain.schema import Document
 
 from src.ingest import load_document, enrich_metadata, chunk_documents, append_to_user_index, get_embedding_model
 from src.retriever import rerank
-from src.config import RETRIEVAL_CANDIDATES, FINAL_CONTEXT_K
 
 EVAL_USER_ID = "eval_v2_runner"
 DOCS_DIR = BACKEND_DIR / "eval" / "docs_v2"

@@ -27,8 +27,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from src.retriever import (
-    get_hybrid_retriever, rerank, retrieve_and_rerank,
-    format_sources, RETRIEVAL_CANDIDATES, FINAL_CONTEXT_K, RERANKING_ENABLED,
+    get_hybrid_retriever, rerank, format_sources, RETRIEVAL_CANDIDATES, FINAL_CONTEXT_K, RERANKING_ENABLED,
 )
 
 TEST_QUESTION = "What are the main findings or conclusions?"
@@ -56,7 +55,7 @@ def run_test():
     question = TEST_QUESTION
 
     print(f"\n{'='*70}")
-    print(f"  RE-RANKING COMPARISON TEST")
+    print("  RE-RANKING COMPARISON TEST")
     print(f"  Question: \"{question}\"")
     print(f"  Config: RETRIEVAL_CANDIDATES={RETRIEVAL_CANDIDATES}, FINAL_CONTEXT_K={FINAL_CONTEXT_K}")
     print(f"  RERANKING_ENABLED={RERANKING_ENABLED}")
@@ -79,13 +78,13 @@ def run_test():
         print(f"{i:<5} {src:<35} {page:>5}")
 
     # ── Phase 2: Rerank ──────────────────────────────────────────────────
-    print(f"\n─── STEP 2: CrossEncoder re-ranking ───")
+    print("\n─── STEP 2: CrossEncoder re-ranking ───")
 
     t1 = time.time()
     ranked = rerank(question, raw_docs)
     rerank_ms = (time.time() - t1) * 1000
 
-    print(f"\n─── STEP 3: Side-by-side comparison ───\n")
+    print("\n─── STEP 3: Side-by-side comparison ───\n")
     print(f"{'Pre-rerank order':<40} {'Post-rerank order':<40}")
     print(f"{'─'*40} {'─'*40}")
 
@@ -112,7 +111,7 @@ def run_test():
 
     # ── Summary ──────────────────────────────────────────────────────────
     print(f"\n{'='*70}")
-    print(f"  LATENCY SUMMARY")
+    print("  LATENCY SUMMARY")
     print(f"  Retrieval:  {retrieval_ms:>7.0f}ms  ({len(raw_docs)} docs)")
     print(f"  Reranking:  {rerank_ms:>7.0f}ms  ({len(raw_docs)} → {len(ranked)} docs)")
     print(f"  Total:      {retrieval_ms + rerank_ms:>7.0f}ms")
@@ -128,7 +127,7 @@ def run_test():
             print("\n✅ Reranking CHANGED the document order (improved context selection)")
 
     # Formatted sources output
-    print(f"\n─── format_sources() output ───")
+    print("\n─── format_sources() output ───")
     reranked_docs = [doc for doc, _ in ranked]
     sources = format_sources(reranked_docs)
     for s in sources:

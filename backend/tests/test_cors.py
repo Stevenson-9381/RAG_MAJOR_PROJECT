@@ -18,7 +18,6 @@ if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
 from api import app
-from src.auth import validate_jwt_secret
 
 
 def test_allowed_origin_receives_cors_header():
@@ -67,7 +66,6 @@ def test_preflight_options_disallowed_origin():
 def test_wildcard_cors_raises_runtime_error_at_startup(monkeypatch):
     """Wildcard '*' in CORS_ORIGINS must raise RuntimeError at startup."""
     from fastapi import FastAPI
-    from fastapi.middleware.cors import CORSMiddleware
 
     test_origins = ["*"]
     test_app = FastAPI()

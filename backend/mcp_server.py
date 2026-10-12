@@ -9,7 +9,6 @@ Reuses the shared service layer from src/tools/service.py.
 from __future__ import annotations
 
 import argparse
-import asyncio
 import hashlib
 import json
 import os

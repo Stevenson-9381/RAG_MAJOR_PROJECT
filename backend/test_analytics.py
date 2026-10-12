@@ -17,8 +17,6 @@ What it does:
 
 import os
 import sys
-import json
-import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -96,7 +94,7 @@ def seed_sample_interactions(user_id: str):
 
 def run_test():
     print(f"\n{'='*70}")
-    print(f"  USAGE ANALYTICS & DASHBOARD TEST")
+    print("  USAGE ANALYTICS & DASHBOARD TEST")
     print(f"{'='*70}")
 
     user_id = find_user_with_index()
@@ -108,26 +106,26 @@ def run_test():
     print("\n--- STEP 2: Querying get_analytics_summary() ---")
     summary = get_analytics_summary(user_id)
 
-    print(f"\nSUMMARY OVERVIEW:")
+    print("\nSUMMARY OVERVIEW:")
     print(f"  * Total Conversations: {summary['total_conversations']}")
     print(f"  * Total Answers:       {summary['total_answers']}")
     print(f"  * Avg Latency:         {summary['avg_latency_seconds']}s")
 
-    print(f"\nTOP QUESTIONS:")
+    print("\nTOP QUESTIONS:")
     for item in summary["top_questions"]:
         print(f"  * [{item['count']}x] \"{item['question']}\"")
 
-    print(f"\nMOST CITED DOCUMENTS:")
+    print("\nMOST CITED DOCUMENTS:")
     for doc in summary["most_cited_documents"]:
         print(f"  * {doc['document']}: {doc['citations']} citations ({doc['unique_pages_cited']} unique pages)")
 
-    print(f"\nPROVIDER SPLIT:")
+    print("\nPROVIDER SPLIT:")
     split = summary["provider_split"]
     print(f"  * Online (Groq):    {split['online']}")
     print(f"  * Offline (Ollama): {split['offline']}")
     print(f"  * Total Logged:     {split['total']}")
 
-    print(f"\nUSAGE OVER TIME (Recent Days):")
+    print("\nUSAGE OVER TIME (Recent Days):")
     for pt in summary["usage_over_time"][-5:]:
         print(f"  * {pt['date']}: {pt['questions']} questions")
 

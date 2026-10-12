@@ -17,7 +17,6 @@ WHAT CHANGED FROM PHASE 1/2:
 import json
 import os
 from datetime import datetime, timezone
-from typing import Optional
 
 
 def _get_registry_path(user_id: str) -> str:

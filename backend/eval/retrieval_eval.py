@@ -51,8 +51,7 @@ from langchain.retrievers import EnsembleRetriever
 from langchain.schema import Document
 
 from src.ingest import load_document, enrich_metadata, chunk_documents, append_to_user_index, get_embedding_model
-from src.retriever import rerank, get_user_index_path
-from src.config import EMBEDDING_MODEL, RERANKER_MODEL, RETRIEVAL_CANDIDATES, FINAL_CONTEXT_K
+from src.retriever import rerank
 
 EVAL_USER_ID = "eval_test_runner"
 DOCS_DIR = BACKEND_DIR / "eval" / "docs"

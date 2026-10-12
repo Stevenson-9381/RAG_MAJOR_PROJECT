@@ -29,7 +29,6 @@ CONNECTIONS:
 """
 
 import time
-from typing import Optional
 
 
 # ─── Configuration ────────────────────────────────────────────────────────────

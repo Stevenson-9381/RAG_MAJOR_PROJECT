@@ -26,8 +26,7 @@ load_dotenv()
 
 
 from src.config import (
-    GROQ_API_KEY, GROQ_MODEL, MODEL_NAME,
-    LLM_TEMPERATURE, LLM_MAX_TOKENS, LLM_TOP_P,
+    GROQ_API_KEY, GROQ_MODEL, LLM_TEMPERATURE, LLM_MAX_TOKENS,
 )
 
 

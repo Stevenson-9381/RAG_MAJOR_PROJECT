@@ -36,7 +36,6 @@ from src.tools.schemas import (
 )
 from src.tools.service import (
     DocumentNotFound,
-    EmptyLibrary,
     get_document,
     list_docs,
     search_docs,
@@ -209,7 +208,6 @@ def test_get_document_unknown_filename_raises_document_not_found(seeded_users):
 
 def test_user_b_cannot_see_user_a_documents(seeded_users):
     """Multi-tenant isolation: User B cannot list, retrieve, or search User A's docs."""
-    user_a = seeded_users["user_a"]
     user_b = seeded_users["user_b"]
 
     # 1. list_docs isolation

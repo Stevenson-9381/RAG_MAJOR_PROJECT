@@ -25,10 +25,8 @@ import sys
 import json
 import time
 import shutil
-import random
-import tempfile
 from pathlib import Path
-from typing import List, Dict, Any, Tuple
+from typing import List, Dict, Any
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -40,9 +38,9 @@ import pandas as pd
 import fitz  # PyMuPDF
 from docx import Document as DocxDocument
 
-from src.ingest import run_ingestion, get_user_index_path
+from src.ingest import run_ingestion
 from src.retriever import retrieve_and_rerank
-from src.llm_provider import GroqProvider, OllamaProvider, check_provider_availability
+from src.llm_provider import GroqProvider, OllamaProvider
 from api import _build_messages
 
 RESULTS_DIR = BACKEND_DIR / "eval" / "results"

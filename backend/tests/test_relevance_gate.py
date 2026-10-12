@@ -37,7 +37,7 @@ def test_relevance_gate_blocks_low_score_without_llm_call(auth_client, monkeypat
         metadata={"source": "unrelated.txt", "page": 0, "relevance_score": -2.5},
     )
 
-    with patch("api.retrieve_and_rerank", return_value=[low_score_doc]) as mock_retrieve, \
+    with patch("api.retrieve_and_rerank", return_value=[low_score_doc]), \
          patch("api.get_provider") as mock_get_provider:
         mock_provider = MagicMock()
         mock_provider.name = "mock_provider"
@@ -73,7 +73,7 @@ def test_relevance_gate_allows_high_score_to_call_llm(auth_client, monkeypatch):
         metadata={"source": "handbook.docx", "page": 3, "relevance_score": 4.8},
     )
 
-    with patch("api.retrieve_and_rerank", return_value=[high_score_doc]) as mock_retrieve, \
+    with patch("api.retrieve_and_rerank", return_value=[high_score_doc]), \
          patch("api.get_provider") as mock_get_provider:
         mock_provider = MagicMock()
         mock_provider.name = "mock_provider"
