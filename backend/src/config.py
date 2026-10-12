@@ -90,4 +90,15 @@ MAX_LLM_RETRIES = int(os.getenv("MAX_LLM_RETRIES", 3))
 LLM_RETRY_BACKOFF_FACTOR = float(os.getenv("LLM_RETRY_BACKOFF_FACTOR", 1.5))
 LLM_TIMEOUT_SECONDS = float(os.getenv("LLM_TIMEOUT_SECONDS", 60.0))
 
+# ─── Security: CORS & Upload Limits ──────────────────────────────────────────
+CORS_ORIGINS = os.getenv("CORS_ORIGINS", "http://localhost:3000")
+MAX_DOCS_PER_USER = int(os.getenv("MAX_DOCS_PER_USER", 50))
+
+# ─── Security: Rate Limiting ─────────────────────────────────────────────────
+RATE_LIMIT_ENABLED = os.getenv("RATE_LIMIT_ENABLED", "true").lower() in ("true", "1", "yes")
+RATE_LIMIT_AUTH = os.getenv("RATE_LIMIT_AUTH", "5/minute")
+RATE_LIMIT_UPLOAD = os.getenv("RATE_LIMIT_UPLOAD", "10/hour")
+RATE_LIMIT_CHAT = os.getenv("RATE_LIMIT_CHAT", "20/minute")
+RATE_LIMIT_DEFAULT = os.getenv("RATE_LIMIT_DEFAULT", "120/minute")
+
 

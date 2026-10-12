@@ -48,6 +48,12 @@ services:
         value: "4"
       - key: JWT_SECRET_KEY
         generateValue: true
+      - key: CORS_ORIGINS
+        value: "http://localhost:3000"
+      - key: MAX_DOCS_PER_USER
+        value: "50"
+      - key: RATE_LIMIT_ENABLED
+        value: "true"
       # Set GROQ_API_KEY in the Render dashboard:
       # GROQ_API_KEY
 

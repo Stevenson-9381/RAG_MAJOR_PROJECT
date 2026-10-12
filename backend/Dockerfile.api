@@ -90,4 +90,4 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=90s --retries=3 \
 # WHY NOT --reload?
 #   --reload is for development (auto-restarts on code changes).
 #   In production containers, code is baked in — reload adds overhead.
-CMD ["uvicorn", "api:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+CMD ["uvicorn", "api:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--proxy-headers"]

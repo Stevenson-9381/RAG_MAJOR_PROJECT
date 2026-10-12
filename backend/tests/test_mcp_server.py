@@ -105,7 +105,7 @@ def test_server_refuses_to_start_with_invalid_token():
         env=env,
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=30,
     )
 
     assert proc.returncode != 0

@@ -27,13 +27,28 @@ function authHeaders(token: string): HeadersInit {
   }
 }
 
+async function extractErrorMessage(res: Response): Promise<string> {
+  let message = `HTTP ${res.status}`
+  const headerRetry = res.headers.get('Retry-After')
+  try {
+    const body = await res.json()
+    if (res.status === 429) {
+      const retryAfter = body.retry_after ?? headerRetry ?? 60
+      return `Too many requests. Try again in ${retryAfter} seconds.`
+    }
+    return body.detail ?? message
+  } catch {
+    if (res.status === 429) {
+      const retryAfter = headerRetry ?? 60
+      return `Too many requests. Try again in ${retryAfter} seconds.`
+    }
+    return message
+  }
+}
+
 async function handleResponse<T>(res: Response): Promise<T> {
   if (!res.ok) {
-    let message = `HTTP ${res.status}`
-    try {
-      const body = await res.json()
-      message = body.detail ?? message
-    } catch {}
+    const message = await extractErrorMessage(res)
     throw new Error(message)
   }
   return res.json() as Promise<T>
@@ -211,8 +226,7 @@ export async function streamAnswer(params: {
 
 
   if (!response.ok) {
-    let msg = `HTTP ${response.status}`
-    try { msg = (await response.json()).detail ?? msg } catch {}
+    const msg = await extractErrorMessage(response)
     onError(msg)
     onDone()
     return
@@ -324,8 +338,7 @@ export async function approveAgentAction(params: {
   }
 
   if (!response.ok) {
-    let msg = `HTTP ${response.status}`
-    try { msg = (await response.json()).detail ?? msg } catch {}
+    const msg = await extractErrorMessage(response)
     onError(msg)
     onDone()
     return

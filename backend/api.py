@@ -70,7 +70,7 @@ import traceback
 from typing import Optional, Literal
 
 from filelock import Timeout
-from fastapi import FastAPI, UploadFile, File, HTTPException, Depends, status
+from fastapi import FastAPI, UploadFile, File, HTTPException, Depends, status, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from fastapi.security import OAuth2PasswordBearer
@@ -109,10 +109,17 @@ from src.analytics import get_analytics_summary
 
 load_dotenv()
 
+import src.config as app_config
 from src.config import (
     QUERY_REWRITING_ENABLED, SHOW_THINKING_PROCESS, MAX_UPLOAD_SIZE_BYTES,
     RELEVANCE_GATE_ENABLED, RERANK_MIN_SCORE, AGENT_ENABLED,
+    CORS_ORIGINS, MAX_DOCS_PER_USER,
+    RATE_LIMIT_AUTH, RATE_LIMIT_UPLOAD, RATE_LIMIT_CHAT,
 )
+from src.guardrails.upload_check import verify_file_content, UploadRejected
+from src.rate_limit import limiter, rate_limit_exceeded_handler, get_ip_key
+from slowapi.errors import RateLimitExceeded
+
 from src.agent.runner import run_agent
 from src.schemas.answer import build_answer_payload
 from src.logger import get_logger, log_error, log_event, Timer
@@ -129,17 +136,28 @@ app = FastAPI(
     version="4.0.0",
 )
 
+cors_origins = [o.strip() for o in CORS_ORIGINS.split(",") if o.strip()]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=cors_origins,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-CSRF-Token"],
 )
+
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
 
 
 @app.on_event("startup")
 def startup_event():
+    if "*" in cors_origins:
+        raise RuntimeError(
+            "Wildcard '*' in CORS_ORIGINS is prohibited when credentials are enabled. "
+            "Please configure explicit allowed origins."
+        )
+
     from src.auth import validate_jwt_secret
     validate_jwt_secret()
 
@@ -366,7 +384,8 @@ def _build_messages(question: str, context: str, history: list[dict]) -> list[di
 # ─── Auth endpoints (PUBLIC — no Depends(get_current_user)) ──────────────────
 
 @app.post("/auth/register", response_model=TokenResponse, status_code=201)
-def register(request: RegisterRequest):
+@limiter.limit(RATE_LIMIT_AUTH, key_func=get_ip_key)
+def register(request: Request, body: RegisterRequest):
     """
     Register a new user and return a JWT token immediately.
 
@@ -383,9 +402,9 @@ def register(request: RegisterRequest):
     """
     try:
         user = register_user(
-            username=request.username,
-            password=request.password,
-            email=request.email,
+            username=body.username,
+            password=body.password,
+            email=body.email,
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -405,7 +424,8 @@ def register(request: RegisterRequest):
 
 
 @app.post("/auth/login", response_model=TokenResponse)
-def login(request: LoginRequest):
+@limiter.limit(RATE_LIMIT_AUTH, key_func=get_ip_key)
+def login(request: Request, body: LoginRequest):
     """
     Authenticate a user and return a JWT token.
 
@@ -415,7 +435,7 @@ def login(request: LoginRequest):
       3. If valid → create and return JWT token
       4. If invalid → 401 Unauthorized (same error for wrong user/password)
     """
-    user = authenticate_user(request.username, request.password)
+    user = authenticate_user(body.username, body.password)
     if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -438,7 +458,7 @@ def login(request: LoginRequest):
 
 
 @app.get("/auth/me")
-def get_me(user: dict = Depends(get_current_user)):
+def get_me(request: Request, user: dict = Depends(get_current_user)):
     """
     Return the authenticated user's profile.
     The frontend calls this on load to verify the stored token is still valid.
@@ -455,7 +475,8 @@ def get_me(user: dict = Depends(get_current_user)):
 # ─── Health (public) ──────────────────────────────────────────────────────────
 
 @app.get("/health")
-def health_check():
+@limiter.exempt
+def health_check(request: Request):
     return {
         "status": "ok",
         "version": "4.0.0",
@@ -467,7 +488,7 @@ def health_check():
 # ─── Status (protected) ───────────────────────────────────────────────────────
 
 @app.get("/status")
-def get_status(user: dict = Depends(get_current_user)):
+def get_status(request: Request, user: dict = Depends(get_current_user)):
     """Return this user's document stats, readiness, and LLM provider availability."""
     user_id = user["user_id"]
     stats = get_document_stats(user_id)
@@ -484,7 +505,7 @@ def get_status(user: dict = Depends(get_current_user)):
 # ─── Document library (protected) ────────────────────────────────────────────
 
 @app.get("/documents", response_model=DocumentLibraryResponse)
-def list_documents(user: dict = Depends(get_current_user)):
+def list_documents(request: Request, user: dict = Depends(get_current_user)):
     """Return this user's document library."""
     stats = get_document_stats(user["user_id"])
     return DocumentLibraryResponse(
@@ -496,14 +517,17 @@ def list_documents(user: dict = Depends(get_current_user)):
 
 
 @app.post("/upload", response_model=UploadResponse)
+@limiter.limit(RATE_LIMIT_UPLOAD)
 async def upload_document(
+    request: Request,
     file: UploadFile = File(...),
     user: dict = Depends(get_current_user),
 ):
     """
     Upload and index a document for the authenticated user.
     Supports .pdf, .docx, .pptx, .txt, .csv, .xlsx, .xls
-    Enforces path traversal protection and max upload file size (100MB).
+    Enforces path traversal protection, max docs per user, chunked size check (100MB),
+    and binary content inspection via guardrails.
     """
     user_id = user["user_id"]
     # Path traversal protection: extract basename only
@@ -516,30 +540,55 @@ async def upload_document(
             detail=f"Unsupported file type: '{file_ext}'. Supported: {', '.join(sorted(ALLOWED_EXTENSIONS))}",
         )
 
-    file_bytes = await file.read()
-    file_size = len(file_bytes)
+    max_docs = getattr(app_config, "MAX_DOCS_PER_USER", MAX_DOCS_PER_USER)
+    upload_limit = getattr(app_config, "MAX_UPLOAD_SIZE_BYTES", MAX_UPLOAD_SIZE_BYTES)
 
-    if file_size > MAX_UPLOAD_SIZE_BYTES:
+    # Check MAX_DOCS_PER_USER
+    existing_docs = get_all_documents(user_id)
+    was_dup = is_duplicate(user_id, safe_filename)
+    if not was_dup and len(existing_docs) >= max_docs:
         raise HTTPException(
-            status_code=413,
-            detail=f"File size ({file_size / (1024*1024):.1f} MB) exceeds maximum allowed limit of {MAX_UPLOAD_SIZE_BYTES / (1024*1024):.0f} MB.",
+            status_code=400,
+            detail=f"Upload rejected: Maximum document limit of {max_docs} reached for this account.",
         )
 
-    was_dup = is_duplicate(user_id, safe_filename)
-    logger.info(f"Upload request: user='{user['username']}' file='{safe_filename}' ({file_size / 1024:.1f} KB)")
-
     with tempfile.NamedTemporaryFile(delete=False, suffix=file_ext) as tmp:
-        tmp.write(file_bytes)
         tmp_path = tmp.name
 
+    total_size = 0
+    chunk_size = 1024 * 1024  # 1 MB
     try:
+        with open(tmp_path, "wb") as f_out:
+            while True:
+                chunk = await file.read(chunk_size)
+                if not chunk:
+                    break
+                total_size += len(chunk)
+                if total_size > upload_limit:
+                    raise HTTPException(
+                        status_code=413,
+                        detail=f"File size exceeds maximum allowed limit of {upload_limit / (1024*1024):.0f} MB.",
+                    )
+                f_out.write(chunk)
+
+        # Content verification (magic bytes, archive safety, encoding)
+        try:
+            verify_file_content(tmp_path, file_ext)
+        except UploadRejected as e:
+            raise HTTPException(
+                status_code=400,
+                detail=f"File content verification failed: {str(e)}",
+            )
+
+        logger.info(f"Upload request: user='{user['username']}' file='{safe_filename}' ({total_size / 1024:.1f} KB)")
+
         with Timer(f"Ingest '{safe_filename}'", component="API_UPLOAD"):
             result = run_ingestion(
                 file_path=tmp_path,
                 user_id=user_id,
                 original_filename=safe_filename,
             )
-        
+
         invalidate_user_cache(user_id)
         all_docs = get_all_documents(user_id)
 
@@ -556,6 +605,8 @@ async def upload_document(
             ),
             total_documents=len(all_docs),
         )
+    except HTTPException:
+        raise
     except Timeout:
         log_error("API_UPLOAD", f"Index lock timeout for '{safe_filename}'", None)
         raise HTTPException(status_code=503, detail="Index busy, try again")
@@ -564,12 +615,15 @@ async def upload_document(
         raise HTTPException(status_code=500, detail=f"Ingestion failed: {str(e)}")
     finally:
         if os.path.exists(tmp_path):
-            os.unlink(tmp_path)
-
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
 
 
 @app.delete("/documents/{filename}")
 def delete_document(
+    request: Request,
     filename: str,
     user: dict = Depends(get_current_user),
 ):
@@ -591,13 +645,13 @@ def delete_document(
 # ─── Conversation CRUD endpoints (protected) ─────────────────────────────────
 
 @app.get("/conversations")
-def api_list_conversations(user: dict = Depends(get_current_user)):
+def api_list_conversations(request: Request, user: dict = Depends(get_current_user)):
     """List all conversations for the authenticated user, newest first."""
     return list_conversations(user["user_id"])
 
 
 @app.post("/conversations", status_code=201)
-def api_create_conversation(user: dict = Depends(get_current_user)):
+def api_create_conversation(request: Request, user: dict = Depends(get_current_user)):
     """Create a new empty conversation."""
     conv_id = create_conversation(user["user_id"])
     return {"id": conv_id, "status": "created"}
@@ -605,6 +659,7 @@ def api_create_conversation(user: dict = Depends(get_current_user)):
 
 @app.get("/conversations/{conversation_id}")
 def api_get_conversation(
+    request: Request,
     conversation_id: str,
     user: dict = Depends(get_current_user),
 ):
@@ -617,6 +672,7 @@ def api_get_conversation(
 
 @app.delete("/conversations/{conversation_id}")
 def api_delete_conversation(
+    request: Request,
     conversation_id: str,
     user: dict = Depends(get_current_user),
 ):
@@ -630,6 +686,7 @@ def api_delete_conversation(
 
 @app.patch("/conversations/{conversation_id}")
 def api_rename_conversation(
+    request: Request,
     conversation_id: str,
     body: RenameRequest,
     user: dict = Depends(get_current_user),
@@ -674,30 +731,32 @@ def _resolve_conversation_id(request: ChatRequest, user_id: str, question: str) 
 
 
 @app.post("/stream")
+@limiter.limit(RATE_LIMIT_CHAT)
 async def stream_answer(
-    request: ChatRequest,
+    request: Request,
+    body: ChatRequest,
     user: dict = Depends(get_current_user),
 ):
     """
     Stream answer tokens for the authenticated user.
 
-    Uses get_provider() to select Ollama or Groq based on request.llm_mode.
+    Uses get_provider() to select Ollama or Groq based on body.llm_mode.
     Persists messages to SQLite via conversation_store.
     The final metadata SSE event includes which provider answered
     and the conversation_id (which may be auto-created).
     """
-    if not request.question or not request.question.strip():
+    if not body.question or not body.question.strip():
         raise HTTPException(status_code=400, detail="Question cannot be empty.")
 
     user_id = user["user_id"]
-    question = request.question.strip()
+    question = body.question.strip()
 
     # Resolve conversation
-    conversation_id, _ = _resolve_conversation_id(request, user_id, question)
+    conversation_id, _ = _resolve_conversation_id(body, user_id, question)
 
     # Resolve provider early so errors surface before streaming starts
     try:
-        provider = get_provider(request.llm_mode)
+        provider = get_provider(body.llm_mode)
     except (ConnectionError, EnvironmentError, RuntimeError) as e:
         raise HTTPException(status_code=503, detail=str(e))
 
@@ -709,11 +768,11 @@ async def stream_answer(
         token_queue: queue.Queue = queue.Queue()
         error_box: list = []
         agent_result: dict = {}
-        yield_reasoning = request.show_thinking if request.show_thinking is not None else SHOW_THINKING_PROCESS
+        yield_reasoning = body.show_thinking if body.show_thinking is not None else SHOW_THINKING_PROCESS
 
         def run_legacy():
             queries = None
-            should_rewrite = request.use_query_rewriting if request.use_query_rewriting is not None else QUERY_REWRITING_ENABLED
+            should_rewrite = body.use_query_rewriting if body.use_query_rewriting is not None else QUERY_REWRITING_ENABLED
             if should_rewrite:
                 queries = rewrite_query(question, provider)
 
@@ -757,7 +816,7 @@ async def stream_answer(
         def producer():
             with trace_request("stream_answer", user_id=user_id, session_id=conversation_id, input=question) as req_trace:
                 try:
-                    use_agent_effective = request.use_agent if request.use_agent is not None else AGENT_ENABLED
+                    use_agent_effective = body.use_agent if body.use_agent is not None else AGENT_ENABLED
                     if use_agent_effective:
                         try:
                             history = get_history(conversation_id)
@@ -766,7 +825,7 @@ async def stream_answer(
                                 question=question,
                                 history=history,
                                 conversation_id=conversation_id,
-                                llm_mode=request.llm_mode,
+                                llm_mode=body.llm_mode,
                                 emit=token_queue.put,
                                 provider=provider,
                             )
@@ -879,8 +938,10 @@ async def stream_answer(
 
 
 @app.post("/agent/approve")
+@limiter.limit(RATE_LIMIT_CHAT)
 async def approve_agent_action(
-    request: ApproveRequest,
+    request: Request,
+    body: ApproveRequest,
     user: dict = Depends(get_current_user),
 ):
     """
@@ -893,7 +954,7 @@ async def approve_agent_action(
     from langgraph.types import Command
 
     user_id = user["user_id"]
-    conv_id = request.conversation_id
+    conv_id = body.conversation_id
     thread_id = f"{user_id}:{conv_id}"
 
     cfg = {"configurable": {"thread_id": thread_id}}
@@ -930,7 +991,7 @@ async def approve_agent_action(
         def worker():
             try:
                 res = agent_graph.invoke(
-                    Command(resume={"approved": request.approved}),
+                    Command(resume={"approved": body.approved}),
                     config=resume_config,
                 )
                 result_box["final_state"] = res
@@ -996,8 +1057,10 @@ async def approve_agent_action(
 # ─── Non-streaming chat (protected) ──────────────────────────────────────────
 
 @app.post("/chat", response_model=ChatResponse)
+@limiter.limit(RATE_LIMIT_CHAT)
 async def chat(
-    request: ChatRequest,
+    request: Request,
+    body: ChatRequest,
     user: dict = Depends(get_current_user),
 ):
     """
@@ -1005,21 +1068,21 @@ async def chat(
     Persists messages to SQLite. Returns conversation_id and provider name.
     """
     user_id = user["user_id"]
-    question = request.question.strip()
+    question = body.question.strip()
 
     # Resolve conversation
-    conversation_id, _ = _resolve_conversation_id(request, user_id, question)
+    conversation_id, _ = _resolve_conversation_id(body, user_id, question)
 
     with trace_request("chat", user_id=user_id, session_id=conversation_id, input=question) as req_trace:
         # Resolve provider
         try:
-            provider = get_provider(request.llm_mode)
+            provider = get_provider(body.llm_mode)
         except (ConnectionError, EnvironmentError, RuntimeError) as e:
             raise HTTPException(status_code=503, detail=str(e))
 
         t_start = time.time()
         try:
-            use_agent_effective = request.use_agent if request.use_agent is not None else AGENT_ENABLED
+            use_agent_effective = body.use_agent if body.use_agent is not None else AGENT_ENABLED
             if use_agent_effective:
                 try:
                     history = get_history(conversation_id)
@@ -1027,7 +1090,7 @@ async def chat(
                         user_id=user_id,
                         question=question,
                         history=history,
-                        llm_mode=request.llm_mode,
+                        llm_mode=body.llm_mode,
                         emit=lambda x: None,
                         provider=provider,
                     )
@@ -1058,7 +1121,7 @@ async def chat(
 
             # Phase 5: optional query rewriting before retrieval
             queries = None
-            should_rewrite = request.use_query_rewriting if request.use_query_rewriting is not None else QUERY_REWRITING_ENABLED
+            should_rewrite = body.use_query_rewriting if body.use_query_rewriting is not None else QUERY_REWRITING_ENABLED
             if should_rewrite:
                 queries = rewrite_query(question, provider)
 
@@ -1096,7 +1159,7 @@ async def chat(
             history  = get_history(conversation_id)
             messages = _build_messages(question, context, history)
 
-            yield_reasoning = request.show_thinking if request.show_thinking is not None else SHOW_THINKING_PROCESS
+            yield_reasoning = body.show_thinking if body.show_thinking is not None else SHOW_THINKING_PROCESS
             t_start  = time.time()
             chat_result = provider.chat(messages, stream=False, yield_reasoning=yield_reasoning)
             if yield_reasoning and isinstance(chat_result, tuple):
@@ -1139,13 +1202,13 @@ async def chat(
 # ─── Legacy session endpoints (deprecated — use /conversations) ──────────────
 
 @app.get("/sessions/{session_id}")
-def get_session(session_id: str, user: dict = Depends(get_current_user)):
+def get_session(request: Request, session_id: str, user: dict = Depends(get_current_user)):
     """Deprecated: use GET /conversations/{id} instead."""
     return get_session_summary(session_id)
 
 
 @app.delete("/sessions/{session_id}")
-def delete_session(session_id: str, user: dict = Depends(get_current_user)):
+def delete_session(request: Request, session_id: str, user: dict = Depends(get_current_user)):
     """Deprecated: use DELETE /conversations/{id} instead."""
     cleared = clear_session(session_id)
     return {"status": "cleared" if cleared else "not_found", "session_id": session_id}
@@ -1154,31 +1217,32 @@ def delete_session(session_id: str, user: dict = Depends(get_current_user)):
 # ─── Benchmark endpoints (protected) ─────────────────────────────────────────
 
 @app.get("/benchmark/models")
-def get_benchmark_models(user: dict = Depends(get_current_user)):
+def get_benchmark_models(request: Request, user: dict = Depends(get_current_user)):
     """Return list of pulled Ollama models available on local machine."""
     return {"models": list_ollama_models()}
 
 
 @app.post("/benchmark/run")
 def api_run_benchmark(
-    request: BenchmarkRequest,
+    request: Request,
+    body: BenchmarkRequest,
     user: dict = Depends(get_current_user),
 ):
     """
     Run benchmark comparing multiple local models on the same set of questions.
     Uses the user's isolated document index for retrieval context.
     """
-    if not request.models:
+    if not body.models:
         raise HTTPException(status_code=400, detail="At least one model must be specified.")
-    if not request.questions or not any(q.strip() for q in request.questions):
+    if not body.questions or not any(q.strip() for q in body.questions):
         raise HTTPException(status_code=400, detail="At least one question must be provided.")
 
-    clean_questions = [q.strip() for q in request.questions if q.strip()]
+    clean_questions = [q.strip() for q in body.questions if q.strip()]
 
     try:
         return run_benchmark(
             user_id=user["user_id"],
-            models=request.models,
+            models=body.models,
             questions=clean_questions,
         )
     except Exception as e:
@@ -1186,7 +1250,7 @@ def api_run_benchmark(
 
 
 @app.get("/benchmark/results")
-def api_get_benchmark_results(user: dict = Depends(get_current_user)):
+def api_get_benchmark_results(request: Request, user: dict = Depends(get_current_user)):
     """Get all past benchmark runs for the authenticated user."""
     return get_benchmark_results(user["user_id"])
 
@@ -1194,7 +1258,7 @@ def api_get_benchmark_results(user: dict = Depends(get_current_user)):
 # ─── Analytics endpoint (protected) ──────────────────────────────────────────
 
 @app.get("/analytics/summary")
-def api_get_analytics_summary(user: dict = Depends(get_current_user)):
+def api_get_analytics_summary(request: Request, user: dict = Depends(get_current_user)):
     """Return usage analytics summary for the authenticated user."""
     return get_analytics_summary(user["user_id"])
 
