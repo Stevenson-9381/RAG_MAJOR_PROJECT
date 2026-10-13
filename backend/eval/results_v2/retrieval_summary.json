@@ -2,124 +2,132 @@
   "A: FAISS Only": {
     "overall_hit_at_4_pct": 98.18,
     "overall_mrr": 0.9379,
-    "overall_latency_ms": 150.3,
+    "overall_latency_ms": 42.15,
+    "p50_latency_ms": 42.94,
+    "p95_latency_ms": 55.44,
     "by_type": {
       "paraphrased": {
         "count": 20,
         "hit_at_4": 95.0,
         "mrr": 0.95,
-        "latency_ms": 247.8
+        "latency_ms": 35.01
       },
       "keyword_heavy": {
         "count": 15,
         "hit_at_4": 100.0,
         "mrr": 0.8722,
-        "latency_ms": 128.68
+        "latency_ms": 44.07
       },
       "multi_chunk": {
         "count": 10,
         "hit_at_4": 100.0,
         "mrr": 1.0,
-        "latency_ms": 114.79
+        "latency_ms": 44.4
       },
       "near_miss": {
         "count": 10,
         "hit_at_4": 100.0,
         "mrr": 0.95,
-        "latency_ms": 67.96
+        "latency_ms": 45.35
       }
     }
   },
   "B: BM25 Only": {
     "overall_hit_at_4_pct": 80.0,
     "overall_mrr": 0.703,
-    "overall_latency_ms": 3.81,
+    "overall_latency_ms": 1.31,
+    "p50_latency_ms": 1.25,
+    "p95_latency_ms": 1.84,
     "by_type": {
       "paraphrased": {
         "count": 20,
         "hit_at_4": 75.0,
         "mrr": 0.5833,
-        "latency_ms": 7.42
+        "latency_ms": 1.25
       },
       "keyword_heavy": {
         "count": 15,
         "hit_at_4": 66.67,
         "mrr": 0.6,
-        "latency_ms": 1.7
+        "latency_ms": 1.09
       },
       "multi_chunk": {
         "count": 10,
         "hit_at_4": 90.0,
         "mrr": 0.8,
-        "latency_ms": 2.69
+        "latency_ms": 1.76
       },
       "near_miss": {
         "count": 10,
         "hit_at_4": 100.0,
         "mrr": 1.0,
-        "latency_ms": 1.95
+        "latency_ms": 1.4
       }
     }
   },
   "C: Hybrid (FAISS 0.6 + BM25 0.4)": {
     "overall_hit_at_4_pct": 98.18,
     "overall_mrr": 0.8682,
-    "overall_latency_ms": 111.45,
+    "overall_latency_ms": 37.74,
+    "p50_latency_ms": 35.79,
+    "p95_latency_ms": 50.29,
     "by_type": {
       "paraphrased": {
         "count": 20,
         "hit_at_4": 95.0,
         "mrr": 0.8083,
-        "latency_ms": 77.9
+        "latency_ms": 35.0
       },
       "keyword_heavy": {
         "count": 15,
         "hit_at_4": 100.0,
         "mrr": 0.8389,
-        "latency_ms": 151.31
+        "latency_ms": 43.96
       },
       "multi_chunk": {
         "count": 10,
         "hit_at_4": 100.0,
         "mrr": 0.9,
-        "latency_ms": 125.05
+        "latency_ms": 37.94
       },
       "near_miss": {
         "count": 10,
         "hit_at_4": 100.0,
         "mrr": 1.0,
-        "latency_ms": 88.48
+        "latency_ms": 32.53
       }
     }
   },
   "D: Hybrid + CrossEncoder": {
     "overall_hit_at_4_pct": 100.0,
     "overall_mrr": 0.9818,
-    "overall_latency_ms": 4722.71,
+    "overall_latency_ms": 2105.74,
+    "p50_latency_ms": 2277.81,
+    "p95_latency_ms": 3521.6,
     "by_type": {
       "paraphrased": {
         "count": 20,
         "hit_at_4": 100.0,
         "mrr": 0.95,
-        "latency_ms": 5747.08
+        "latency_ms": 2057.14
       },
       "keyword_heavy": {
         "count": 15,
         "hit_at_4": 100.0,
         "mrr": 1.0,
-        "latency_ms": 5993.27
+        "latency_ms": 1971.23
       },
       "multi_chunk": {
         "count": 10,
         "hit_at_4": 100.0,
         "mrr": 1.0,
-        "latency_ms": 3578.67
+        "latency_ms": 2126.27
       },
       "near_miss": {
         "count": 10,
         "hit_at_4": 100.0,
         "mrr": 1.0,
-        "latency_ms": 3106.44
+        "latency_ms": 2490.26
       }
     }
   }

@@ -37,13 +37,16 @@ def wipe_user_index(user_id: str):
     # 1. Clear in-memory retriever cache
     invalidate_user_cache(user_id)
 
-    # 2. Delete FAISS directory on disk
+    # 2. Wipe vector store via backend adapter
+    from src.vectorstores import get_vector_store
+    store = get_vector_store()
+    store.wipe_user(user_id)
+
+    # Also clean FAISS directory if present on disk
     index_dir = os.path.join("vectorstore", user_id)
     if os.path.exists(index_dir):
-        shutil.rmtree(index_dir)
+        shutil.rmtree(index_dir, ignore_errors=True)
         print(f"[REBUILD] Removed directory: {index_dir}")
-    else:
-        print(f"[REBUILD] No vector directory found for user '{user_id}'")
 
     # 3. Clear document store registry entries
     docs = get_all_documents(user_id)
@@ -63,17 +66,42 @@ def main():
     print(f"  Active EMBEDDING_MODEL: {EMBEDDING_MODEL}")
     print(f"{'='*70}\n")
 
-    vs_dir = "vectorstore"
-    if not os.path.exists(vs_dir):
-        print("[REBUILD] No vectorstore directory exists.")
-        return
-
     if args.user:
         wipe_user_index(args.user)
     elif args.all:
-        for entry in os.listdir(vs_dir):
-            if os.path.isdir(os.path.join(vs_dir, entry)):
-                wipe_user_index(entry)
+        from src.user_store import list_users
+        users = list_users()
+        user_ids = {u.get("user_id") for u in users if u.get("user_id")}
+
+        vs_dir = "vectorstore"
+        if os.path.exists(vs_dir):
+            for entry in os.listdir(vs_dir):
+                if os.path.isdir(os.path.join(vs_dir, entry)):
+                    user_ids.add(entry)
+
+        for uid in user_ids:
+            wipe_user_index(uid)
+
+        # Update schema_meta to current EMBEDDING_MODEL
+        try:
+            from sqlalchemy import select, update, insert
+            from src.db.engine import transaction
+            from src.db.schema import schema_meta
+            with transaction() as conn:
+                existing = conn.execute(
+                    select(schema_meta.c.key).where(schema_meta.c.key == "embedding_model")
+                ).first()
+                if existing:
+                    conn.execute(
+                        update(schema_meta).where(schema_meta.c.key == "embedding_model").values(value=EMBEDDING_MODEL)
+                    )
+                else:
+                    conn.execute(
+                        insert(schema_meta).values(key="embedding_model", value=EMBEDDING_MODEL)
+                    )
+                print(f"[REBUILD] Updated schema_meta embedding_model to '{EMBEDDING_MODEL}'.")
+        except Exception as e:
+            print(f"[REBUILD] Note: Could not update schema_meta: {e}")
     else:
         print("Please specify --user USER_ID or --all to wipe vector indices.")
         print("Example:\n  python rebuild_index.py --all\n")

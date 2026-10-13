@@ -439,10 +439,41 @@ def append_to_user_index(
 
     # Rebuild the full embedding list in the original chunk order
     embeddings = [cached_embeddings[h] for h in text_hashes]
+    embed_ms = (time.time() - t0) * 1000
+
+    from src.config import VECTOR_BACKEND
+    if VECTOR_BACKEND == "pgvector":
+        if progress_callback:
+            progress_callback("Building Index...", 0.85)
+
+        from src.vectorstores import get_vector_store
+        from src.vectorstores.base import Chunk
+        store = get_vector_store("pgvector")
+
+        chunk_objs = []
+        for doc, emb in zip(chunks, embeddings):
+            meta = doc.metadata or {}
+            chunk_objs.append(
+                Chunk(
+                    content=doc.page_content,
+                    filename=str(meta.get("source", "")),
+                    page=int(meta.get("page", 0)),
+                    chunk_index=int(meta.get("chunk_index", 0)),
+                    metadata=meta,
+                    embedding=emb,
+                )
+            )
+
+        store.add_chunks(user_id=user_id, chunks=chunk_objs)
+
+        if progress_callback:
+            progress_callback("Saving...", 0.95)
+
+        logger.info(f"Indexed {len(chunks)} chunks in pgvector in {embed_ms:.0f} ms")
+        return len(chunks)
+
     text_embeddings = list(zip(texts, embeddings))
     new_vs = FAISS.from_embeddings(text_embeddings, embedding_model, metadatas=metadatas)
-
-    embed_ms = (time.time() - t0) * 1000
 
     if progress_callback:
         progress_callback("Building Index...", 0.85)
@@ -544,6 +575,14 @@ def remove_document_from_index(user_id: str, filename: str) -> int:
     Uses the per-user file lock. Invalidate retriever cache upon completion.
     Returns the number of removed chunks.
     """
+    from src.config import VECTOR_BACKEND
+    if VECTOR_BACKEND == "pgvector":
+        from src.vectorstores import get_vector_store
+        store = get_vector_store("pgvector")
+        removed = store.delete_document(user_id, filename)
+        logger.info(f"User '{user_id[:8]}': deleted {removed} chunks from pgvector for '{filename}'.")
+        return removed
+
     import shutil
     index_path = get_user_index_path(user_id)
     faiss_file = os.path.join(index_path, "index.faiss")

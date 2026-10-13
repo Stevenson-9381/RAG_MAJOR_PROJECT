@@ -93,14 +93,34 @@ def check_citation_accuracy(answer: str, q_item: Dict[str, Any]) -> int:
 
 
 def run_phase5():
-    print("\n[PHASE 5] Initializing FAISS store and Groq LLM...")
-    embedding_model = get_embedding_model()
-    index_path = BACKEND_DIR / "vectorstore" / EVAL_USER_ID / "faiss_index"
-    vectorstore = FAISS.load_local(str(index_path), embedding_model, allow_dangerous_deserialization=True)
-    indexed_docs = list(vectorstore.docstore._dict.values())
+    backend = os.getenv("VECTOR_BACKEND", "faiss").lower()
+    print(f"\n[PHASE 5] Initializing {backend} store and LLM...")
 
-    bm25 = BM25Retriever.from_documents(indexed_docs)
-    bm25.k = 6
+    if backend == "pgvector":
+        from src.retrieval.hybrid_pg import retrieve_candidates_pg
+        retrieve_fn = lambda q_text: retrieve_candidates_pg(q_text, EVAL_USER_ID, k=FINAL_CONTEXT_K)
+    else:
+        embedding_model = get_embedding_model()
+        index_path = BACKEND_DIR / "vectorstore" / EVAL_USER_ID / "faiss_index"
+        vectorstore = FAISS.load_local(str(index_path), embedding_model, allow_dangerous_deserialization=True)
+        indexed_docs = list(vectorstore.docstore._dict.values())
+
+        bm25 = BM25Retriever.from_documents(indexed_docs)
+        bm25.k = 6
+
+        def retrieve_fn(q_text):
+            faiss_docs = vectorstore.similarity_search(q_text, k=4)
+            bm25_docs = bm25.invoke(q_text)
+            seen = set()
+            retrieved_chunks = []
+            for d in faiss_docs + bm25_docs:
+                h = d.page_content.strip()
+                if h not in seen:
+                    seen.add(h)
+                    retrieved_chunks.append(d)
+                    if len(retrieved_chunks) == FINAL_CONTEXT_K:
+                        break
+            return retrieved_chunks
 
     llm = get_llm()
     llm.max_tokens = 90
@@ -155,20 +175,7 @@ Answer:"""
         q_text = q["question"]
         q_type = q["type"]
 
-        # Retrieve top 4 hybrid chunks
-        faiss_docs = vectorstore.similarity_search(q_text, k=4)
-        bm25_docs = bm25.invoke(q_text)
-        
-        # Deduplicate
-        seen = set()
-        retrieved_chunks = []
-        for d in faiss_docs + bm25_docs:
-            h = d.page_content.strip()
-            if h not in seen:
-                seen.add(h)
-                retrieved_chunks.append(d)
-                if len(retrieved_chunks) == FINAL_CONTEXT_K:
-                    break
+        retrieved_chunks = retrieve_fn(q_text)
 
         # 1. Condition: BEFORE (Legacy Prompt)
         legacy_prompt = legacy_template.format(

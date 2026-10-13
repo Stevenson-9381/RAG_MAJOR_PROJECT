@@ -124,6 +124,13 @@ def _extract_hit_info(hit: Any) -> Tuple[str, str, int]:
     if hasattr(hit, "page_content"):
         content = hit.page_content
         meta = getattr(hit, "metadata", {}) or {}
+    elif hasattr(hit, "content"):
+        content = hit.content
+        meta = dict(getattr(hit, "metadata", {}) or {})
+        if hasattr(hit, "filename") and "source" not in meta:
+            meta["source"] = hit.filename
+        if hasattr(hit, "page") and "page" not in meta:
+            meta["page"] = hit.page
     elif isinstance(hit, dict):
         content = hit.get("page_content") or hit.get("content") or hit.get("text") or ""
         meta = hit.get("metadata") or hit

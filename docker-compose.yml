@@ -34,6 +34,7 @@ services:
       - MAX_QUESTION_CHARS=${MAX_QUESTION_CHARS:-2000}
       - PII_MASKING=${PII_MASKING:-off}
       - DATABASE_URL=${DATABASE_URL:-postgresql+psycopg://postgres:postgres@postgres:5432/docmind}
+      - VECTOR_BACKEND=${VECTOR_BACKEND:-faiss}
     restart: unless-stopped
     networks:
       - rag_network

@@ -129,29 +129,13 @@ def get_document(user_id: str, input_data: GetDocumentInput) -> GetDocumentOutpu
             f"Document '{input_data.filename}' not found in library for user '{user_id}'."
         )
 
-    index_path = get_user_index_path(user_id)
-    faiss_file = os.path.join(index_path, "index.faiss")
-    if not os.path.exists(faiss_file):
-        raise DocumentNotFound(
-            f"Index for user '{user_id}' does not exist on disk."
-        )
-
-    embedding_model = get_embedding_model()
-    vectorstore = FAISS.load_local(
-        index_path,
-        embedding_model,
-        allow_dangerous_deserialization=True,
+    from src.vectorstores import get_vector_store
+    store = get_vector_store()
+    matching_chunks = store.get_chunks(
+        user_id=user_id,
+        filename=input_data.filename,
+        page=input_data.page,
     )
-
-    matching_chunks = []
-    for doc in vectorstore.docstore._dict.values():
-        meta = doc.metadata or {}
-        if meta.get("source") == input_data.filename:
-            if input_data.page is not None:
-                if meta.get("page") == input_data.page:
-                    matching_chunks.append(doc)
-            else:
-                matching_chunks.append(doc)
 
     if not matching_chunks:
         # Document was registered but no chunks found matching criteria
@@ -167,21 +151,7 @@ def get_document(user_id: str, input_data: GetDocumentInput) -> GetDocumentOutpu
             f"No chunks found for document '{input_data.filename}' in user's docstore."
         )
 
-    def _sort_key(d):
-        meta = d.metadata or {}
-        try:
-            p = int(meta.get("page", 0))
-        except (ValueError, TypeError):
-            p = 0
-        try:
-            c = int(meta.get("chunk_index", 0))
-        except (ValueError, TypeError):
-            c = 0
-        return (p, c)
-
-    matching_chunks.sort(key=_sort_key)
-
-    full_text = "\n\n".join(c.page_content for c in matching_chunks)
+    full_text = "\n\n".join(c.content for c in matching_chunks)
     truncated = len(full_text) > input_data.max_chars
     text = full_text[:input_data.max_chars]
 
@@ -210,33 +180,13 @@ def summarize_doc(user_id: str, input_data: SummarizeInput) -> SummarizeOutput:
             f"Document '{input_data.filename}' not found in library for user '{user_id}'."
         )
 
-    index_path = get_user_index_path(user_id)
-    faiss_file = os.path.join(index_path, "index.faiss")
-    if not os.path.exists(faiss_file):
-        raise DocumentNotFound(
-            f"Index for user '{user_id}' does not exist on disk."
-        )
-
-    embedding_model = get_embedding_model()
-    vectorstore = FAISS.load_local(
-        index_path,
-        embedding_model,
-        allow_dangerous_deserialization=True,
-    )
-
-    chunks = [
-        doc for doc in vectorstore.docstore._dict.values()
-        if (doc.metadata or {}).get("source") == input_data.filename
-    ]
+    from src.vectorstores import get_vector_store
+    store = get_vector_store()
+    chunks = store.get_chunks(user_id=user_id, filename=input_data.filename)
     if not chunks:
         raise DocumentNotFound(
             f"No chunks found for document '{input_data.filename}'."
         )
-
-    chunks.sort(key=lambda d: (
-        int((d.metadata or {}).get("page", 0)),
-        int((d.metadata or {}).get("chunk_index", 0))
-    ))
 
     # Cap at 30 chunks, evenly sampled if more
     if len(chunks) > 30:

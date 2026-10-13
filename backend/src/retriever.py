@@ -137,12 +137,25 @@ def rerank(query: str, docs: List[Document]) -> List[Tuple[Document, float]]:
 
 def retrieve_with_rewritten_queries(queries: List[str], user_id: str) -> List[Document]:
     """Fan-out multi-query retrieval with SHA-256 deduplication."""
-    retriever = get_hybrid_retriever(user_id)
+    from src.config import VECTOR_BACKEND
+    if VECTOR_BACKEND == "pgvector":
+        from src.retrieval.hybrid_pg import retrieve_candidates_pg
+        from src.vectorstores import get_vector_store
+        if get_vector_store("pgvector").count(user_id) == 0:
+            raise FileNotFoundError(
+                "You haven't uploaded any documents yet. "
+                "Upload a document first to ask questions."
+            )
+        invoke_fn = lambda q: retrieve_candidates_pg(q, user_id)
+    else:
+        retriever = get_hybrid_retriever(user_id)
+        invoke_fn = retriever.invoke
+
     all_docs: List[Document] = []
     seen_hashes = set()
 
     for i, q in enumerate(queries):
-        docs = retriever.invoke(q)
+        docs = invoke_fn(q)
         new_count = 0
         for doc in docs:
             doc_hash = hashlib.sha256(doc.page_content.strip().encode("utf-8")).hexdigest()
@@ -163,8 +176,20 @@ def retrieve_and_rerank(query: str, user_id: str, queries: Optional[List[str]] =
         if queries and len(queries) > 1:
             docs = retrieve_with_rewritten_queries(queries, user_id)
         else:
-            retriever = get_hybrid_retriever(user_id)
-            docs = retriever.invoke(query)
+            from src.config import VECTOR_BACKEND
+            if VECTOR_BACKEND == "pgvector":
+                from src.retrieval.hybrid_pg import retrieve_candidates_pg
+                from src.vectorstores import get_vector_store
+                if get_vector_store("pgvector").count(user_id) == 0:
+                    raise FileNotFoundError(
+                        "You haven't uploaded any documents yet. "
+                        "Upload a document first to ask questions."
+                    )
+                docs = retrieve_candidates_pg(query, user_id)
+            else:
+                retriever = get_hybrid_retriever(user_id)
+                docs = retriever.invoke(query)
+
             # Deduplicate single-query docs
             seen = set()
             deduped = []

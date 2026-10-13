@@ -82,7 +82,22 @@ POSTGRES_URL = os.getenv("POSTGRES_URL", _pg_default)
 if POSTGRES_URL.startswith("postgresql+psycopg://"):
     POSTGRES_URL = POSTGRES_URL.replace("postgresql+psycopg://", "postgresql://")
 
-# ─── Langfuse Observability & Tracing ────────────────────────────────────────
+# ─── Vector Backend & PGVector Configuration ──────────────────────────────────
+VECTOR_BACKEND = os.getenv("VECTOR_BACKEND", "faiss").lower()
+FTS_CONFIG = os.getenv("FTS_CONFIG", "english")
+HNSW_M = int(os.getenv("HNSW_M", 16))
+HNSW_EF_CONSTRUCTION = int(os.getenv("HNSW_EF_CONSTRUCTION", 64))
+HNSW_EF_SEARCH = int(os.getenv("HNSW_EF_SEARCH", 100))
+
+if VECTOR_BACKEND == "pgvector" and not (
+    DATABASE_URL.startswith("postgresql://") or DATABASE_URL.startswith("postgresql+psycopg://")
+):
+    raise ValueError(
+        f"VECTOR_BACKEND is set to 'pgvector', but DATABASE_URL is not PostgreSQL: '{DATABASE_URL}'. "
+        "Please configure DATABASE_URL to a PostgreSQL instance (e.g., postgresql+psycopg://user:pass@host:5432/db) "
+        "or set VECTOR_BACKEND='faiss'."
+    )
+
 LANGFUSE_PUBLIC_KEY = os.getenv("LANGFUSE_PUBLIC_KEY", "")
 LANGFUSE_SECRET_KEY = os.getenv("LANGFUSE_SECRET_KEY", "")
 LANGFUSE_HOST = os.getenv("LANGFUSE_HOST", "https://cloud.langfuse.com")

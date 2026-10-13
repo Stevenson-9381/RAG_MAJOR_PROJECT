@@ -57,3 +57,25 @@ def run_migrations(target_url: Optional[str] = None) -> None:
         command.upgrade(alembic_cfg, "head")
 
     logger.info("Database migrations completed successfully.")
+    _verify_schema_embedding_model(engine)
+
+
+def _verify_schema_embedding_model(engine) -> None:
+    from src.config import EMBEDDING_MODEL
+    from src.db.schema import schema_meta
+    from sqlalchemy import select
+    with engine.begin() as conn:
+        row = conn.execute(
+            select(schema_meta.c.value).where(schema_meta.c.key == "embedding_model")
+        ).first()
+        if row and row[0]:
+            if row[0] != EMBEDDING_MODEL:
+                raise RuntimeError(
+                    f"Configured EMBEDDING_MODEL '{EMBEDDING_MODEL}' differs from database embedding model '{row[0]}'. "
+                    "Wipe with rebuild_index.py and re-upload."
+                )
+        else:
+            conn.execute(
+                schema_meta.insert().values(key="embedding_model", value=EMBEDDING_MODEL)
+            )
+

@@ -107,3 +107,24 @@ schema_meta = Table(
     Column("key", Text, primary_key=True),
     Column("value", Text, nullable=True),
 )
+
+# ─── Chunks (pgvector) ────────────────────────────────────────────────────────
+from sqlalchemy import BigInteger
+from sqlalchemy.dialects.postgresql import JSONB
+from pgvector.sqlalchemy import Vector
+
+chunks = Table(
+    "chunks",
+    metadata,
+    Column("id", BigInteger, primary_key=True, autoincrement=True),
+    Column("user_id", Text, nullable=False, index=True),
+    Column("filename", Text, nullable=False),
+    Column("page", Integer, nullable=False),
+    Column("chunk_index", Integer, nullable=False),
+    Column("content", Text, nullable=False),
+    Column("metadata", JSONB, nullable=True),
+    Column("embedding", Vector(384), nullable=True),
+    UniqueConstraint("user_id", "filename", "chunk_index", name="uq_chunks_user_filename_chunk"),
+)
+Index("ix_chunks_user_id_filename", chunks.c.user_id, chunks.c.filename)
+
