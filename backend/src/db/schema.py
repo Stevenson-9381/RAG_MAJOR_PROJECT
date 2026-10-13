@@ -1,0 +1,109 @@
+"""
+src/db/schema.py — SQLAlchemy Core Tables
+─────────────────────────────────────────
+Schema definition using SQLAlchemy 2.0 Core metadata and tables.
+Supports SQLite (development) and PostgreSQL (production).
+"""
+
+from sqlalchemy import (
+    MetaData, Table, Column, Text, Integer, Float,
+    LargeBinary, ForeignKey, UniqueConstraint, Index
+)
+
+metadata = MetaData()
+
+# ─── Users ────────────────────────────────────────────────────────────────────
+users = Table(
+    "users",
+    metadata,
+    Column("user_id", Text, primary_key=True),
+    Column("username", Text, unique=True, nullable=False, index=True),
+    Column("email", Text, nullable=True, default=""),
+    Column("password_hash", Text, nullable=False),
+    Column("created_at", Text, nullable=False),
+)
+
+# ─── Documents ────────────────────────────────────────────────────────────────
+documents = Table(
+    "documents",
+    metadata,
+    Column("id", Text, primary_key=True),
+    Column("user_id", Text, nullable=False, index=True),
+    Column("filename", Text, nullable=False),
+    Column("uploaded_at", Text, nullable=False),
+    Column("pages", Integer, nullable=False, default=0),
+    Column("chunks", Integer, nullable=False, default=0),
+    Column("size_kb", Float, nullable=False, default=0.0),
+    UniqueConstraint("user_id", "filename", name="uq_documents_user_id_filename"),
+)
+
+# ─── Conversations ────────────────────────────────────────────────────────────
+conversations = Table(
+    "conversations",
+    metadata,
+    Column("id", Text, primary_key=True),
+    Column("user_id", Text, nullable=False, index=True),
+    Column("title", Text, nullable=False),
+    Column("created_at", Text, nullable=False),
+    Column("updated_at", Text, nullable=False),
+)
+Index("idx_conversations_user_id", conversations.c.user_id)
+
+# ─── Messages ─────────────────────────────────────────────────────────────────
+messages = Table(
+    "messages",
+    metadata,
+    Column("id", Text, primary_key=True),
+    Column("conversation_id", Text, ForeignKey("conversations.id", ondelete="CASCADE"), nullable=False, index=True),
+    Column("role", Text, nullable=False),
+    Column("content", Text, nullable=False),
+    Column("sources_json", Text, nullable=True),
+    Column("llm_provider_used", Text, nullable=True),
+    Column("latency_seconds", Float, nullable=True),
+    Column("prompt_tokens", Integer, nullable=True),
+    Column("completion_tokens", Integer, nullable=True),
+    Column("created_at", Text, nullable=False),
+)
+Index("idx_messages_conversation_id", messages.c.conversation_id)
+
+# ─── Benchmark Runs ───────────────────────────────────────────────────────────
+benchmark_runs = Table(
+    "benchmark_runs",
+    metadata,
+    Column("id", Text, primary_key=True),
+    Column("run_group_id", Text, nullable=False, index=True),
+    Column("user_id", Text, nullable=False, index=True),
+    Column("model", Text, nullable=False),
+    Column("question", Text, nullable=False),
+    Column("answer", Text, nullable=False),
+    Column("latency_seconds", Float, nullable=False),
+    Column("token_count", Integer, nullable=False),
+    Column("created_at", Text, nullable=False),
+)
+Index("idx_benchmark_user_id", benchmark_runs.c.user_id)
+Index("idx_benchmark_run_group", benchmark_runs.c.run_group_id)
+
+# ─── Embedding Cache ──────────────────────────────────────────────────────────
+embedding_cache = Table(
+    "embedding_cache",
+    metadata,
+    Column("hash", Text, primary_key=True),
+    Column("embedding", LargeBinary, nullable=False),
+    Column("created_at", Text, nullable=False),
+)
+
+# ─── User State ───────────────────────────────────────────────────────────────
+user_state = Table(
+    "user_state",
+    metadata,
+    Column("user_id", Text, primary_key=True),
+    Column("library_version", Integer, nullable=False, server_default="0", default=0),
+)
+
+# ─── Schema Meta ──────────────────────────────────────────────────────────────
+schema_meta = Table(
+    "schema_meta",
+    metadata,
+    Column("key", Text, primary_key=True),
+    Column("value", Text, nullable=True),
+)

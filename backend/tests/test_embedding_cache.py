@@ -44,14 +44,15 @@ def test_embedding_cache_reuse_and_vector_consistency(caplog):
         assert len(chunks) > 0, "Should generate at least one chunk"
 
         model = get_embedding_model()
-        conn = _get_cache_conn()
+        from sqlalchemy import select, delete
+        from src.db.engine import transaction, get_connection
+        from src.db.schema import embedding_cache
 
         # Clean cache entries for these chunks if previously cached
         text_hashes = [_hash_text(c.page_content, getattr(model, "model_name", EMBEDDING_MODEL)) for c in chunks]
-        cursor = conn.cursor()
-        for h in text_hashes:
-            cursor.execute("DELETE FROM chunk_embeddings WHERE hash = ?", (h,))
-        conn.commit()
+        with transaction() as db_conn:
+            for h in text_hashes:
+                db_conn.execute(delete(embedding_cache).where(embedding_cache.c.hash == h))
 
         # Run 1: Cold ingestion
         user_1 = "test_cache_user_1"
@@ -59,12 +60,13 @@ def test_embedding_cache_reuse_and_vector_consistency(caplog):
 
         # Retrieve vectors from cache after Run 1
         vectors_run_1 = []
-        for h in text_hashes:
-            cursor.execute("SELECT embedding FROM chunk_embeddings WHERE hash = ?", (h,))
-            row = cursor.fetchone()
-            assert row is not None, f"Hash {h} should be saved in cache"
-            import json
-            vectors_run_1.append(json.loads(row[0]))
+        with get_connection() as db_conn:
+            for h in text_hashes:
+                row = db_conn.execute(
+                    select(embedding_cache.c.embedding).where(embedding_cache.c.hash == h)
+                ).first()
+                assert row is not None, f"Hash {h} should be saved in cache"
+                vectors_run_1.append(np.frombuffer(bytes(row[0]), dtype=np.float32).tolist())
 
         # Run 2: Warm ingestion with same chunks
         user_2 = "test_cache_user_2"
@@ -78,12 +80,13 @@ def test_embedding_cache_reuse_and_vector_consistency(caplog):
 
         # Retrieve vectors from cache after Run 2
         vectors_run_2 = []
-        for h in text_hashes:
-            cursor.execute("SELECT embedding FROM chunk_embeddings WHERE hash = ?", (h,))
-            row = cursor.fetchone()
-            assert row is not None
-            import json
-            vectors_run_2.append(json.loads(row[0]))
+        with get_connection() as db_conn:
+            for h in text_hashes:
+                row = db_conn.execute(
+                    select(embedding_cache.c.embedding).where(embedding_cache.c.hash == h)
+                ).first()
+                assert row is not None
+                vectors_run_2.append(np.frombuffer(bytes(row[0]), dtype=np.float32).tolist())
 
         # Compare vectors with small numerical tolerance
         for v1, v2 in zip(vectors_run_1, vectors_run_2):

@@ -1,95 +1,91 @@
 """
-src/analytics.py — Usage Analytics & Insights (Phase 9)
-──────────────────────────────────────────────────────────
-WHAT THIS FILE DOES:
-  Provides analytical queries over past user interactions, document citations,
-  provider distribution, and usage timelines stored in SQLite.
-
-FUNCTIONS:
-  - get_top_questions(): Groups user questions by text to find most frequent queries.
-  - get_most_cited_documents(): Aggregates sources_json citations across messages.
-  - get_usage_over_time(): Groups questions/messages by day for the last N days.
-  - get_provider_split(): Counts offline (Ollama) vs online (Groq) answers.
-  - get_analytics_summary(): Returns all metrics in a single payload.
-
-CONNECTIONS:
-  → Called by api.py for GET /analytics/summary endpoint
-  → Queries DB_PATH ("vectorstore/chat_history.db")
+src/analytics.py — Usage Analytics & Insights (SQLAlchemy Core)
+──────────────────────────────────────────────────────────────
+Dialect-neutral analytics queries across SQLite and PostgreSQL.
+Aggregations and timeline formatting are computed in Python for maximum portability.
 """
 
-import os
 import json
-import sqlite3
-import threading
+from collections import defaultdict
 from datetime import datetime, timezone, timedelta
+from typing import List, Dict, Any
 
-DB_PATH = os.path.join("vectorstore", "chat_history.db")
-_local = threading.local()
-
-
-def _get_conn() -> sqlite3.Connection:
-    """Get a thread-local SQLite connection."""
-    if not hasattr(_local, "conn"):
-        os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-        _local.conn = sqlite3.connect(DB_PATH)
-        _local.conn.row_factory = sqlite3.Row
-        _local.conn.execute("PRAGMA journal_mode=WAL")
-    return _local.conn
+from sqlalchemy import select, func
+from src.db.engine import get_connection
+from src.db.schema import conversations, messages
 
 
-def get_top_questions(user_id: str, limit: int = 10) -> list[dict]:
+def get_top_questions(user_id: str, limit: int = 10) -> List[Dict[str, Any]]:
     """
     Find the most frequently asked questions for this user.
-
-    Groups user messages by clean text (lowercase, stripped), returning
-    the original question text and frequency count.
+    Groups user messages by clean text (lowercase, stripped) in Python.
     """
-    conn = _get_conn()
-    rows = conn.execute(
-        """
-        SELECT m.content, COUNT(*) as frequency
-        FROM messages m
-        JOIN conversations c ON m.conversation_id = c.id
-        WHERE c.user_id = ? AND m.role = 'user'
-        GROUP BY LOWER(TRIM(m.content))
-        ORDER BY frequency DESC, m.created_at DESC
-        LIMIT ?
-        """,
-        (user_id, limit),
-    ).fetchall()
+    stmt = (
+        select(messages.c.content, messages.c.created_at)
+        .join(conversations, messages.c.conversation_id == conversations.c.id)
+        .where(
+            conversations.c.user_id == user_id,
+            messages.c.role == "user",
+        )
+    )
+
+    with get_connection() as conn:
+        rows = conn.execute(stmt).fetchall()
+
+    grouped: Dict[str, Dict[str, Any]] = {}
+    for content, created_at in rows:
+        key = content.strip().lower()
+        if not key:
+            continue
+        if key not in grouped:
+            grouped[key] = {
+                "question": content,
+                "count": 0,
+                "latest_created_at": created_at,
+            }
+        grouped[key]["count"] += 1
+        if created_at > grouped[key]["latest_created_at"]:
+            grouped[key]["latest_created_at"] = created_at
+            grouped[key]["question"] = content
+
+    sorted_questions = sorted(
+        grouped.values(),
+        key=lambda x: (x["count"], x["latest_created_at"]),
+        reverse=True,
+    )[:limit]
 
     return [
         {
-            "question": row["content"],
-            "count": row["frequency"],
+            "question": q["question"],
+            "count": q["count"],
         }
-        for row in rows
+        for q in sorted_questions
     ]
 
 
-def get_most_cited_documents(user_id: str, limit: int = 10) -> list[dict]:
+def get_most_cited_documents(user_id: str, limit: int = 10) -> List[Dict[str, Any]]:
     """
     Aggregate document citations from assistant response metadata.
-
-    Reads sources_json from assistant messages owned by user_id,
-    counting total citations and tracking unique pages per document.
+    Reads sources_json from assistant messages owned by user_id in Python.
     """
-    conn = _get_conn()
-    rows = conn.execute(
-        """
-        SELECT m.sources_json
-        FROM messages m
-        JOIN conversations c ON m.conversation_id = c.id
-        WHERE c.user_id = ? AND m.role = 'assistant' AND m.sources_json IS NOT NULL
-        """,
-        (user_id,),
-    ).fetchall()
+    stmt = (
+        select(messages.c.sources_json)
+        .join(conversations, messages.c.conversation_id == conversations.c.id)
+        .where(
+            conversations.c.user_id == user_id,
+            messages.c.role == "assistant",
+            messages.c.sources_json.isnot(None),
+        )
+    )
 
-    doc_stats: dict[str, dict] = {}  # {filename: {"citations": N, "pages": set()}}
+    with get_connection() as conn:
+        rows = conn.execute(stmt).fetchall()
 
-    for row in rows:
+    doc_stats: Dict[str, Dict[str, Any]] = {}
+
+    for (sources_json,) in rows:
         try:
-            sources = json.loads(row["sources_json"]) if row["sources_json"] else []
+            sources = json.loads(sources_json) if sources_json else []
             if not isinstance(sources, list):
                 continue
             for src in sources:
@@ -120,28 +116,29 @@ def get_most_cited_documents(user_id: str, limit: int = 10) -> list[dict]:
     ]
 
 
-def get_usage_over_time(user_id: str, days: int = 30) -> list[dict]:
+def get_usage_over_time(user_id: str, days: int = 30) -> List[Dict[str, Any]]:
     """
     Get daily message activity count for the last N days.
-
-    Fills in missing dates with count=0 so charts display a continuous timeline.
+    Dialect-neutral: fetches created_at strings and aggregates daily bins in Python.
     """
-    conn = _get_conn()
-    rows = conn.execute(
-        """
-        SELECT SUBSTR(m.created_at, 1, 10) as msg_date, COUNT(*) as msg_count
-        FROM messages m
-        JOIN conversations c ON m.conversation_id = c.id
-        WHERE c.user_id = ? AND m.role = 'user'
-        GROUP BY SUBSTR(m.created_at, 1, 10)
-        ORDER BY msg_date ASC
-        """,
-        (user_id,),
-    ).fetchall()
+    stmt = (
+        select(messages.c.created_at)
+        .join(conversations, messages.c.conversation_id == conversations.c.id)
+        .where(
+            conversations.c.user_id == user_id,
+            messages.c.role == "user",
+        )
+    )
 
-    activity_map = {row["msg_date"]: row["msg_count"] for row in rows}
+    with get_connection() as conn:
+        rows = conn.execute(stmt).fetchall()
 
-    # Generate continuous date range
+    activity_map: Dict[str, int] = defaultdict(int)
+    for (created_at,) in rows:
+        if created_at and len(created_at) >= 10:
+            date_str = created_at[:10]
+            activity_map[date_str] += 1
+
     end_date = datetime.now(timezone.utc).date()
     start_date = end_date - timedelta(days=days - 1)
 
@@ -158,35 +155,33 @@ def get_usage_over_time(user_id: str, days: int = 30) -> list[dict]:
     return timeline
 
 
-def get_provider_split(user_id: str) -> dict:
+def get_provider_split(user_id: str) -> Dict[str, Any]:
     """
     Count messages answered by offline (Ollama) vs online (Groq) LLM providers.
     """
-    conn = _get_conn()
-    rows = conn.execute(
-        """
-        SELECT m.llm_provider_used, COUNT(*) as cnt
-        FROM messages m
-        JOIN conversations c ON m.conversation_id = c.id
-        WHERE c.user_id = ? AND m.role = 'assistant'
-        GROUP BY m.llm_provider_used
-        """,
-        (user_id,),
-    ).fetchall()
+    stmt = (
+        select(messages.c.llm_provider_used)
+        .join(conversations, messages.c.conversation_id == conversations.c.id)
+        .where(
+            conversations.c.user_id == user_id,
+            messages.c.role == "assistant",
+        )
+    )
+
+    with get_connection() as conn:
+        rows = conn.execute(stmt).fetchall()
 
     split = {"ollama": 0, "groq": 0, "other": 0}
-    total = 0
+    total = len(rows)
 
-    for row in rows:
-        provider = (row["llm_provider_used"] or "other").lower()
-        cnt = row["cnt"]
-        total += cnt
+    for (provider_raw,) in rows:
+        provider = (provider_raw or "other").lower()
         if "ollama" in provider:
-            split["ollama"] += cnt
+            split["ollama"] += 1
         elif "groq" in provider:
-            split["groq"] += cnt
+            split["groq"] += 1
         else:
-            split["other"] += cnt
+            split["other"] += 1
 
     return {
         "offline": split["ollama"],
@@ -196,37 +191,34 @@ def get_provider_split(user_id: str) -> dict:
     }
 
 
-def get_analytics_summary(user_id: str) -> dict:
+def get_analytics_summary(user_id: str) -> Dict[str, Any]:
     """
     Get full analytics summary payload for GET /analytics/summary.
     """
-    conn = _get_conn()
+    with get_connection() as conn:
+        conv_count = conn.execute(
+            select(func.count(conversations.c.id)).where(conversations.c.user_id == user_id)
+        ).scalar() or 0
 
-    # Total conversations count
-    conv_count = conn.execute(
-        "SELECT COUNT(*) FROM conversations WHERE user_id = ?",
-        (user_id,),
-    ).fetchone()[0]
+        stats_stmt = (
+            select(
+                func.count(messages.c.id).label("total_messages"),
+                func.avg(messages.c.latency_seconds).label("avg_latency"),
+                func.sum(messages.c.prompt_tokens).label("total_prompt_tokens"),
+                func.sum(messages.c.completion_tokens).label("total_completion_tokens"),
+            )
+            .join(conversations, messages.c.conversation_id == conversations.c.id)
+            .where(
+                conversations.c.user_id == user_id,
+                messages.c.role == "assistant",
+            )
+        )
+        stats = conn.execute(stats_stmt).mappings().first()
 
-    # Total questions, avg latency & real token totals
-    stats = conn.execute(
-        """
-        SELECT
-            COUNT(m.id) as total_messages,
-            AVG(m.latency_seconds) as avg_latency,
-            SUM(m.prompt_tokens) as total_prompt_tokens,
-            SUM(m.completion_tokens) as total_completion_tokens
-        FROM messages m
-        JOIN conversations c ON m.conversation_id = c.id
-        WHERE c.user_id = ? AND m.role = 'assistant'
-        """,
-        (user_id,),
-    ).fetchone()
-
-    total_answers = stats["total_messages"] or 0
-    avg_latency = round(stats["avg_latency"], 2) if stats["avg_latency"] else 0.0
-    total_prompt = int(stats["total_prompt_tokens"]) if stats["total_prompt_tokens"] is not None else 0
-    total_completion = int(stats["total_completion_tokens"]) if stats["total_completion_tokens"] is not None else 0
+    total_answers = (stats["total_messages"] if stats else 0) or 0
+    avg_latency = round(stats["avg_latency"], 2) if stats and stats["avg_latency"] else 0.0
+    total_prompt = int(stats["total_prompt_tokens"]) if stats and stats["total_prompt_tokens"] is not None else 0
+    total_completion = int(stats["total_completion_tokens"]) if stats and stats["total_completion_tokens"] is not None else 0
     total_tokens = total_prompt + total_completion
 
     return {
@@ -241,4 +233,3 @@ def get_analytics_summary(user_id: str) -> dict:
         "usage_over_time": get_usage_over_time(user_id, days=14),
         "provider_split": get_provider_split(user_id),
     }
-

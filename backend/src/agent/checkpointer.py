@@ -45,11 +45,20 @@ def get_checkpointer() -> BaseCheckpointSaver:
         try:
             from psycopg_pool import ConnectionPool
             from langgraph.checkpoint.postgres import PostgresSaver
+            from src.config import DATABASE_URL
 
-            logger.info(f"Connecting to PostgreSQL checkpointer at {POSTGRES_URL}...")
+            pg_url = POSTGRES_URL
+            if not pg_url or not pg_url.startswith("postgresql"):
+                if DATABASE_URL.startswith("postgresql"):
+                    pg_url = DATABASE_URL
+
+            if pg_url.startswith("postgresql+psycopg://"):
+                pg_url = pg_url.replace("postgresql+psycopg://", "postgresql://", 1)
+
+            logger.info(f"Connecting to PostgreSQL checkpointer at {pg_url}...")
             # Configure connection pool with connection timeout
             pool = ConnectionPool(
-                conninfo=POSTGRES_URL,
+                conninfo=pg_url,
                 min_size=1,
                 max_size=10,
                 timeout=5.0,

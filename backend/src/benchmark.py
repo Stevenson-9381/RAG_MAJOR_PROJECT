@@ -1,105 +1,33 @@
 """
-src/benchmark.py — Model Benchmarking (Phase 8)
-─────────────────────────────────────────────────
-WHAT THIS FILE DOES:
-  Runs the same questions through multiple Ollama models using the existing
-  retrieval + reranking pipeline, records latency and response quality,
-  and stores results in SQLite for comparison and reporting.
-
-WHY BENCHMARK?
-  When multiple local models are available (e.g. llama3.1:8b, phi3:mini,
-  mistral:7b), you want to compare them on YOUR documents — not just
-  generic benchmarks. This tool lets you see which model gives better
-  answers for your specific content, with concrete latency numbers.
-
-PIPELINE:
-  For each question:
-    1. Retrieve + rerank documents ONCE (shared across all models)
-    2. Build the context string
-    3. For each model:
-       a. Create an OllamaProvider with that model name
-       b. Call provider.chat(messages, stream=False)
-       c. Record: answer, latency, approximate token count
-    4. Save all results to SQLite
-
-STORAGE:
-  Uses the same vectorstore/chat_history.db as conversation_store.py.
-  New table: benchmark_runs (one row per model×question pair).
-  Results are grouped by run_group_id for easy retrieval.
-
-CONNECTIONS:
-  → Called by api.py's /benchmark/run endpoint
-  → Uses src/retriever.py for retrieval (same pipeline as /chat)
-  → Uses src/llm_provider.OllamaProvider for model-specific calls
+src/benchmark.py — Model Benchmarking (SQLAlchemy Core)
+───────────────────────────────────────────────────────
+Runs comparative benchmarks across models using the existing retrieval + reranking pipeline,
+recording latencies and responses into the benchmark_runs table.
 """
 
 import os
 import uuid
 import time
-import sqlite3
-import threading
 from datetime import datetime, timezone
+from typing import List, Dict, Any
 
 import httpx
-
+from sqlalchemy import select, desc
 from src.retriever import retrieve_and_rerank
-
-
-# ─── Database ─────────────────────────────────────────────────────────────────
-
-DB_PATH = os.path.join("vectorstore", "chat_history.db")
-_local = threading.local()
-
-
-def _get_conn() -> sqlite3.Connection:
-    """Get a thread-local SQLite connection (same pattern as conversation_store)."""
-    if not hasattr(_local, "conn"):
-        os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-        _local.conn = sqlite3.connect(DB_PATH)
-        _local.conn.row_factory = sqlite3.Row
-        _local.conn.execute("PRAGMA journal_mode=WAL")
-    return _local.conn
+from src.db.engine import transaction, get_connection
+from src.db.schema import benchmark_runs
 
 
 def init_benchmark_db() -> None:
-    """Create the benchmark_runs table if it doesn't exist."""
-    conn = _get_conn()
-    conn.executescript("""
-        CREATE TABLE IF NOT EXISTS benchmark_runs (
-            id              TEXT PRIMARY KEY,
-            run_group_id    TEXT NOT NULL,
-            user_id         TEXT NOT NULL,
-            model           TEXT NOT NULL,
-            question        TEXT NOT NULL,
-            answer          TEXT NOT NULL,
-            latency_seconds REAL NOT NULL,
-            token_count     INTEGER NOT NULL,
-            created_at      TEXT NOT NULL
-        );
-
-        CREATE INDEX IF NOT EXISTS idx_benchmark_user_id
-            ON benchmark_runs(user_id);
-
-        CREATE INDEX IF NOT EXISTS idx_benchmark_run_group
-            ON benchmark_runs(run_group_id);
-    """)
-    conn.commit()
-
-
-# Initialize on import
-init_benchmark_db()
+    """Backward compatibility stub. Schema handled by migrations."""
+    pass
 
 
 # ─── Ollama Model Discovery ──────────────────────────────────────────────────
 
-def list_ollama_models() -> list[str]:
+def list_ollama_models() -> List[str]:
     """
     Query Ollama's local API for all pulled models.
-
-    Calls GET /api/tags on the Ollama server. Returns a list of model
-    name strings (e.g. ["llama3.1:8b", "phi3:mini", "mistral:7b"]).
-
-    Returns an empty list if Ollama is not reachable.
     """
     host = os.getenv("OLLAMA_HOST", "http://localhost:11434").rstrip("/")
     try:
@@ -128,32 +56,19 @@ If the answer is not in the context, say "I don't know — not in the documents.
 
 def run_benchmark(
     user_id: str,
-    models: list[str],
-    questions: list[str],
-) -> dict:
+    models: List[str],
+    questions: List[str],
+) -> Dict[str, Any]:
     """
     Run a benchmark: test each model on each question using the same retrieved context.
-
-    For each question:
-      1. Retrieve + rerank documents ONCE (fair comparison — same context for all models)
-      2. For each model: call Ollama with that model, record latency + answer
-
-    Args:
-        user_id:   Authenticated user's ID (for retrieval from their documents)
-        models:    List of Ollama model names to benchmark
-        questions: List of questions to test
-
-    Returns:
-        Dict with 'run_group_id', 'results' (individual), and 'summary' (averages).
     """
     from src.llm_provider import OllamaProvider
 
     run_group_id = str(uuid.uuid4())
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    conn = _get_conn()
 
     all_results = []
-    model_stats: dict[str, list[float]] = {m: [] for m in models}
+    model_stats: Dict[str, List[float]] = {m: [] for m in models}
 
     print("\n[BENCHMARK] ═══ Starting benchmark run ═══")
     print(f"[BENCHMARK] Run ID: {run_group_id[:8]}...")
@@ -164,7 +79,6 @@ def run_benchmark(
     for q_idx, question in enumerate(questions, 1):
         print(f"[BENCHMARK] ─── Question {q_idx}/{len(questions)}: \"{question[:60]}\" ───")
 
-        # Retrieve documents ONCE per question
         try:
             docs = retrieve_and_rerank(question, user_id)
             context_parts = []
@@ -190,19 +104,18 @@ def run_benchmark(
             )},
         ]
 
-        # Test each model on the same question + context
         for model in models:
             print(f"[BENCHMARK]   Model: {model} ... ", end="", flush=True)
 
             try:
                 provider = OllamaProvider()
-                provider._model = model  # Override the model for this run
+                provider._model = model
 
                 t0 = time.time()
                 answer = provider.chat(messages, stream=False)
                 latency = time.time() - t0
 
-                token_count = len(answer.split())  # approximate
+                token_count = len(answer.split())
 
                 result = {
                     "id": str(uuid.uuid4()),
@@ -218,16 +131,20 @@ def run_benchmark(
                 all_results.append(result)
                 model_stats[model].append(latency)
 
-                # Persist to SQLite
-                conn.execute(
-                    """INSERT INTO benchmark_runs
-                       (id, run_group_id, user_id, model, question, answer,
-                        latency_seconds, token_count, created_at)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                    (result["id"], run_group_id, user_id, model, question,
-                     answer, latency, token_count, now),
-                )
-                conn.commit()
+                with transaction() as conn:
+                    conn.execute(
+                        benchmark_runs.insert().values(
+                            id=result["id"],
+                            run_group_id=run_group_id,
+                            user_id=user_id,
+                            model=model,
+                            question=question,
+                            answer=answer,
+                            latency_seconds=latency,
+                            token_count=token_count,
+                            created_at=now,
+                        )
+                    )
 
                 print(f"{latency:.1f}s, ~{token_count} tokens")
 
@@ -245,7 +162,6 @@ def run_benchmark(
                     "created_at": now,
                 })
 
-    # Build summary
     summary = {}
     for model, latencies in model_stats.items():
         if latencies:
@@ -271,31 +187,31 @@ def run_benchmark(
     }
 
 
-# ─── Query Results ────────────────────────────────────────────────────────────
-
-def get_benchmark_results(user_id: str) -> list[dict]:
+def get_benchmark_results(user_id: str) -> List[Dict[str, Any]]:
     """
     Get all past benchmark runs for this user, grouped by run_group_id.
-
-    Returns a list of run groups, each containing:
-      - run_group_id, created_at
-      - models tested
-      - summary (avg latency per model)
-      - individual results
     """
-    conn = _get_conn()
-    rows = conn.execute(
-        """SELECT * FROM benchmark_runs
-           WHERE user_id = ?
-           ORDER BY created_at DESC""",
-        (user_id,),
-    ).fetchall()
+    with get_connection() as conn:
+        rows = conn.execute(
+            select(
+                benchmark_runs.c.id,
+                benchmark_runs.c.run_group_id,
+                benchmark_runs.c.user_id,
+                benchmark_runs.c.model,
+                benchmark_runs.c.question,
+                benchmark_runs.c.answer,
+                benchmark_runs.c.latency_seconds,
+                benchmark_runs.c.token_count,
+                benchmark_runs.c.created_at,
+            )
+            .where(benchmark_runs.c.user_id == user_id)
+            .order_by(benchmark_runs.c.created_at.desc())
+        ).mappings().fetchall()
 
     if not rows:
         return []
 
-    # Group by run_group_id
-    groups: dict[str, list[dict]] = {}
+    groups: Dict[str, List[Dict[str, Any]]] = {}
     for row in rows:
         r = dict(row)
         gid = r["run_group_id"]
@@ -305,8 +221,7 @@ def get_benchmark_results(user_id: str) -> list[dict]:
 
     result = []
     for gid, results in groups.items():
-        # Build per-model summary
-        model_latencies: dict[str, list[float]] = {}
+        model_latencies: Dict[str, List[float]] = {}
         for r in results:
             model_latencies.setdefault(r["model"], []).append(r["latency_seconds"])
 

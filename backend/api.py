@@ -173,6 +173,9 @@ def startup_event():
             "Please configure explicit allowed origins."
         )
 
+    from src.db.migrate import run_migrations
+    run_migrations()
+
     from src.auth import validate_jwt_secret
     validate_jwt_secret()
 

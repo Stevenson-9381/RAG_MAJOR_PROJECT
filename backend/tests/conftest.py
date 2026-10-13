@@ -9,3 +9,6 @@ try:
     import torch  # noqa: F401
 except ImportError:
     pass
+
+from src.db.migrate import run_migrations
+run_migrations()

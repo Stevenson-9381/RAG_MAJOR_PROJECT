@@ -27,12 +27,16 @@ from pathlib import Path
 from typing import Callable, Optional, List, Dict, Any
 
 from filelock import FileLock
+import numpy as np
 import pandas as pd
 from langchain_community.document_loaders import PyMuPDFLoader
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 from langchain_community.embeddings import HuggingFaceEmbeddings
 from langchain_community.vectorstores import FAISS
 from langchain.schema import Document
+from sqlalchemy import select
+from src.db.engine import transaction, get_connection, get_engine
+from src.db.schema import embedding_cache
 
 from src.document_store import register_document
 from src.config import (
@@ -48,11 +52,6 @@ ALLOWED_EXTENSIONS = {".pdf", ".docx", ".pptx", ".txt", ".csv", ".xlsx", ".xls"}
 # Process-level singleton embedding model cache
 _shared_embedding_model: Optional[HuggingFaceEmbeddings] = None
 _embedding_model_lock = threading.Lock()
-
-# Thread-local SQLite connection for embedding cache
-_local = threading.local()
-CACHE_DB_PATH = os.path.join("vectorstore", "embeddings_cache.db")
-
 
 def get_user_index_path(user_id: str) -> str:
     """Return the FAISS index path for a specific user."""
@@ -70,27 +69,9 @@ def get_user_lock(user_id: str) -> FileLock:
     return FileLock(lock_path, timeout=120)
 
 
-def _get_cache_conn() -> sqlite3.Connection:
-    """Get thread-local SQLite connection for embedding cache."""
-    if not hasattr(_local, "cache_conn"):
-        db_dir = os.path.dirname(CACHE_DB_PATH)
-        if db_dir:
-            os.makedirs(db_dir, exist_ok=True)
-        conn = sqlite3.connect(CACHE_DB_PATH, timeout=30.0)
-        conn.execute("PRAGMA journal_mode=WAL")
-        conn.execute("PRAGMA busy_timeout=30000")
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS chunk_embeddings (
-                hash TEXT PRIMARY KEY,
-                embedding TEXT NOT NULL,
-                created_at TEXT NOT NULL
-            )
-            """
-        )
-        conn.commit()
-        _local.cache_conn = conn
-    return _local.cache_conn
+def _get_cache_conn():
+    """Compatibility helper returning a raw DBAPI connection from the SQLAlchemy engine."""
+    return get_engine().raw_connection()
 
 
 def _hash_text(text: str, model_name: Optional[str] = None) -> str:
@@ -389,8 +370,7 @@ def append_to_user_index(
     texts = [doc.page_content for doc in chunks]
     metadatas = [doc.metadata for doc in chunks]
 
-    # Check SQLite embedding cache
-    conn = _get_cache_conn()
+    # Check embedding cache via SQLAlchemy
     cached_embeddings: Dict[str, list] = {}
 
     model_name = getattr(embedding_model, "model_name", EMBEDDING_MODEL)
@@ -399,19 +379,18 @@ def append_to_user_index(
     # Look up all hashes in batched queries (max 500 hashes per query)
     unique_hashes = list(set(text_hashes))
     BATCH_SIZE = 500
-    cursor = conn.cursor()
-    for i in range(0, len(unique_hashes), BATCH_SIZE):
-        batch = unique_hashes[i : i + BATCH_SIZE]
-        placeholders = ",".join("?" for _ in batch)
-        cursor.execute(
-            f"SELECT hash, embedding FROM chunk_embeddings WHERE hash IN ({placeholders})",
-            batch,
-        )
-        for h, emb_json in cursor.fetchall():
-            try:
-                cached_embeddings[h] = json.loads(emb_json)
-            except Exception:
-                pass
+    with get_connection() as db_conn:
+        for i in range(0, len(unique_hashes), BATCH_SIZE):
+            batch = unique_hashes[i : i + BATCH_SIZE]
+            stmt = select(embedding_cache.c.hash, embedding_cache.c.embedding).where(
+                embedding_cache.c.hash.in_(batch)
+            )
+            for h, emb_bytes in db_conn.execute(stmt).fetchall():
+                try:
+                    if emb_bytes is not None:
+                        cached_embeddings[h] = np.frombuffer(bytes(emb_bytes), dtype=np.float32).tolist()
+                except Exception:
+                    pass
 
     hits = sum(1 for h in text_hashes if h in cached_embeddings)
     misses = len(text_hashes) - hits
@@ -442,18 +421,21 @@ def append_to_user_index(
             new_embs = embedding_model.embed_documents(to_encode)
 
         now_str = datetime.now(timezone.utc).isoformat()
-        rows_to_insert = [
-            (h, json.dumps(emb), now_str)
-            for h, emb in zip(uncached_hashes, new_embs)
-        ]
-        cursor.executemany(
-            "INSERT OR IGNORE INTO chunk_embeddings (hash, embedding, created_at) VALUES (?, ?, ?)",
-            rows_to_insert,
-        )
-        conn.commit()
-
-        for h, emb in zip(uncached_hashes, new_embs):
-            cached_embeddings[h] = emb
+        with transaction() as db_conn:
+            for h, emb in zip(uncached_hashes, new_embs):
+                cached_embeddings[h] = emb
+                emb_bytes = np.asarray(emb, dtype=np.float32).tobytes()
+                exists = db_conn.execute(
+                    select(embedding_cache.c.hash).where(embedding_cache.c.hash == h)
+                ).first()
+                if not exists:
+                    db_conn.execute(
+                        embedding_cache.insert().values(
+                            hash=h,
+                            embedding=emb_bytes,
+                            created_at=now_str,
+                        )
+                    )
 
     # Rebuild the full embedding list in the original chunk order
     embeddings = [cached_embeddings[h] for h in text_hashes]
@@ -594,21 +576,19 @@ def remove_document_from_index(user_id: str, filename: str) -> int:
             metadatas = [d.metadata for d in remaining_docs]
             text_hashes = [_hash_text(t) for t in texts]
 
-            conn = _get_cache_conn()
-            cursor = conn.cursor()
             cached_embeddings: Dict[str, List[float]] = {}
-            for i in range(0, len(text_hashes), 500):
-                batch = text_hashes[i:i + 500]
-                placeholders = ",".join("?" for _ in batch)
-                cursor.execute(
-                    f"SELECT hash, embedding FROM chunk_embeddings WHERE hash IN ({placeholders})",
-                    batch,
-                )
-                for h, emb_json in cursor.fetchall():
-                    try:
-                        cached_embeddings[h] = json.loads(emb_json)
-                    except Exception:
-                        pass
+            with get_connection() as db_conn:
+                for i in range(0, len(text_hashes), 500):
+                    batch = text_hashes[i:i + 500]
+                    stmt = select(embedding_cache.c.hash, embedding_cache.c.embedding).where(
+                        embedding_cache.c.hash.in_(batch)
+                    )
+                    for h, emb_bytes in db_conn.execute(stmt).fetchall():
+                        try:
+                            if emb_bytes is not None:
+                                cached_embeddings[h] = np.frombuffer(bytes(emb_bytes), dtype=np.float32).tolist()
+                        except Exception:
+                            pass
 
             missing = [t for t, h in zip(texts, text_hashes) if h not in cached_embeddings]
             if missing:

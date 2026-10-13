@@ -16,6 +16,8 @@ __pycache__/
 
 # User Data & Generated Storage
 vectorstore/
+vectorstore_backup_*/
+backend/vectorstore_backup_*/
 *.db
 *.db-shm
 *.db-wal

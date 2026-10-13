@@ -33,6 +33,7 @@ services:
       - INJECTION_DEFENSE_ENABLED=${INJECTION_DEFENSE_ENABLED:-true}
       - MAX_QUESTION_CHARS=${MAX_QUESTION_CHARS:-2000}
       - PII_MASKING=${PII_MASKING:-off}
+      - DATABASE_URL=${DATABASE_URL:-postgresql+psycopg://postgres:postgres@postgres:5432/docmind}
     restart: unless-stopped
     networks:
       - rag_network
@@ -68,7 +69,7 @@ services:
       start_period: 30s
 
   postgres:
-    image: postgres:16
+    image: pgvector/pgvector:pg16
     container_name: docmind_postgres
     ports:
       - "5432:5432"
