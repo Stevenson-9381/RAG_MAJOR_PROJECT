@@ -96,6 +96,7 @@ from src.retriever import (
     format_sources, invalidate_user_cache,
     retrieve_and_rerank,
 )
+from src.db import bump_library_version
 from src.query_rewriter import rewrite_query
 from src.document_store import (
     get_all_documents, get_document_stats,
@@ -126,7 +127,10 @@ from src.config import (
     RATE_LIMIT_AUTH, RATE_LIMIT_UPLOAD, RATE_LIMIT_CHAT,
     COOKIE_NAME, COOKIE_SECURE, COOKIE_SAMESITE, RETURN_TOKEN_IN_BODY,
     INJECTION_DEFENSE_ENABLED, MAX_QUESTION_CHARS,
+    ANSWER_CACHE_ENABLED, ROUTING_ENABLED, GROQ_MODEL_FAST, GROQ_MODEL,
 )
+import src.cache.answer_cache as answer_cache
+from src.routing import choose_model
 import unicodedata
 from src.guardrails.upload_check import verify_file_content, UploadRejected
 from src.guardrails.injection import build_context_block, filter_chunks
@@ -315,6 +319,7 @@ class ChatRequest(BaseModel):
     use_query_rewriting: Optional[bool] = None  # Per-request override (None = use env default)
     show_thinking: Optional[bool] = None  # Per-request override for streaming reasoning tokens
     use_agent: Optional[bool] = None  # Per-request override to enable LangGraph agent
+    use_cache: Optional[bool] = True  # Per-request override to enable/disable answer cache
 
 
 class AnswerResponse(BaseModel):
@@ -330,6 +335,7 @@ class ChatResponse(BaseModel):
     reasoning: Optional[str] = None
     structured: Optional[dict] = None
     warnings: list[str] = Field(default_factory=list)
+    cached: Optional[bool] = False
 
 
 
@@ -664,6 +670,7 @@ async def upload_document(
             )
 
         invalidate_user_cache(user_id)
+        bump_library_version(user_id)
         all_docs = get_all_documents(user_id)
 
         return UploadResponse(
@@ -712,6 +719,7 @@ def delete_document(
         )
     remove_document_from_index(user_id, filename)
     invalidate_user_cache(user_id)
+    bump_library_version(user_id)
     return {
         "status": "removed",
         "filename": filename,
@@ -851,6 +859,56 @@ async def stream_answer(
         agent_result: dict = {}
         yield_reasoning = body.show_thinking if body.show_thinking is not None else SHOW_THINKING_PROCESS
 
+        # Check answer cache before running agent or legacy pipeline
+        use_cache_effective = body.use_cache if body.use_cache is not None else True
+        history_before = get_history(conversation_id)
+        if use_cache_effective and ANSWER_CACHE_ENABLED and len(history_before) == 0:
+            cached_hit = answer_cache.get(
+                user_id=user_id,
+                question=question,
+                provider=provider_name,
+                model=getattr(provider, "model", None),
+            )
+            if cached_hit:
+                logger.info(f"[STREAM] Cache HIT for question: '{question[:50]}'")
+                chunk_size = 40
+                for i in range(0, len(cached_hit.answer), chunk_size):
+                    chunk = cached_hit.answer[i:i + chunk_size]
+                    yield f"data: {json.dumps({'type':'token','content':chunk}, ensure_ascii=False)}\n\n"
+                    await asyncio.sleep(0.01)
+
+                add_message(conversation_id, "user", question)
+                add_message(
+                    conversation_id,
+                    "assistant",
+                    cached_hit.answer,
+                    sources=cached_hit.sources,
+                    provider=cached_hit.provider,
+                    latency_seconds=0.0,
+                    prompt_tokens=0,
+                    completion_tokens=0,
+                    cached=True,
+                    model=cached_hit.model,
+                )
+                add_exchange(conversation_id, question, cached_hit.answer)
+                ans_payload = build_answer_payload(cached_hit.answer, cached_hit.sources, cached_hit.provider)
+
+                meta_event = {
+                    "type": "metadata",
+                    "sources": cached_hit.sources,
+                    "conversation_id": conversation_id,
+                    "provider": cached_hit.provider,
+                    "citations_valid": ans_payload.citations_valid,
+                    "refused": ans_payload.refused,
+                    "warnings": [],
+                    "cached": True,
+                }
+                yield f"data: {json.dumps(meta_event)}\n\n"
+                yield "data: [DONE]\n\n"
+                with trace_request("stream_answer", user_id=user_id, session_id=conversation_id, input=question) as req_trace:
+                    req_trace.update(output=cached_hit.answer, tags=["cached"])
+                return
+
         def run_legacy():
             queries = None
             should_rewrite = body.use_query_rewriting if body.use_query_rewriting is not None else QUERY_REWRITING_ENABLED
@@ -887,8 +945,25 @@ async def stream_answer(
             agent_result["sources"] = format_sources(docs)
             agent_result["provider"] = provider_name
             history = get_history(conversation_id)
+
+            # Model routing
+            route = choose_model(provider_name, question, docs, len(history))
+            model_override = GROQ_MODEL_FAST if (route == "fast" and GROQ_MODEL_FAST) else None
+            model_used = model_override or (GROQ_MODEL if provider_name == "groq" else getattr(provider, "model", None))
+            if not isinstance(model_used, str):
+                model_used = None
+            agent_result["model"] = model_used
+
             messages = _build_messages(question, context, history)
-            for item in provider.chat(messages, stream=True, yield_reasoning=yield_reasoning):
+            chat_kwargs = {"stream": True, "yield_reasoning": yield_reasoning}
+            if model_override:
+                chat_kwargs["model"] = model_override
+            try:
+                chat_iter = provider.chat(messages, **chat_kwargs)
+            except TypeError:
+                chat_kwargs.pop("model", None)
+                chat_iter = provider.chat(messages, **chat_kwargs)
+            for item in chat_iter:
                 token_queue.put(item)
 
         def producer():
@@ -912,6 +987,7 @@ async def stream_answer(
                             agent_result["full_answer"] = final_state.get("answer", "")
                             agent_result["warnings"] = final_state.get("warnings", [])
                             agent_result["provider"] = f"{provider_name}:agent"
+                            agent_result["model"] = final_state.get("model_used")
                             return
                         except Exception as e:
                             logger.warning(f"LangGraph agent failed ({e}), falling back to legacy pipeline...")
@@ -927,7 +1003,8 @@ async def stream_answer(
                     error_box.append(str(e))
                 finally:
                     ans_out = agent_result.get("full_answer") or ""
-                    req_trace.update(output=ans_out)
+                    model_recorded = agent_result.get("model")
+                    req_trace.update(output=ans_out, metadata={"model": model_recorded} if model_recorded else None)
                     token_queue.put(None)
 
         threading.Thread(target=producer, daemon=True).start()
@@ -984,10 +1061,12 @@ async def stream_answer(
         sources = agent_result.get("sources", [])
         warnings = agent_result.get("warnings", [])
         provider_used = agent_result.get("provider", provider_name)
+        model_used = agent_result.get("model")
         is_paused = bool((agent_result.get("state") or {}).get("paused"))
 
         # Output guard: check if streaming answer leaks system prompt
-        if INJECTION_DEFENSE_ENABLED and leaks_system_prompt(full_answer):
+        is_output_leaked = bool(INJECTION_DEFENSE_ENABLED and leaks_system_prompt(full_answer))
+        if is_output_leaked:
             log_event("guardrails", "output_guard_blocked", reason="system_prompt_leak")
             logger.warning("[output_guard_blocked] System prompt leak detected in streaming answer.")
             yield f"data: {json.dumps({'type':'warning','content':'Potential system prompt leak detected.'})}\n\n"
@@ -996,7 +1075,7 @@ async def stream_answer(
 
         if is_paused:
             add_message(conversation_id, "user", question)
-            yield f"data: {json.dumps({'type':'metadata','sources':[],'conversation_id':conversation_id,'provider':provider_used,'paused':True,'warnings':warnings})}\n\n"
+            yield f"data: {json.dumps({'type':'metadata','sources':[],'conversation_id':conversation_id,'provider':provider_used,'paused':True,'warnings':warnings,'cached':False})}\n\n"
         elif full_answer.strip() and not has_error:
             latency = round(time.time() - t_start, 2)
             logger.info(f"[DEBUG_STREAM] Answer generation completed successfully: length={len(full_answer)}, latency={latency}s")
@@ -1006,11 +1085,31 @@ async def stream_answer(
             add_message(conversation_id, "user", question)
             add_message(conversation_id, "assistant", stored_answer,
                         sources=sources, provider=provider_used, latency_seconds=latency,
-                        prompt_tokens=prompt_toks, completion_tokens=comp_toks)
+                        prompt_tokens=prompt_toks, completion_tokens=comp_toks,
+                        cached=False, model=model_used)
 
             add_exchange(conversation_id, question, stored_answer)
+
+            # Answer cache storage check
+            action_name = (agent_result.get("state") or {}).get("action", "search_docs")
+            flow = "search" if action_name in ("search_docs", None) else action_name
+            if answer_cache.is_cachable_flow(
+                history_len=len(history_before),
+                show_thinking=bool(yield_reasoning),
+                flow=flow,
+                output_guard_flagged=is_output_leaked,
+            ):
+                answer_cache.put(
+                    user_id=user_id,
+                    question=question,
+                    answer=stored_answer,
+                    sources=sources,
+                    provider=provider_name,
+                    model=model_used,
+                )
+
             ans_payload = build_answer_payload(full_answer, sources, provider_used)
-            yield f"data: {json.dumps({'type':'metadata','sources':sources,'conversation_id':conversation_id,'provider':provider_used,'citations_valid':ans_payload.citations_valid,'refused':ans_payload.refused,'warnings':warnings})}\n\n"
+            yield f"data: {json.dumps({'type':'metadata','sources':sources,'conversation_id':conversation_id,'provider':provider_used,'citations_valid':ans_payload.citations_valid,'refused':ans_payload.refused,'warnings':warnings,'cached':False})}\n\n"
         elif not has_error:
             logger.warning("[DEBUG_STREAM] Generation complete but full_answer is empty or whitespace. Emitting error SSE.")
             yield f"data: {json.dumps({'type':'error','content':'The AI model returned an empty response. Please try again.'})}\n\n"
@@ -1175,6 +1274,44 @@ async def chat(
         except (ConnectionError, EnvironmentError, RuntimeError) as e:
             raise HTTPException(status_code=503, detail=str(e))
 
+        use_cache_effective = body.use_cache if body.use_cache is not None else True
+        history_before = get_history(conversation_id)
+        if use_cache_effective and ANSWER_CACHE_ENABLED and len(history_before) == 0:
+            cached_hit = answer_cache.get(
+                user_id=user_id,
+                question=question,
+                provider=provider.name,
+                model=getattr(provider, "model", None),
+            )
+            if cached_hit:
+                logger.info(f"[/chat] Cache HIT for question: '{question[:50]}'")
+                add_message(conversation_id, "user", question)
+                add_message(
+                    conversation_id,
+                    "assistant",
+                    cached_hit.answer,
+                    sources=cached_hit.sources,
+                    provider=cached_hit.provider,
+                    latency_seconds=0.0,
+                    prompt_tokens=0,
+                    completion_tokens=0,
+                    cached=True,
+                    model=cached_hit.model,
+                )
+                add_exchange(conversation_id, question, cached_hit.answer)
+                ans_structured = build_answer_payload(cached_hit.answer, cached_hit.sources, cached_hit.provider).model_dump()
+                req_trace.update(output=cached_hit.answer, tags=["cached"])
+                return ChatResponse(
+                    answer=cached_hit.answer,
+                    sources=cached_hit.sources,
+                    conversation_id=conversation_id,
+                    provider=cached_hit.provider,
+                    reasoning=None,
+                    structured=ans_structured,
+                    warnings=[],
+                    cached=True,
+                )
+
         t_start = time.time()
         try:
             use_agent_effective = body.use_agent if body.use_agent is not None else AGENT_ENABLED
@@ -1192,8 +1329,10 @@ async def chat(
                     answer = state.get("answer", "")
                     sources = state.get("sources", [])
                     warnings = state.get("warnings", [])
+                    model_used = state.get("model_used")
 
-                    if INJECTION_DEFENSE_ENABLED and leaks_system_prompt(answer):
+                    is_output_leaked = bool(INJECTION_DEFENSE_ENABLED and leaks_system_prompt(answer))
+                    if is_output_leaked:
                         log_event("guardrails", "output_guard_blocked", reason="system_prompt_leak")
                         logger.warning("[output_guard_blocked] System prompt leak detected in agent /chat answer.")
                         answer = REFUSAL_TEXT
@@ -1209,10 +1348,30 @@ async def chat(
                     add_message(conversation_id, "user", question)
                     add_message(conversation_id, "assistant", answer,
                                 sources=sources, provider=provider_tag, latency_seconds=latency,
-                                prompt_tokens=prompt_toks, completion_tokens=comp_toks)
+                                prompt_tokens=prompt_toks, completion_tokens=comp_toks,
+                                cached=False, model=model_used)
                     add_exchange(conversation_id, question, answer)
+
+                    # Store in cache if eligible
+                    action_name = state.get("action", "search_docs")
+                    flow = "search" if action_name in ("search_docs", None) else action_name
+                    if answer_cache.is_cachable_flow(
+                        history_len=len(history_before),
+                        show_thinking=False,
+                        flow=flow,
+                        output_guard_flagged=is_output_leaked,
+                    ):
+                        answer_cache.put(
+                            user_id=user_id,
+                            question=question,
+                            answer=answer,
+                            sources=sources,
+                            provider=provider.name,
+                            model=model_used,
+                        )
+
                     ans_structured = build_answer_payload(answer, sources, provider_tag).model_dump()
-                    req_trace.update(output=answer)
+                    req_trace.update(output=answer, metadata={"model": model_used} if model_used else None)
                     return ChatResponse(
                         answer=answer,
                         sources=sources,
@@ -1221,6 +1380,7 @@ async def chat(
                         reasoning=None,
                         structured=ans_structured,
                         warnings=warnings,
+                        cached=False,
                     )
                 except Exception as e:
                     logger.warning(f"Agent failed in /chat ({e}), falling back to legacy pipeline...")
@@ -1243,8 +1403,24 @@ async def chat(
                 latency = round(time.time() - t_start, 2)
                 add_message(conversation_id, "user", question)
                 add_message(conversation_id, "assistant", gate_answer, sources=[], provider="gate", latency_seconds=latency,
-                            prompt_tokens=0, completion_tokens=0)
+                            prompt_tokens=0, completion_tokens=0, cached=False)
                 add_exchange(conversation_id, question, gate_answer)
+
+                if answer_cache.is_cachable_flow(
+                    history_len=len(history_before),
+                    show_thinking=False,
+                    flow="gate",
+                    output_guard_flagged=False,
+                ):
+                    answer_cache.put(
+                        user_id=user_id,
+                        question=question,
+                        answer=gate_answer,
+                        sources=[],
+                        provider=provider.name,
+                        model=getattr(provider, "model", None),
+                    )
+
                 gate_structured = build_answer_payload(gate_answer, [], "gate").model_dump()
                 req_trace.update(output=gate_answer)
                 return ChatResponse(
@@ -1255,22 +1431,39 @@ async def chat(
                     reasoning=None,
                     structured=gate_structured,
                     warnings=warnings,
+                    cached=False,
                 )
 
             context = build_context_block(docs)
 
-            history  = get_history(conversation_id)
+            history = get_history(conversation_id)
+
+            # Model routing
+            route = choose_model(provider.name, question, docs, len(history))
+            model_override = GROQ_MODEL_FAST if (route == "fast" and GROQ_MODEL_FAST) else None
+            model_used = model_override or (GROQ_MODEL if provider.name == "groq" else getattr(provider, "model", None))
+            if not isinstance(model_used, str):
+                model_used = None
+
             messages = _build_messages(question, context, history)
 
             yield_reasoning = body.show_thinking if body.show_thinking is not None else SHOW_THINKING_PROCESS
-            t_start  = time.time()
-            chat_result = provider.chat(messages, stream=False, yield_reasoning=yield_reasoning)
+            t_start = time.time()
+            chat_kwargs = {"stream": False, "yield_reasoning": yield_reasoning}
+            if model_override:
+                chat_kwargs["model"] = model_override
+            try:
+                chat_result = provider.chat(messages, **chat_kwargs)
+            except TypeError:
+                chat_kwargs.pop("model", None)
+                chat_result = provider.chat(messages, **chat_kwargs)
             if yield_reasoning and isinstance(chat_result, tuple):
                 answer, reasoning = chat_result
             else:
                 answer, reasoning = (chat_result, None) if isinstance(chat_result, str) else (chat_result[0], chat_result[1])
 
-            if INJECTION_DEFENSE_ENABLED and leaks_system_prompt(answer):
+            is_output_leaked = bool(INJECTION_DEFENSE_ENABLED and leaks_system_prompt(answer))
+            if is_output_leaked:
                 log_event("guardrails", "output_guard_blocked", reason="system_prompt_leak")
                 logger.warning("[output_guard_blocked] System prompt leak detected in legacy /chat answer.")
                 answer = REFUSAL_TEXT
@@ -1278,7 +1471,7 @@ async def chat(
             if INJECTION_DEFENSE_ENABLED:
                 answer = strip_unsafe_markdown(answer)
 
-            latency  = round(time.time() - t_start, 2)
+            latency = round(time.time() - t_start, 2)
 
             # Persist to SQLite
             sources = format_sources(docs)
@@ -1288,12 +1481,28 @@ async def chat(
             add_message(conversation_id, "user", question)
             add_message(conversation_id, "assistant", answer,
                         sources=sources, provider=provider.name, latency_seconds=latency,
-                        prompt_tokens=prompt_toks, completion_tokens=comp_toks)
+                        prompt_tokens=prompt_toks, completion_tokens=comp_toks,
+                        cached=False, model=model_used)
             # Update in-memory cache
             add_exchange(conversation_id, question, answer)
 
+            if answer_cache.is_cachable_flow(
+                history_len=len(history_before),
+                show_thinking=bool(yield_reasoning),
+                flow="search",
+                output_guard_flagged=is_output_leaked,
+            ):
+                answer_cache.put(
+                    user_id=user_id,
+                    question=question,
+                    answer=answer,
+                    sources=sources,
+                    provider=provider.name,
+                    model=model_used,
+                )
+
             ans_structured = build_answer_payload(answer, sources, provider.name).model_dump()
-            req_trace.update(output=answer)
+            req_trace.update(output=answer, metadata={"model": model_used} if model_used else None)
 
             return ChatResponse(
                 answer=answer,
@@ -1303,6 +1512,7 @@ async def chat(
                 reasoning=reasoning,
                 structured=ans_structured,
                 warnings=warnings,
+                cached=False,
             )
 
         except (ConnectionError, EnvironmentError, RuntimeError) as e:

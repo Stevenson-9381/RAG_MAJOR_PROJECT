@@ -44,12 +44,9 @@ def retrieve_candidates_pg(
     """
     store = get_vector_store("pgvector")
 
-    # 1. Embed query for dense search
-    model = get_embedding_model()
-    if hasattr(model, "client") and hasattr(model.client, "encode"):
-        query_vec = model.client.encode([query], normalize_embeddings=True)[0].tolist()
-    else:
-        query_vec = model.embed_query(query)
+    # 1. Embed query for dense search via query embedding cache
+    from src.cache.embedding_cache import embed_query_cached
+    query_vec = embed_query_cached(query)
 
     # 2. Retrieve dense top k
     dense_hits = store.search_dense(user_id=user_id, query_embedding=query_vec, k=k)

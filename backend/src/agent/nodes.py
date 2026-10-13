@@ -192,11 +192,28 @@ def answer_node(state: AgentState, config: Optional[Dict[str, Any]] = None) -> D
         emit, provider = _get_emit_and_provider(config, state)
         emit({"type": "step", "node": "answer", "status": "start"})
 
-        context = build_context_block(state.get("hits", []))
-        messages = _build_messages(state["question"], context, state.get("history", []))
+        hits = state.get("hits", [])
+        history = state.get("history", [])
+        from src.routing import choose_model
+        from src.config import GROQ_MODEL_FAST, GROQ_MODEL
+        route = choose_model(provider.name, state.get("question", ""), hits, len(history))
+        model_override = GROQ_MODEL_FAST if (route == "fast" and GROQ_MODEL_FAST) else None
+        active_model = model_override or (getattr(provider, "model", None) if isinstance(getattr(provider, "model", None), str) else GROQ_MODEL)
+
+        context = build_context_block(hits)
+        messages = _build_messages(state["question"], context, history)
+
+        chat_kwargs = {"stream": True, "yield_reasoning": True}
+        if model_override:
+            chat_kwargs["model"] = model_override
+        try:
+            chat_iter = provider.chat(messages, **chat_kwargs)
+        except TypeError:
+            chat_kwargs.pop("model", None)
+            chat_iter = provider.chat(messages, **chat_kwargs)
 
         full_answer = ""
-        for item in provider.chat(messages, stream=True, yield_reasoning=True):
+        for item in chat_iter:
             if isinstance(item, tuple):
                 event_type, text = item
                 if event_type == "reasoning":
@@ -209,8 +226,8 @@ def answer_node(state: AgentState, config: Optional[Dict[str, Any]] = None) -> D
                 emit({"type": "token", "content": item})
 
         emit({"type": "step", "node": "answer", "status": "end", "detail": f"Answer length: {len(full_answer)} chars"})
-        sp.update(output=full_answer)
-        return {"answer": full_answer}
+        sp.update(output=full_answer, metadata={"model": active_model, "route": route})
+        return {"answer": full_answer, "model_used": active_model}
 
 
 # ─── 6. Self-Check Node ──────────────────────────────────────────────────────
@@ -421,6 +438,8 @@ def confirm_delete_node(state: AgentState, config: Optional[Dict[str, Any]] = No
             remove_document_from_index(user_id, matched_name)
             from src.retriever import invalidate_user_cache
             invalidate_user_cache(user_id)
+            from src.db import bump_library_version
+            bump_library_version(user_id)
             answer = f"Deleted {matched_name}."
         else:
             answer = "Okay, nothing was deleted."

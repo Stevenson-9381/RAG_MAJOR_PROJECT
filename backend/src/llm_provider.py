@@ -75,6 +75,7 @@ class LLMProvider(ABC):
         messages: list[dict],
         stream: bool = True,
         yield_reasoning: bool = False,
+        model: Optional[str] = None,
     ) -> Union[str, Tuple[str, Optional[str]], Generator[Union[str, Tuple[str, str]], None, None]]:
         ...
 
@@ -167,10 +168,12 @@ class OllamaProvider(LLMProvider):
         messages: list[dict],
         stream: bool = True,
         yield_reasoning: bool = False,
+        model: Optional[str] = None,
     ) -> Union[str, Tuple[str, Optional[str]], Generator[Union[str, Tuple[str, str]], None, None]]:
+        active_model = model or self._model
         url = f"{self._host}/api/chat"
         payload = {
-            "model": self._model,
+            "model": active_model,
             "messages": messages,
             "stream": stream,
             "options": {
@@ -361,31 +364,38 @@ class GroqProvider(LLMProvider):
     def name(self) -> str:
         return "groq"
 
+    @property
+    def model(self) -> str:
+        return self._model
+
     def chat(
         self,
         messages: list[dict],
         stream: bool = True,
         yield_reasoning: bool = False,
+        model: Optional[str] = None,
     ) -> Union[str, Tuple[str, Optional[str]], Generator[Union[str, Tuple[str, str]], None, None]]:
         if stream:
-            return self._stream_chat(messages, yield_reasoning=yield_reasoning)
+            return self._stream_chat(messages, yield_reasoning=yield_reasoning, model=model)
         else:
-            return self._sync_chat(messages, yield_reasoning=yield_reasoning)
+            return self._sync_chat(messages, yield_reasoning=yield_reasoning, model=model)
 
     def _stream_chat(
         self,
         messages: list[dict],
         yield_reasoning: bool = False,
+        model: Optional[str] = None,
     ) -> Generator[Union[str, Tuple[str, str]], None, None]:
         t_start = time.time()
         ttft = None
         full_answer_text = ""
         raw_usage = None
+        active_model = model or self._model
 
-        with generation(name="groq.chat", model=self._model, input=messages) as gen:
+        with generation(name="groq.chat", model=active_model, input=messages) as gen:
             try:
                 response = self._client.chat.completions.create(
-                    model=self._model,
+                    model=active_model,
                     messages=messages,
                     temperature=self._temperature,
                     max_tokens=self._max_tokens,
@@ -511,11 +521,13 @@ class GroqProvider(LLMProvider):
         self,
         messages: list[dict],
         yield_reasoning: bool = False,
+        model: Optional[str] = None,
     ) -> Union[str, Tuple[str, Optional[str]]]:
-        with generation(name="groq.chat", model=self._model, input=messages) as gen:
+        active_model = model or self._model
+        with generation(name="groq.chat", model=active_model, input=messages) as gen:
             try:
                 response = self._client.chat.completions.create(
-                    model=self._model,
+                    model=active_model,
                     messages=messages,
                     temperature=self._temperature,
                     max_tokens=self._max_tokens,
@@ -711,9 +723,17 @@ class PiiMaskingProviderWrapper(LLMProvider):
         messages: list[dict],
         stream: bool = True,
         yield_reasoning: bool = False,
+        model: Optional[str] = None,
     ) -> Union[str, Tuple[str, Optional[str]], Generator[Union[str, Tuple[str, str]], None, None]]:
         if not self.is_masking_active:
-            return self._provider.chat(messages, stream=stream, yield_reasoning=yield_reasoning)
+            kwargs = {"stream": stream, "yield_reasoning": yield_reasoning}
+            if model is not None:
+                kwargs["model"] = model
+            try:
+                return self._provider.chat(messages, **kwargs)
+            except TypeError:
+                kwargs.pop("model", None)
+                return self._provider.chat(messages, **kwargs)
 
         masked_messages = self._prepare_masked_messages(messages)
         log_event(
@@ -725,17 +745,26 @@ class PiiMaskingProviderWrapper(LLMProvider):
         logger.info(f"[LLM_PROVIDER] Calling {self._provider.name} with masked messages: {masked_messages}")
 
         if stream:
-            return self._stream_wrapper(masked_messages, yield_reasoning=yield_reasoning)
+            return self._stream_wrapper(masked_messages, yield_reasoning=yield_reasoning, model=model)
         else:
-            return self._sync_wrapper(masked_messages, yield_reasoning=yield_reasoning)
+            return self._sync_wrapper(masked_messages, yield_reasoning=yield_reasoning, model=model)
 
     def _stream_wrapper(
         self,
         masked_messages: list[dict],
         yield_reasoning: bool = False,
+        model: Optional[str] = None,
     ) -> Generator[Union[str, Tuple[str, str]], None, None]:
         stream_unmasker = StreamUnmasker(self.masker)
-        raw_gen = self._provider.chat(masked_messages, stream=True, yield_reasoning=yield_reasoning)
+        kwargs = {"stream": True, "yield_reasoning": yield_reasoning}
+        if model is not None:
+            kwargs["model"] = model
+        try:
+            raw_gen = self._provider.chat(masked_messages, **kwargs)
+        except TypeError:
+            kwargs.pop("model", None)
+            raw_gen = self._provider.chat(masked_messages, **kwargs)
+
         for item in raw_gen:
             if isinstance(item, tuple):
                 event_type, text = item
@@ -764,8 +793,16 @@ class PiiMaskingProviderWrapper(LLMProvider):
         self,
         masked_messages: list[dict],
         yield_reasoning: bool = False,
+        model: Optional[str] = None,
     ) -> Union[str, Tuple[str, Optional[str]]]:
-        raw_res = self._provider.chat(masked_messages, stream=False, yield_reasoning=yield_reasoning)
+        kwargs = {"stream": False, "yield_reasoning": yield_reasoning}
+        if model is not None:
+            kwargs["model"] = model
+        try:
+            raw_res = self._provider.chat(masked_messages, **kwargs)
+        except TypeError:
+            kwargs.pop("model", None)
+            raw_res = self._provider.chat(masked_messages, **kwargs)
         if isinstance(raw_res, tuple):
             content, reasoning = raw_res
             unmasked_content = self.masker.unmask(content)

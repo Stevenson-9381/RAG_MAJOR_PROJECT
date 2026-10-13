@@ -138,5 +138,18 @@ MAX_QUESTION_CHARS = int(os.getenv("MAX_QUESTION_CHARS", 2000))
 # ─── Privacy: PII Masking ────────────────────────────────────────────────────
 PII_MASKING = os.getenv("PII_MASKING", "off").lower()
 
+# ─── Answer Cache ─────────────────────────────────────────────────────────────
+ANSWER_CACHE_ENABLED = os.getenv("ANSWER_CACHE_ENABLED", "true").lower() in ("true", "1", "yes")
+ANSWER_CACHE_TTL_HOURS = int(os.getenv("ANSWER_CACHE_TTL_HOURS", 24))
+ANSWER_CACHE_MAX_PER_USER = int(os.getenv("ANSWER_CACHE_MAX_PER_USER", 200))
+# Increase PROMPT_VERSION whenever a prompt changes to invalidate cached answers
+PROMPT_VERSION = os.getenv("PROMPT_VERSION", "1")
+
+# ─── Model Routing ────────────────────────────────────────────────────────────
+ROUTING_ENABLED = os.getenv("ROUTING_ENABLED", "false").lower() in ("true", "1", "yes")
+GROQ_MODEL_FAST = os.getenv("GROQ_MODEL_FAST", "")
+ROUTE_MAX_QUESTION_WORDS = int(os.getenv("ROUTE_MAX_QUESTION_WORDS", 15))
+ROUTE_MIN_TOP_SCORE = float(os.getenv("ROUTE_MIN_TOP_SCORE", 1.70))
+
 
 

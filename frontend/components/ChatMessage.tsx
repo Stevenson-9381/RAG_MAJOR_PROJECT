@@ -325,10 +325,21 @@ export default function ChatMessage({ message, onRetry, onApprove }: Props) {
               {message.verification.grounded ? '✓ verified' : '⚠️ check sources'}
             </span>
           )}
-          {!isUser && message.error && onRetry && (
+          {!isUser && message.cached && !message.isStreaming && (
+            <span className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+              ⚡ cached
+            </span>
+          )}
+          {!isUser && !message.isStreaming && onRetry && (message.error || message.cached) && (
             <button
               onClick={onRetry}
-              className="text-xs font-medium text-red-600 hover:text-red-700 hover:underline flex items-center gap-1"
+              className={clsx(
+                "text-xs font-medium hover:underline flex items-center gap-1",
+                message.error
+                  ? "text-red-600 hover:text-red-700"
+                  : "text-slate-500 hover:text-indigo-600"
+              )}
+              title={message.cached ? "Regenerate without cache" : "Retry"}
             >
               🔄 Retry
             </button>

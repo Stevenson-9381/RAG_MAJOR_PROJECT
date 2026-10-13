@@ -106,6 +106,8 @@ class FaissStore:
 
     def wipe_user(self, user_id: str) -> None:
         invalidate_user_cache(user_id)
+        from src.db import bump_library_version
+        bump_library_version(user_id)
         index_dir = os.path.join("vectorstore", user_id)
         if os.path.exists(index_dir):
             shutil.rmtree(index_dir, ignore_errors=True)

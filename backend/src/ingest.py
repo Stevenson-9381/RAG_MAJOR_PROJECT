@@ -11,10 +11,20 @@ Supports: .pdf, .docx, .pptx, .txt, .csv, .xlsx, .xls
 import os
 os.environ.setdefault("TRANSFORMERS_NO_TF", "1")
 
+import sys
+if sys.platform == "win32":
+    try:
+        from pathlib import Path
+        _torch_lib = Path(sys.executable).parent.parent / "Lib" / "site-packages" / "torch" / "lib"
+        if _torch_lib.exists():
+            os.add_dll_directory(str(_torch_lib))
+    except Exception:
+        pass
+
 # Early PyTorch initialization on the main thread (Windows DLL loader requirement)
 try:
     import torch  # noqa: F401
-except ImportError:
+except (ImportError, OSError):
     pass
 
 import json
@@ -81,6 +91,12 @@ def _hash_text(text: str, model_name: Optional[str] = None) -> str:
     return hashlib.sha256(key.encode("utf-8")).hexdigest()
 
 
+class CachedHuggingFaceEmbeddings(HuggingFaceEmbeddings):
+    def embed_query(self, text: str) -> list[float]:
+        from src.cache.embedding_cache import embed_query_cached
+        return embed_query_cached(text, embed_fn=super().embed_query, model_name=self.model_name)
+
+
 def get_embedding_model() -> HuggingFaceEmbeddings:
     """
     Get or initialize process-wide singleton embedding model.
@@ -99,11 +115,12 @@ def get_embedding_model() -> HuggingFaceEmbeddings:
                 except Exception:
                     pass
 
-                _shared_embedding_model = HuggingFaceEmbeddings(
+                base_model = CachedHuggingFaceEmbeddings(
                     model_name=EMBEDDING_MODEL,
                     model_kwargs={"device": "cpu"},
                     encode_kwargs={"normalize_embeddings": True, "batch_size": EMBEDDING_BATCH_SIZE},
                 )
+                _shared_embedding_model = base_model
                 logger.info("[INGEST] Shared embedding model loaded successfully.")
     return _shared_embedding_model
 

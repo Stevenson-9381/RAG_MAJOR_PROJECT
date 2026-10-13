@@ -53,6 +53,8 @@ export interface Message {
   error?: boolean             // true if the response was an error
   timestamp: Date
   provider?: string           // which LLM provider answered (assistant only)
+  cached?: boolean            // true if answer was served from answer_cache
+  model?: string              // model used to generate the answer
   steps?: string[]            // list of agent node names executed
   verification?: { grounded: boolean | null; unsupported_claims: string[] }
   approval?: {
@@ -127,6 +129,8 @@ export interface ConversationMessage {
   content: string
   sources: Source[] | null
   llm_provider_used: string | null
+  cached?: boolean | null
+  model?: string | null
   created_at: string
 }
 
@@ -143,7 +147,7 @@ export interface ApprovalRequiredEvent {
 export type StreamEvent =
   | { type: 'token';     content: string }
   | { type: 'reasoning'; content: string }
-  | { type: 'metadata';  sources: Source[]; conversation_id: string; provider: string; warnings?: string[] }
+  | { type: 'metadata';  sources: Source[]; conversation_id: string; provider: string; cached?: boolean; warnings?: string[] }
   | { type: 'warning';   content: string }
   | { type: 'error';     content: string }
   | StepEvent

@@ -10,7 +10,7 @@ from collections import defaultdict
 from datetime import datetime, timezone, timedelta
 from typing import List, Dict, Any
 
-from sqlalchemy import select, func
+from sqlalchemy import select, func, case
 from src.db.engine import get_connection
 from src.db.schema import conversations, messages
 
@@ -206,6 +206,9 @@ def get_analytics_summary(user_id: str) -> Dict[str, Any]:
                 func.avg(messages.c.latency_seconds).label("avg_latency"),
                 func.sum(messages.c.prompt_tokens).label("total_prompt_tokens"),
                 func.sum(messages.c.completion_tokens).label("total_completion_tokens"),
+                func.sum(
+                    case((messages.c.cached.is_(True), 1), else_=0)
+                ).label("cached_messages"),
             )
             .join(conversations, messages.c.conversation_id == conversations.c.id)
             .where(
@@ -220,6 +223,9 @@ def get_analytics_summary(user_id: str) -> Dict[str, Any]:
     total_prompt = int(stats["total_prompt_tokens"]) if stats and stats["total_prompt_tokens"] is not None else 0
     total_completion = int(stats["total_completion_tokens"]) if stats and stats["total_completion_tokens"] is not None else 0
     total_tokens = total_prompt + total_completion
+    cached_answers = int(stats["cached_messages"]) if stats and stats["cached_messages"] is not None else 0
+    cache_hit_rate = round((cached_answers / total_answers) * 100, 1) if total_answers > 0 else 0.0
+    llm_calls_saved = cached_answers
 
     return {
         "total_conversations": conv_count,
@@ -228,6 +234,8 @@ def get_analytics_summary(user_id: str) -> Dict[str, Any]:
         "total_prompt_tokens": total_prompt,
         "total_completion_tokens": total_completion,
         "total_tokens": total_tokens,
+        "cache_hit_rate": cache_hit_rate,
+        "llm_calls_saved": llm_calls_saved,
         "top_questions": get_top_questions(user_id, limit=10),
         "most_cited_documents": get_most_cited_documents(user_id, limit=10),
         "usage_over_time": get_usage_over_time(user_id, days=14),

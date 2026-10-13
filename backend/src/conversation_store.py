@@ -160,6 +160,8 @@ def get_conversation(conversation_id: str, user_id: str) -> Optional[dict]:
                 messages.c.latency_seconds,
                 messages.c.prompt_tokens,
                 messages.c.completion_tokens,
+                messages.c.cached,
+                messages.c.model,
                 messages.c.created_at,
             )
             .where(messages.c.conversation_id == conversation_id)
@@ -181,6 +183,8 @@ def get_conversation(conversation_id: str, user_id: str) -> Optional[dict]:
                 "latency_seconds": m["latency_seconds"],
                 "prompt_tokens": m["prompt_tokens"],
                 "completion_tokens": m["completion_tokens"],
+                "cached": m["cached"],
+                "model": m["model"],
                 "created_at": m["created_at"],
             }
             for m in msg_rows
@@ -197,6 +201,8 @@ def add_message(
     latency_seconds: Optional[float] = None,
     prompt_tokens: Optional[int] = None,
     completion_tokens: Optional[int] = None,
+    cached: Optional[bool] = None,
+    model: Optional[str] = None,
 ) -> str:
     """
     Add a message to an existing conversation and update conversation updated_at.
@@ -207,6 +213,8 @@ def add_message(
 
     p_toks = prompt_tokens if isinstance(prompt_tokens, int) and not isinstance(prompt_tokens, bool) else None
     c_toks = completion_tokens if isinstance(completion_tokens, int) and not isinstance(completion_tokens, bool) else None
+    model_str = model if isinstance(model, str) else None
+    cached_val = bool(cached) if cached is not None else False
 
     with transaction() as conn:
         conn.execute(
@@ -220,6 +228,8 @@ def add_message(
                 latency_seconds=latency_seconds,
                 prompt_tokens=p_toks,
                 completion_tokens=c_toks,
+                cached=cached_val,
+                model=model_str,
                 created_at=now,
             )
         )

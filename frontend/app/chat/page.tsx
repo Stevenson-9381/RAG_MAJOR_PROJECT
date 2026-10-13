@@ -194,6 +194,7 @@ export default function ChatPage() {
         sources:   m.sources ?? [],
         timestamp: new Date(m.created_at),
         provider:  (m.llm_provider_used as Message['provider']) ?? undefined,
+        cached:    m.cached ?? false,
       }))
       setMessages(mapped)
       setConversationId(id)
@@ -257,7 +258,7 @@ export default function ChatPage() {
   }
 
   // ── Submit question ───────────────────────────────────────────────────────
-  async function handleSubmit(e?: React.FormEvent, overrideQuestion?: string) {
+  async function handleSubmit(e?: React.FormEvent, overrideQuestion?: string, useCache: boolean = true) {
     e?.preventDefault()
     const question = (overrideQuestion || input).trim()
     if (!question || !authenticated || streaming) return
@@ -288,6 +289,7 @@ export default function ChatPage() {
     let   fullReasoning = ''
     let   finalSources: Source[] = []
     let   resolvedProvider: Message['provider'] = undefined
+    let   isCachedAnswer = false
     let   hasError = false
     const steps: string[] = []
     let   verification: { grounded: boolean | null; unsupported_claims: string[] } | undefined = undefined
@@ -299,6 +301,7 @@ export default function ChatPage() {
       llmMode,
       showThinking,
       useAgent,
+      useCache,
       signal: controller.signal,
       onToken(t) {
         fullContent += t
@@ -346,14 +349,21 @@ export default function ChatPage() {
           m.id === assistantId ? { ...m, warnings: [...finalWarnings] } : m
         ))
       },
-      onMetadata(sources, newConversationId, provider, warnings) {
+      onMetadata(sources, newConversationId, provider, warnings, cached) {
         finalSources = sources
         resolvedProvider = provider as Message['provider']
+        if (cached !== undefined) {
+          isCachedAnswer = cached
+        }
         if (warnings && warnings.length > 0) {
           finalWarnings.push(...warnings)
         }
         setMessages(prev => prev.map(m =>
-          m.id === assistantId ? { ...m, warnings: finalWarnings.length > 0 ? [...finalWarnings] : m.warnings } : m
+          m.id === assistantId ? {
+            ...m,
+            warnings: finalWarnings.length > 0 ? [...finalWarnings] : m.warnings,
+            cached: isCachedAnswer,
+          } : m
         ))
         if (newConversationId && newConversationId !== conversationId) {
           setConversationId(newConversationId)
@@ -389,6 +399,7 @@ export default function ChatPage() {
             warnings: finalWarnings.length > 0 ? finalWarnings : m.warnings,
             isStreaming: false,
             provider: resolvedProvider,
+            cached: isCachedAnswer || m.cached,
             error: !isApproval && (hasError || !hasValidContent),
             steps: steps.length > 0 ? steps : m.steps,
             verification: verification || m.verification,
@@ -486,7 +497,7 @@ export default function ChatPage() {
   function handleRetry() {
     const lastUserMsg = [...messages].reverse().find(m => m.role === 'user')
     if (lastUserMsg && lastUserMsg.content) {
-      handleSubmit(undefined, lastUserMsg.content)
+      handleSubmit(undefined, lastUserMsg.content, false)
     }
   }
 

@@ -278,4 +278,6 @@ class PgVectorStore:
         """Wipe all chunks for a given user_id."""
         with transaction(self.engine) as conn:
             conn.execute(text("DELETE FROM chunks WHERE user_id = :uid"), {"uid": user_id})
+        from src.db import bump_library_version
+        bump_library_version(user_id)
         logger.info(f"Wiped pgvector chunks for user '{user_id[:8]}'")

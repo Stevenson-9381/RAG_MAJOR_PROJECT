@@ -6,7 +6,7 @@ Supports SQLite (development) and PostgreSQL (production).
 """
 
 from sqlalchemy import (
-    MetaData, Table, Column, Text, Integer, Float,
+    MetaData, Table, Column, Text, Integer, Float, Boolean,
     LargeBinary, ForeignKey, UniqueConstraint, Index
 )
 
@@ -62,6 +62,8 @@ messages = Table(
     Column("latency_seconds", Float, nullable=True),
     Column("prompt_tokens", Integer, nullable=True),
     Column("completion_tokens", Integer, nullable=True),
+    Column("cached", Boolean, nullable=True),
+    Column("model", Text, nullable=True),
     Column("created_at", Text, nullable=False),
 )
 Index("idx_messages_conversation_id", messages.c.conversation_id)
@@ -99,6 +101,23 @@ user_state = Table(
     Column("user_id", Text, primary_key=True),
     Column("library_version", Integer, nullable=False, server_default="0", default=0),
 )
+
+# ─── Answer Cache ─────────────────────────────────────────────────────────────
+answer_cache = Table(
+    "answer_cache",
+    metadata,
+    Column("key", Text, primary_key=True),
+    Column("user_id", Text, nullable=False, index=True),
+    Column("answer", Text, nullable=False),
+    Column("sources_json", Text, nullable=True),
+    Column("provider", Text, nullable=False),
+    Column("model", Text, nullable=True),
+    Column("created_at", Text, nullable=False),
+    Column("expires_at", Text, nullable=False, index=True),
+    Column("hits", Integer, nullable=False, server_default="0", default=0),
+)
+Index("idx_answer_cache_user_id", answer_cache.c.user_id)
+Index("idx_answer_cache_expires_at", answer_cache.c.expires_at)
 
 # ─── Schema Meta ──────────────────────────────────────────────────────────────
 schema_meta = Table(

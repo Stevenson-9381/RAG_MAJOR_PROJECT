@@ -21,6 +21,7 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND_DIR))
 os.chdir(str(BACKEND_DIR))
 
+import torch
 import pandas as pd
 from langchain_community.vectorstores import FAISS
 from langchain_community.retrievers import BM25Retriever

@@ -25,4 +25,5 @@ class AgentState(TypedDict):
     verification: Dict[str, Any]
     error: Optional[str]
     warnings: List[str]
+    model_used: Optional[str]
 

@@ -232,6 +232,7 @@ export async function streamAnswer(params: {
   llmMode?:        LLMMode
   showThinking?:   boolean
   useAgent?:       boolean
+  useCache?:       boolean
   signal?:         AbortSignal
   onToken:         (token: string) => void
   onReasoning?:    (text: string) => void
@@ -239,11 +240,11 @@ export async function streamAnswer(params: {
   onVerification?: (verification: VerificationEvent) => void
   onApproval?:     (approval: ApprovalRequiredEvent) => void
   onWarning?:      (warning: string) => void
-  onMetadata:      (sources: Source[], conversationId: string, provider: string, warnings?: string[]) => void
+  onMetadata:      (sources: Source[], conversationId: string, provider: string, warnings?: string[], cached?: boolean) => void
   onError:         (message: string) => void
   onDone:          () => void
 }): Promise<void> {
-  const { question, conversationId, llmMode, showThinking, useAgent, signal, onToken, onReasoning, onStep, onVerification, onApproval, onWarning, onMetadata, onError, onDone } = params
+  const { question, conversationId, llmMode, showThinking, useAgent, useCache, signal, onToken, onReasoning, onStep, onVerification, onApproval, onWarning, onMetadata, onError, onDone } = params
 
   let response: Response
   try {
@@ -256,6 +257,7 @@ export async function streamAnswer(params: {
         llm_mode: llmMode ?? 'auto',
         show_thinking: showThinking ?? undefined,
         use_agent: useAgent ?? undefined,
+        use_cache: useCache ?? undefined,
       }),
     })
   } catch (err: any) {
@@ -327,7 +329,7 @@ export async function streamAnswer(params: {
               onWarning?.(event.content)
               break
             case 'metadata':
-              onMetadata(event.sources, event.conversation_id, event.provider, event.warnings)
+              onMetadata(event.sources, event.conversation_id, event.provider, event.warnings, event.cached)
               break
             case 'error':
               console.warn('[STREAM] Received error event:', event.content)

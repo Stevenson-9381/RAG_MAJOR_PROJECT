@@ -41,6 +41,8 @@ def wipe_user_index(user_id: str):
     from src.vectorstores import get_vector_store
     store = get_vector_store()
     store.wipe_user(user_id)
+    from src.db import bump_library_version
+    bump_library_version(user_id)
 
     # Also clean FAISS directory if present on disk
     index_dir = os.path.join("vectorstore", user_id)

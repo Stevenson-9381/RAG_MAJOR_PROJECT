@@ -1,0 +1,36 @@
+{
+  "fast_model_chosen": "openai/gpt-oss-20b",
+  "main_model": "qwen/qwen3.8-27b",
+  "judge_model": "openai/gpt-oss-120b",
+  "route_min_top_score": 1.7012,
+  "total_benchmark_questions": 60,
+  "questions_routed_fast": 0,
+  "share_routed_fast_pct": 0.0,
+  "main_avg_latency_s": 0.0,
+  "fast_avg_latency_s": 0.0,
+  "latency_speedup_ratio": 1.0,
+  "refusal_agreement_pct": 0.0,
+  "citation_accuracy": {
+    "main_pct": 100.0,
+    "fast_pct": 100.0,
+    "drop_pct": 0.0,
+    "passed_threshold": true
+  },
+  "judge_faithfulness_pass_rate": {
+    "main_pct": 0.0,
+    "fast_pct": 0.0,
+    "drop_pct": 0.0,
+    "passed_threshold": true
+  },
+  "criteria": {
+    "citation_drop_lte_3": true,
+    "judge_drop_lte_5": true,
+    "share_routed_gte_25": false
+  },
+  "decision": {
+    "recommended_action": "KEEP OFF",
+    "leave_routing_enabled_default": false,
+    "reason": "Citation drop: 0.0% (<=3.0%: True), Judge pass drop: 0.0% (<=5.0%: True), Share routed: 0.0% (>=25%: False)"
+  },
+  "details": []
+}
