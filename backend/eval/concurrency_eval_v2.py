@@ -21,6 +21,7 @@ import os
 import sys
 import json
 import time
+import argparse
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import numpy as np
@@ -133,21 +134,26 @@ def run_phase8():
         # 1. Benchmark Old v1 Config
         print(f"[BENCHMARK] Running OLD (v1: Top 10) with {c} concurrent user(s) ({total_requests} queries)...")
         latencies_old = []
+        errors_old = 0
         t_start = time.perf_counter()
         with ThreadPoolExecutor(max_workers=c) as executor:
             futures = [executor.submit(execute_old_pipeline, q) for q in queries_to_run]
             for fut in as_completed(futures):
-                latencies_old.append(fut.result())
+                try:
+                    latencies_old.append(fut.result())
+                except Exception as e:
+                    errors_old += 1
         t_old_batch = time.perf_counter() - t_start
 
-        old_p50 = float(np.percentile(latencies_old, 50))
-        old_p95 = float(np.percentile(latencies_old, 95))
-        old_avg = float(np.mean(latencies_old))
-        old_qps = total_requests / t_old_batch
+        old_p50 = float(np.percentile(latencies_old, 50)) if latencies_old else 0.0
+        old_p95 = float(np.percentile(latencies_old, 95)) if latencies_old else 0.0
+        old_avg = float(np.mean(latencies_old)) if latencies_old else 0.0
+        old_qps = len(latencies_old) / t_old_batch if t_old_batch > 0 else 0.0
 
         old_results[f"{c}_users"] = {
             "concurrent_workers": c,
             "total_requests": total_requests,
+            "errors": errors_old,
             "p50_ms": round(old_p50, 2),
             "p95_ms": round(old_p95, 2),
             "avg_ms": round(old_avg, 2),
@@ -157,21 +163,26 @@ def run_phase8():
         # 2. Benchmark New v2 Config
         print(f"[BENCHMARK] Running NEW (v2: Top 6) with {c} concurrent user(s) ({total_requests} queries)...")
         latencies_new = []
+        errors_new = 0
         t_start = time.perf_counter()
         with ThreadPoolExecutor(max_workers=c) as executor:
             futures = [executor.submit(execute_new_pipeline, q) for q in queries_to_run]
             for fut in as_completed(futures):
-                latencies_new.append(fut.result())
+                try:
+                    latencies_new.append(fut.result())
+                except Exception as e:
+                    errors_new += 1
         t_new_batch = time.perf_counter() - t_start
 
-        new_p50 = float(np.percentile(latencies_new, 50))
-        new_p95 = float(np.percentile(latencies_new, 95))
-        new_avg = float(np.mean(latencies_new))
-        new_qps = total_requests / t_new_batch
+        new_p50 = float(np.percentile(latencies_new, 50)) if latencies_new else 0.0
+        new_p95 = float(np.percentile(latencies_new, 95)) if latencies_new else 0.0
+        new_avg = float(np.mean(latencies_new)) if latencies_new else 0.0
+        new_qps = len(latencies_new) / t_new_batch if t_new_batch > 0 else 0.0
 
         new_results[f"{c}_users"] = {
             "concurrent_workers": c,
             "total_requests": total_requests,
+            "errors": errors_new,
             "p50_ms": round(new_p50, 2),
             "p95_ms": round(new_p95, 2),
             "avg_ms": round(new_avg, 2),
@@ -190,15 +201,23 @@ def run_phase8():
     print(f"\n[PHASE 8] Saved full concurrency results to {RESULTS_FILE.resolve()}")
 
     print("\n" + "="*95)
-    print(f"{'CONCURRENCY':<12} | {'OLD p50':<12} | {'NEW p50':<12} | {'OLD p95':<12} | {'NEW p95':<12} | {'OLD QPS':<9} | {'NEW QPS'}")
+    print(f"{'CONCURRENCY':<12} | {'OLD p50':<12} | {'NEW p50':<12} | {'OLD p95':<12} | {'NEW p95':<12} | {'OLD QPS':<9} | {'NEW QPS':<9} | {'ERRORS'}")
     print("="*95)
     for c in concurrency_levels:
         key = f"{c}_users"
         o = old_results[key]
         n = new_results[key]
-        print(f"{c:<2} Users     | {o['p50_ms']:<9.2f} ms | {n['p50_ms']:<9.2f} ms | {o['p95_ms']:<9.2f} ms | {n['p95_ms']:<9.2f} ms | {o['qps']:<6.2f}   | {n['qps']:<6.2f}")
+        print(f"{c:<2} Users     | {o['p50_ms']:<9.2f} ms | {n['p50_ms']:<9.2f} ms | {o['p95_ms']:<9.2f} ms | {n['p95_ms']:<9.2f} ms | {o['qps']:<6.2f}   | {n['qps']:<6.2f}   | {n['errors']}")
     print("="*95)
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Phase 8 Concurrency Evaluation")
+    parser.add_argument(
+        "--retrieval-only",
+        action="store_true",
+        default=True,
+        help="Run retrieval + reranking only without LLM (default: True)"
+    )
+    args = parser.parse_args()
     run_phase8()

@@ -1,0 +1,36 @@
+{
+  "user_id": "safety_eval_user_79232568",
+  "concurrent_files": 5,
+  "elapsed_seconds": 7.57,
+  "expected_total_chunks": 18,
+  "actual_total_chunks": 18,
+  "chunks_per_file": {
+    "file_1.txt": {
+      "expected": 2,
+      "actual": 2,
+      "matched": true
+    },
+    "file_2.txt": {
+      "expected": 4,
+      "actual": 4,
+      "matched": true
+    },
+    "file_3.txt": {
+      "expected": 3,
+      "actual": 3,
+      "matched": true
+    },
+    "file_4.txt": {
+      "expected": 4,
+      "actual": 4,
+      "matched": true
+    },
+    "file_5.txt": {
+      "expected": 5,
+      "actual": 5,
+      "matched": true
+    }
+  },
+  "errors": [],
+  "passed": true
+}

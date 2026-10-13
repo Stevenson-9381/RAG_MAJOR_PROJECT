@@ -86,6 +86,9 @@ DocMind is architected as a decoupled, microservices-ready full-stack applicatio
 └────────────────────────────────────────────────────────────────────────┘
 ```
 
+![Architecture Diagram](docs/images/architecture.png)
+*(Detailed specification and interactive diagrams available in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md))*
+
 ---
 
 ## ✨ Key Features
@@ -411,7 +414,17 @@ NEXT_PUBLIC_API_URL=http://localhost:8000
 
 DocMind integrates full-lifecycle observability with [Langfuse](https://langfuse.com). Every request produces a distributed trace capturing latency, spans for individual agent nodes, candidate retrieval counts, CrossEncoder reranking latency, and token accounting for LLM generations. When Langfuse keys are absent, tracing runs strictly as no-ops without network calls or performance impact.
 
-Add a trace screenshot here
+![Langfuse Trace](docs/images/langfuse_trace.png)
+
+### Agent Execution & Human-in-the-Loop Cards
+
+When `AGENT_ENABLED=true`, intermediate reasoning steps and tool calls stream live to the client UI:
+
+![Agent Reasoning Steps](docs/images/agent_steps.png)
+
+Destructive actions (e.g., document deletion) require explicit confirmation via the approval card:
+
+![Human-in-the-Loop Approval Card](docs/images/approval_card.png)
 
 ### Setup Steps
 
@@ -477,9 +490,13 @@ Add a trace screenshot here
    cp .env.example .env
    # Edit .env and supply your JWT_SECRET_KEY and GROQ_API_KEY
    ```
-5. Start the backend API server:
+5. Apply database migrations:
    ```bash
-   python api.py
+   alembic upgrade head
+   ```
+6. Start the backend API server:
+   ```bash
+   uvicorn api:app --reload --port 8000
    ```
    The backend will be available at `http://localhost:8000` (Interactive API docs at `http://localhost:8000/docs`).
 
@@ -670,6 +687,14 @@ python eval/injection_eval.py
 python eval/check_thresholds.py --group llm
 ```
 
+### Evaluation Documentation (Single Source of Truth)
+
+All benchmark numbers, statistical breakdowns, and decision gates are rigorously documented across four evaluation records:
+- **[docs/EVAL_NUMBERS.md](docs/EVAL_NUMBERS.md)**: Baseline Hit@4, MRR, citation accuracy, and hallucination rates.
+- **[docs/EVAL_PHASE2.md](docs/EVAL_PHASE2.md)**: LangGraph agent vs pipeline ablation, router tool accuracy, LLM-as-a-judge faithfulness, and prompt injection defense.
+- **[docs/EVAL_PHASE3.md](docs/EVAL_PHASE3.md)**: Concurrency scaling (1, 5, 10 users), multi-file ingestion safety (18/18 chunks preserved), and process RSS memory footprint.
+- **[docs/EVAL_PHASE3_chunking.md](docs/EVAL_PHASE3_chunking.md)**: Empirical comparison of recursive vs parent-child chunking with the decision to keep recursive chunking.
+
 ### How to Update Thresholds on Purpose
 
 Quality gate thresholds in `backend/eval/thresholds.json` are derived directly from the verified empirical numbers documented in [docs/EVAL_NUMBERS.md](docs/EVAL_NUMBERS.md) and [docs/EVAL_PHASE2.md](docs/EVAL_PHASE2.md):
@@ -685,7 +710,7 @@ Quality gate thresholds in `backend/eval/thresholds.json` are derived directly f
 If an intentional model upgrade, embedding change, or corpus alteration changes metrics:
 1. Edit `backend/eval/thresholds.json` in the **same Pull Request**.
 2. Document the new empirical baseline and provide the engineering rationale in the PR description.
-3. Update [docs/EVAL_NUMBERS.md](docs/EVAL_NUMBERS.md) and [docs/EVAL_PHASE2.md](docs/EVAL_PHASE2.md) to record the updated baseline figures.
+3. Update the corresponding `docs/EVAL_*.md` files to record the updated baseline figures.
 
 ---
 
@@ -770,6 +795,13 @@ You can specify custom ports:
 
 ---
 
+## 🗺️ Roadmap
+
+Cloud deployment: planned.
+
+---
+
 ## 📜 License
 
 This project is licensed under the **MIT License**. You are free to use, modify, distribute, and integrate this software into commercial and open-source applications.
+

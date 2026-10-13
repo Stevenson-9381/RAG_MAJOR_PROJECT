@@ -1,0 +1,10 @@
+{
+  "initial_rss_mb": 278.89,
+  "warm_1_user_rss_mb": 270.59,
+  "ten_synthetic_users_rss_mb": 448.57,
+  "delta_1_to_10_users_mb": 177.98,
+  "mb_per_user_2000_chunks": 17.8,
+  "chunks_per_user": 2000,
+  "total_synthetic_chunks": 20000,
+  "time_elapsed_seconds": 4.47
+}
