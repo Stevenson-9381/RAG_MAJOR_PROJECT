@@ -344,6 +344,18 @@ BM25_WEIGHT=0.4
 # Weight for FAISS dense vector score in hybrid blend (default: 0.6)
 FAISS_WEIGHT=0.6
 
+# ── Chunking Strategy & Hierarchical Parent-Child (src/config.py) ──
+# Chunking strategy: "recursive" (default) or "parent_child"
+# NOTE: "parent_child" requires VECTOR_BACKEND=pgvector.
+# Existing users' data is untouched when switching strategies;
+# existing users must re-upload their documents to index them with parent_child.
+CHUNKING_STRATEGY=recursive
+PARENT_CHUNK_SIZE=2000
+PARENT_OVERLAP=200
+CHILD_CHUNK_SIZE=400
+CHILD_OVERLAP=50
+MAX_CONTEXT_CHARS=6000
+
 # ── Groq Cloud LLM Configuration (src/config.py) ──
 # Optional API key for Groq Cloud provider
 GROQ_API_KEY=your_groq_api_key_here

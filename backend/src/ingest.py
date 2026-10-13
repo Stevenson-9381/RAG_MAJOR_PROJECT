@@ -52,6 +52,8 @@ from src.document_store import register_document
 from src.config import (
     EMBEDDING_MODEL, CHUNK_SIZE, CHUNK_OVERLAP,
     EMBEDDING_BATCH_SIZE, TABULAR_ROWS_PER_CHUNK,
+    CHUNKING_STRATEGY, PARENT_CHUNK_SIZE, PARENT_OVERLAP,
+    CHILD_CHUNK_SIZE, CHILD_OVERLAP, MAX_CONTEXT_CHARS,
 )
 from src.logger import get_logger, log_event
 
@@ -336,24 +338,71 @@ def enrich_metadata(documents: List[Document], original_filename: str) -> List[D
     return documents
 
 
-def chunk_documents(documents: List[Document]) -> List[Document]:
+def chunk_documents(documents: List[Document], strategy: Optional[str] = None) -> List[Document]:
     """
-    Split non-tabular documents into chunks. Tabular documents are already
-    optimally block-chunked and pass through directly.
+    Split non-tabular documents into chunks according to active CHUNKING_STRATEGY.
+    Tabular documents are already optimally block-chunked and pass through untouched (parent_id=None).
     """
+    active_strategy = strategy or CHUNKING_STRATEGY
     tabular_docs = [d for d in documents if d.metadata.get("is_tabular", False)]
     narrative_docs = [d for d in documents if not d.metadata.get("is_tabular", False)]
 
-    chunks: List[Document] = list(tabular_docs)
+    chunks: List[Document] = []
+    for td in tabular_docs:
+        td_meta = dict(td.metadata or {})
+        td_meta["parent_id"] = None
+        chunks.append(Document(page_content=td.page_content, metadata=td_meta))
 
     if narrative_docs:
-        splitter = RecursiveCharacterTextSplitter(
-            chunk_size=CHUNK_SIZE,
-            chunk_overlap=CHUNK_OVERLAP,
-            separators=["\n\n\n", "\n\n", "\n", ". ", "; ", ": ", " ", ""],
-            length_function=len,
-        )
-        chunks.extend(splitter.split_documents(narrative_docs))
+        if active_strategy == "parent_child":
+            parent_splitter = RecursiveCharacterTextSplitter(
+                chunk_size=PARENT_CHUNK_SIZE,
+                chunk_overlap=PARENT_OVERLAP,
+                separators=["\n\n\n", "\n\n", "\n", ". ", "; ", ": ", " ", ""],
+                length_function=len,
+            )
+            child_splitter = RecursiveCharacterTextSplitter(
+                chunk_size=CHILD_CHUNK_SIZE,
+                chunk_overlap=CHILD_OVERLAP,
+                separators=["\n\n\n", "\n\n", "\n", ". ", "; ", ": ", " ", ""],
+                length_function=len,
+            )
+
+            parent_counts: Dict[str, int] = {}
+            child_chunks: List[Document] = []
+
+            for page_doc in narrative_docs:
+                src = page_doc.metadata.get("source", "unknown")
+                page_num = page_doc.metadata.get("page", 0)
+
+                parent_texts = parent_splitter.split_text(page_doc.page_content)
+                for p_text in parent_texts:
+                    if not p_text.strip():
+                        continue
+                    parent_counts[src] = parent_counts.get(src, 0) + 1
+                    p_idx = parent_counts[src]
+
+                    child_texts = child_splitter.split_text(p_text)
+                    for c_text in child_texts:
+                        if not c_text.strip():
+                            continue
+                        c_meta = dict(page_doc.metadata)
+                        c_meta["source"] = src
+                        c_meta["page"] = page_num
+                        c_meta["parent_index"] = p_idx
+                        c_meta["parent_content"] = p_text
+                        c_meta["parent_id"] = None
+                        child_chunks.append(Document(page_content=c_text, metadata=c_meta))
+
+            chunks.extend(child_chunks)
+        else:
+            splitter = RecursiveCharacterTextSplitter(
+                chunk_size=CHUNK_SIZE,
+                chunk_overlap=CHUNK_OVERLAP,
+                separators=["\n\n\n", "\n\n", "\n", ". ", "; ", ": ", " ", ""],
+                length_function=len,
+            )
+            chunks.extend(splitter.split_documents(narrative_docs))
 
     # Assign chunk indices
     source_counts: Dict[str, int] = {}
@@ -362,7 +411,7 @@ def chunk_documents(documents: List[Document]) -> List[Document]:
         source_counts[src] = source_counts.get(src, 0) + 1
         chunk.metadata["chunk_index"] = source_counts[src]
 
-    logger.info(f"Chunking complete: {len(chunks)} total chunks created.")
+    logger.info(f"Chunking complete ({active_strategy}): {len(chunks)} total chunks created.")
     return chunks
 
 
@@ -467,6 +516,30 @@ def append_to_user_index(
         from src.vectorstores.base import Chunk
         store = get_vector_store("pgvector")
 
+        # Ingest parents if chunks were produced by parent_child strategy
+        parents_to_insert = []
+        seen_p = set()
+        for doc in chunks:
+            p_idx = doc.metadata.get("parent_index")
+            p_content = doc.metadata.get("parent_content")
+            src_fn = str(doc.metadata.get("source", ""))
+            if p_idx is not None and p_content and (src_fn, p_idx) not in seen_p:
+                seen_p.add((src_fn, p_idx))
+                parents_to_insert.append({
+                    "filename": src_fn,
+                    "page": int(doc.metadata.get("page", 0)),
+                    "parent_index": int(p_idx),
+                    "content": p_content,
+                })
+
+        if parents_to_insert:
+            parent_id_map = store.add_parents(user_id=user_id, parents_data=parents_to_insert)
+            for doc in chunks:
+                p_idx = doc.metadata.get("parent_index")
+                src_fn = str(doc.metadata.get("source", ""))
+                if p_idx is not None and (src_fn, p_idx) in parent_id_map:
+                    doc.metadata["parent_id"] = parent_id_map[(src_fn, p_idx)]
+
         chunk_objs = []
         for doc, emb in zip(chunks, embeddings):
             meta = doc.metadata or {}
@@ -478,6 +551,7 @@ def append_to_user_index(
                     chunk_index=int(meta.get("chunk_index", 0)),
                     metadata=meta,
                     embedding=emb,
+                    parent_id=meta.get("parent_id"),
                 )
             )
 

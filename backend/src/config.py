@@ -151,5 +151,19 @@ GROQ_MODEL_FAST = os.getenv("GROQ_MODEL_FAST", "")
 ROUTE_MAX_QUESTION_WORDS = int(os.getenv("ROUTE_MAX_QUESTION_WORDS", 15))
 ROUTE_MIN_TOP_SCORE = float(os.getenv("ROUTE_MIN_TOP_SCORE", 1.70))
 
+# ─── Chunking Strategy (Phase 3: Parent-Child Chunking) ────────────────────────
+CHUNKING_STRATEGY = os.getenv("CHUNKING_STRATEGY", "recursive").lower()
+PARENT_CHUNK_SIZE = int(os.getenv("PARENT_CHUNK_SIZE", 2000))
+PARENT_OVERLAP = int(os.getenv("PARENT_OVERLAP", 200))
+CHILD_CHUNK_SIZE = int(os.getenv("CHILD_CHUNK_SIZE", 400))
+CHILD_OVERLAP = int(os.getenv("CHILD_OVERLAP", 50))
+MAX_CONTEXT_CHARS = int(os.getenv("MAX_CONTEXT_CHARS", 6000))
+
+if CHUNKING_STRATEGY == "parent_child" and VECTOR_BACKEND != "pgvector":
+    raise RuntimeError(
+        f"CHUNKING_STRATEGY is set to 'parent_child', but VECTOR_BACKEND is '{VECTOR_BACKEND}'. "
+        "parent_child works only with pgvector. Please configure VECTOR_BACKEND='pgvector' or use CHUNKING_STRATEGY='recursive'."
+    )
+
 
 

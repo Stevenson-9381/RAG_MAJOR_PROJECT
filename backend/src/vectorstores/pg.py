@@ -69,6 +69,71 @@ class PgVectorStore:
             pass
         return (0, 0, 0)
 
+    def add_parents(self, user_id: str, parents_data: List[Dict[str, Any]]) -> Dict[Tuple[str, int], int]:
+        """
+        Add parent records to the parents table.
+        Returns a mapping of (filename, parent_index) -> parent_id.
+        """
+        if not parents_data:
+            return {}
+
+        mapping: Dict[Tuple[str, int], int] = {}
+        with transaction(self.engine) as conn:
+            for p in parents_data:
+                stmt = text("""
+                    INSERT INTO parents (user_id, filename, page, parent_index, content)
+                    VALUES (:user_id, :filename, :page, :parent_index, :content)
+                    ON CONFLICT (user_id, filename, parent_index)
+                    DO UPDATE SET content = EXCLUDED.content
+                """)
+                conn.execute(stmt, {
+                    "user_id": user_id,
+                    "filename": p["filename"],
+                    "page": int(p["page"]),
+                    "parent_index": int(p["parent_index"]),
+                    "content": p["content"],
+                })
+
+            filenames = list({p["filename"] for p in parents_data})
+            for fn in filenames:
+                sel = text("""
+                    SELECT parent_index, id
+                    FROM parents
+                    WHERE user_id = :uid AND filename = :fn
+                """)
+                rows = conn.execute(sel, {"uid": user_id, "fn": fn}).fetchall()
+                for r in rows:
+                    mapping[(fn, int(r[0]))] = int(r[1])
+
+        return mapping
+
+    def get_parents_by_ids(self, user_id: str, parent_ids: List[int]) -> Dict[int, Dict[str, Any]]:
+        """Retrieve parents by IDs for user_id."""
+        clean_ids = [int(pid) for pid in parent_ids if pid is not None]
+        if not clean_ids:
+            return {}
+
+        id_str = ",".join(str(i) for i in set(clean_ids))
+        sql = text(f"""
+            SELECT id, filename, page, parent_index, content
+            FROM parents
+            WHERE user_id = :uid AND id IN ({id_str})
+        """)
+
+        with get_connection(self.engine) as conn:
+            rows = conn.execute(sql, {"uid": user_id}).fetchall()
+
+        return {
+            int(r[0]): {
+                "id": int(r[0]),
+                "filename": str(r[1]),
+                "page": int(r[2]),
+                "parent_index": int(r[3]),
+                "content": str(r[4]),
+            }
+            for r in rows
+        }
+
     def add_chunks(self, user_id: str, chunks: List[Chunk]) -> int:
         """Add chunks in batches of 500 within one transaction. ON CONFLICT DO NOTHING."""
         if not chunks:
@@ -82,6 +147,9 @@ class PgVectorStore:
                 batch = chunks[i : i + BATCH_SIZE]
                 values_list = []
                 for c in batch:
+                    pid = c.parent_id
+                    if pid is None and c.metadata and "parent_id" in c.metadata:
+                        pid = c.metadata["parent_id"]
                     values_list.append({
                         "user_id": user_id,
                         "filename": c.filename,
@@ -90,6 +158,7 @@ class PgVectorStore:
                         "content": c.content,
                         "metadata": c.metadata or {},
                         "embedding": c.embedding,
+                        "parent_id": pid,
                     })
 
                 stmt = pg_insert(chunks_table).values(values_list)
@@ -120,7 +189,8 @@ class PgVectorStore:
 
             sql = text("""
                 SELECT content, filename, page, chunk_index, metadata,
-                       1 - (embedding <=> CAST(:query AS vector)) AS score
+                       1 - (embedding <=> CAST(:query AS vector)) AS score,
+                       parent_id
                 FROM chunks
                 WHERE user_id = :uid AND embedding IS NOT NULL
                 ORDER BY embedding <=> CAST(:query AS vector)
@@ -145,6 +215,7 @@ class PgVectorStore:
                     chunk_index=int(r[3]),
                     metadata=meta if isinstance(meta, dict) else {},
                     score=float(r[5]) if r[5] is not None else 0.0,
+                    parent_id=int(r[6]) if r[6] is not None else None,
                 )
             )
         return hits
@@ -171,7 +242,8 @@ class PgVectorStore:
 
         sql = text(f"""
             SELECT content, filename, page, chunk_index, metadata,
-                   ts_rank_cd(tsv, to_tsquery('{FTS_CONFIG}', :q)) AS score
+                   ts_rank_cd(tsv, to_tsquery('{FTS_CONFIG}', :q)) AS score,
+                   parent_id
             FROM chunks
             WHERE user_id = :uid AND tsv @@ to_tsquery('{FTS_CONFIG}', :q)
             ORDER BY score DESC
@@ -201,16 +273,19 @@ class PgVectorStore:
                     chunk_index=int(r[3]),
                     metadata=meta if isinstance(meta, dict) else {},
                     score=float(r[5]) if r[5] is not None else 0.0,
+                    parent_id=int(r[6]) if r[6] is not None else None,
                 )
             )
         return hits
 
     def delete_document(self, user_id: str, filename: str) -> int:
-        """Delete all chunks for filename belonging to user_id."""
+        """Delete all chunks and parents for filename belonging to user_id."""
         with transaction(self.engine) as conn:
-            stmt = text("DELETE FROM chunks WHERE user_id = :uid AND filename = :fn")
-            res = conn.execute(stmt, {"uid": user_id, "fn": filename})
-            return res.rowcount if res.rowcount and res.rowcount > 0 else 0
+            stmt_chunks = text("DELETE FROM chunks WHERE user_id = :uid AND filename = :fn")
+            res_chunks = conn.execute(stmt_chunks, {"uid": user_id, "fn": filename})
+            stmt_parents = text("DELETE FROM parents WHERE user_id = :uid AND filename = :fn")
+            conn.execute(stmt_parents, {"uid": user_id, "fn": filename})
+            return res_chunks.rowcount if res_chunks.rowcount and res_chunks.rowcount > 0 else 0
 
     def get_chunks(
         self,
@@ -231,7 +306,7 @@ class PgVectorStore:
 
         where_sql = " AND ".join(clauses)
         sql = text(f"""
-            SELECT content, filename, page, chunk_index, metadata
+            SELECT content, filename, page, chunk_index, metadata, parent_id
             FROM chunks
             WHERE {where_sql}
             ORDER BY page ASC, chunk_index ASC
@@ -255,6 +330,7 @@ class PgVectorStore:
                     page=int(r[2]),
                     chunk_index=int(r[3]),
                     metadata=meta if isinstance(meta, dict) else {},
+                    parent_id=int(r[5]) if r[5] is not None else None,
                 )
             )
         return chunks
@@ -275,9 +351,10 @@ class PgVectorStore:
             return int(conn.execute(sql, params).scalar() or 0)
 
     def wipe_user(self, user_id: str) -> None:
-        """Wipe all chunks for a given user_id."""
+        """Wipe all chunks and parents for a given user_id."""
         with transaction(self.engine) as conn:
             conn.execute(text("DELETE FROM chunks WHERE user_id = :uid"), {"uid": user_id})
+            conn.execute(text("DELETE FROM parents WHERE user_id = :uid"), {"uid": user_id})
         from src.db import bump_library_version
         bump_library_version(user_id)
         logger.info(f"Wiped pgvector chunks for user '{user_id[:8]}'")

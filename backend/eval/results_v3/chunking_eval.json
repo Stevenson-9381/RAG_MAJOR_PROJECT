@@ -1,0 +1,95 @@
+{
+  "recursive": {
+    "strategy": "recursive",
+    "hit_at_4_pct": 81.82,
+    "mrr": 0.7879,
+    "categories": {
+      "paraphrased": {
+        "count": 20,
+        "hit_at_4_pct": 80.0,
+        "mrr": 0.7417
+      },
+      "keyword_heavy": {
+        "count": 15,
+        "hit_at_4_pct": 60.0,
+        "mrr": 0.6
+      },
+      "multi_chunk": {
+        "count": 10,
+        "hit_at_4_pct": 100.0,
+        "mrr": 0.95
+      },
+      "near_miss": {
+        "count": 10,
+        "hit_at_4_pct": 100.0,
+        "mrr": 1.0
+      }
+    },
+    "citation_accuracy_pct": 100.0,
+    "judge_pass_rate_pct": 100.0,
+    "hallucination_count": 0,
+    "avg_context_chars": 1534.5,
+    "latency_p50_ms": 2477.8
+  },
+  "parent_child": {
+    "strategy": "parent_child",
+    "hit_at_4_pct": 92.73,
+    "mrr": 0.9182,
+    "categories": {
+      "paraphrased": {
+        "count": 20,
+        "hit_at_4_pct": 85.0,
+        "mrr": 0.825
+      },
+      "keyword_heavy": {
+        "count": 15,
+        "hit_at_4_pct": 100.0,
+        "mrr": 1.0
+      },
+      "multi_chunk": {
+        "count": 10,
+        "hit_at_4_pct": 90.0,
+        "mrr": 0.9
+      },
+      "near_miss": {
+        "count": 10,
+        "hit_at_4_pct": 100.0,
+        "mrr": 1.0
+      }
+    },
+    "citation_accuracy_pct": 100.0,
+    "judge_pass_rate_pct": 97.06,
+    "hallucination_count": 0,
+    "avg_context_chars": 1623.7,
+    "latency_p50_ms": 1151.9
+  },
+  "decision": {
+    "rule_1_hit4": {
+      "passed": true,
+      "parent_child": 92.73,
+      "recursive": 81.82,
+      "condition": "parent_child >= recursive"
+    },
+    "rule_2_citation_accuracy": {
+      "passed": true,
+      "parent_child": 100.0,
+      "recursive": 100.0,
+      "condition": "parent_child >= recursive - 1.0"
+    },
+    "rule_3_judge_pass_rate": {
+      "passed": false,
+      "parent_child": 97.06,
+      "recursive": 100.0,
+      "condition": "parent_child >= recursive"
+    },
+    "rule_4_multi_chunk_improvement": {
+      "passed": false,
+      "parent_child": 90.0,
+      "recursive": 100.0,
+      "delta": -10.0,
+      "condition": "delta >= +5.0 points"
+    },
+    "adopted": false,
+    "selected_default": "recursive"
+  }
+}

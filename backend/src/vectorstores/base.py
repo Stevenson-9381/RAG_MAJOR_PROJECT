@@ -18,6 +18,7 @@ class Chunk:
     chunk_index: int
     metadata: Dict[str, Any] = field(default_factory=dict)
     embedding: Optional[List[float]] = None
+    parent_id: Optional[int] = None
 
 
 @dataclass
@@ -28,6 +29,7 @@ class Hit:
     chunk_index: int
     metadata: Dict[str, Any]
     score: float
+    parent_id: Optional[int] = None
 
 
 @runtime_checkable

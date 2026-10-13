@@ -211,10 +211,166 @@ def retrieve_and_rerank(query: str, user_id: str, queries: Optional[List[str]] =
             )
             return final_docs
 
+def map_children_to_parents(
+    ranked_children: List[Tuple[Document, float]],
+    user_id: str,
+    max_context_chars: int = 6000,
+) -> List[Document]:
+    """
+    Map top-k ranked children back to their parents.
+    - Tabular children map to themselves.
+    - Narrative children map to their parent via parent_id.
+    - Remove duplicate parents keeping rank order of best child.
+    - Assign best child score and best child text preview.
+    - Join parent texts until max_context_chars is reached.
+    """
+    if not ranked_children:
+        return []
+
+    from src.vectorstores import get_vector_store
+    store = get_vector_store("pgvector")
+
+    parent_ids = []
+    for doc, _score in ranked_children:
+        pid = doc.metadata.get("parent_id")
+        if pid is not None:
+            parent_ids.append(pid)
+
+    parents_by_id = store.get_parents_by_ids(user_id, parent_ids) if parent_ids else {}
+
+    seen_parents = set()
+    parent_candidates = []
+
+    for child_doc, score in ranked_children:
+        pid = child_doc.metadata.get("parent_id")
+        if pid is not None and pid in parents_by_id:
+            parent_key = ("parent", pid)
+            if parent_key in seen_parents:
+                continue
+            seen_parents.add(parent_key)
+            p_data = parents_by_id[pid]
+            parent_candidates.append({
+                "content": p_data["content"],
+                "source": p_data["filename"],
+                "page": p_data["page"],
+                "score": score,
+                "preview": child_doc.page_content,
+                "parent_id": pid,
+            })
+        else:
+            # Tabular or child without stored parent
+            tab_key = (
+                "tabular",
+                child_doc.metadata.get("source"),
+                child_doc.metadata.get("page"),
+                child_doc.metadata.get("chunk_index"),
+                child_doc.page_content[:50],
+            )
+            if tab_key in seen_parents:
+                continue
+            seen_parents.add(tab_key)
+            parent_candidates.append({
+                "content": child_doc.page_content,
+                "source": child_doc.metadata.get("source", "unknown"),
+                "page": child_doc.metadata.get("page", 0),
+                "score": score,
+                "preview": child_doc.page_content,
+                "parent_id": None,
+            })
+
+    # Join parent texts until max_context_chars
+    final_docs: List[Document] = []
+    total_chars = 0
+
+    for pc in parent_candidates:
+        content = pc["content"]
+        content_len = len(content)
+        if total_chars + content_len <= max_context_chars:
+            text_to_use = content
+            total_chars += content_len
+        elif total_chars < max_context_chars:
+            rem = max_context_chars - total_chars
+            text_to_use = content[:rem]
+            total_chars += len(text_to_use)
+        else:
+            break
+
+        doc_meta = {
+            "source": pc["source"],
+            "page": pc["page"],
+            "relevance_score": round(pc["score"], 4),
+            "preview": pc["preview"][:300] + "..." if len(pc["preview"]) > 300 else pc["preview"],
+            "parent_id": pc["parent_id"],
+        }
+        final_docs.append(Document(page_content=text_to_use, metadata=doc_meta))
+
+    return final_docs
+
+
+def retrieve_and_rerank(query: str, user_id: str, queries: Optional[List[str]] = None) -> List[Document]:
+    """Full RAG retrieval pipeline: fetch candidates -> deduplicate -> rerank -> return top K."""
+    with span("retrieval", input={"query": query, "queries": queries}) as ret_span:
+        t0 = time.time()
+        if queries and len(queries) > 1:
+            docs = retrieve_with_rewritten_queries(queries, user_id)
+        else:
+            from src.config import VECTOR_BACKEND
+            if VECTOR_BACKEND == "pgvector":
+                from src.retrieval.hybrid_pg import retrieve_candidates_pg
+                from src.vectorstores import get_vector_store
+                if get_vector_store("pgvector").count(user_id) == 0:
+                    raise FileNotFoundError(
+                        "You haven't uploaded any documents yet. "
+                        "Upload a document first to ask questions."
+                    )
+                docs = retrieve_candidates_pg(query, user_id)
+            else:
+                retriever = get_hybrid_retriever(user_id)
+                docs = retriever.invoke(query)
+
+            # Deduplicate single-query docs
+            seen = set()
+            deduped = []
+            for d in docs:
+                h = hashlib.sha256(d.page_content.strip().encode("utf-8")).hexdigest()
+                if h not in seen:
+                    seen.add(h)
+                    deduped.append(d)
+            docs = deduped
+
+        candidate_count = len(docs)
+
+        from src.config import CHUNKING_STRATEGY, MAX_CONTEXT_CHARS
+
+        if not RERANKING_ENABLED:
+            logger.info(f"Reranking disabled -- returning top {len(docs)} docs directly")
+            final_docs = docs[:FINAL_CONTEXT_K]
+            if CHUNKING_STRATEGY == "parent_child":
+                final_docs = map_children_to_parents(
+                    [(d, float(d.metadata.get("relevance_score", 0.0))) for d in final_docs],
+                    user_id,
+                    max_context_chars=MAX_CONTEXT_CHARS,
+                )
+            ret_span.update(
+                output={"returned_count": len(final_docs), "candidate_count": candidate_count},
+                metadata={"candidate_count": candidate_count, "rerank_latency_ms": 0.0},
+            )
+            return final_docs
+
         t_rerank = time.time()
         ranked = rerank(query, docs)
         rerank_ms = round((time.time() - t_rerank) * 1000, 1)
         elapsed = round((time.time() - t0) * 1000, 1)
+
+        if CHUNKING_STRATEGY == "parent_child":
+            final_docs = map_children_to_parents(ranked, user_id, max_context_chars=MAX_CONTEXT_CHARS)
+            logger.info(f"Parent-child retrieval & reranking completed in {elapsed}ms: returning {len(final_docs)} parent docs")
+            ret_span.update(
+                output={"returned_count": len(final_docs), "candidate_count": candidate_count},
+                metadata={"candidate_count": candidate_count, "rerank_latency_ms": rerank_ms},
+            )
+            return final_docs
+
         logger.info(f"Retrieval & reranking completed in {elapsed}ms: returning {len(ranked)} docs")
 
         ret_span.update(
@@ -222,7 +378,6 @@ def retrieve_and_rerank(query: str, user_id: str, queries: Optional[List[str]] =
             metadata={"candidate_count": candidate_count, "rerank_latency_ms": rerank_ms},
         )
         return [doc for doc, _score in ranked]
-
 
 
 def build_qa_chain(user_id: str) -> RetrievalQA:
@@ -247,17 +402,23 @@ def format_sources(docs: List[Document]) -> List[Dict[str, Any]]:
             continue
         seen.add(key)
         meta = doc.metadata
+        preview_text = meta.get("preview")
+        if not preview_text:
+            preview_text = (
+                doc.page_content[:300] + "..."
+                if len(doc.page_content) > 300
+                else doc.page_content
+            )
+        elif len(preview_text) > 300:
+            preview_text = preview_text[:300] + "..."
+
         source_dict = {
             "file": meta.get("source", "unknown"),
             "page": meta.get("page", 0) + 1,
             "total_pages": meta.get("total_pages", "?"),
             "chunk_index": meta.get("chunk_index", "?"),
             "upload_time": meta.get("upload_time", ""),
-            "preview": (
-                doc.page_content[:300] + "..."
-                if len(doc.page_content) > 300
-                else doc.page_content
-            ),
+            "preview": preview_text,
         }
         if "relevance_score" in meta:
             source_dict["relevance_score"] = meta["relevance_score"]

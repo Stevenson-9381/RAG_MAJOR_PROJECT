@@ -31,6 +31,7 @@ def test_relevance_gate_blocks_low_score_without_llm_call(auth_client, monkeypat
     """When top-1 score is below RERANK_MIN_SCORE, LLM must not be called."""
     monkeypatch.setattr("api.RELEVANCE_GATE_ENABLED", True)
     monkeypatch.setattr("api.RERANK_MIN_SCORE", 0.45)
+    monkeypatch.setattr("api.ANSWER_CACHE_ENABLED", False)
 
     low_score_doc = Document(
         page_content="Unrelated text about irrelevant topics.",
@@ -67,6 +68,7 @@ def test_relevance_gate_allows_high_score_to_call_llm(auth_client, monkeypatch):
     """When top-1 score is above RERANK_MIN_SCORE, LLM is called."""
     monkeypatch.setattr("api.RELEVANCE_GATE_ENABLED", True)
     monkeypatch.setattr("api.RERANK_MIN_SCORE", 0.45)
+    monkeypatch.setattr("api.ANSWER_CACHE_ENABLED", False)
 
     high_score_doc = Document(
         page_content="CloudCorp provides $1,500 equipment stipend for new hires.",

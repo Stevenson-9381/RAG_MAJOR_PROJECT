@@ -127,15 +127,28 @@ schema_meta = Table(
     Column("value", Text, nullable=True),
 )
 
-# ─── Chunks (pgvector) ────────────────────────────────────────────────────────
-from sqlalchemy import BigInteger
+# ─── Parents & Chunks (Parent-Child Chunking & pgvector) ──────────────────────
+from sqlalchemy import BigInteger, ForeignKey
 from sqlalchemy.dialects.postgresql import JSONB
 from pgvector.sqlalchemy import Vector
+
+parents = Table(
+    "parents",
+    metadata,
+    Column("id", BigInteger().with_variant(Integer, "sqlite"), primary_key=True, autoincrement=True),
+    Column("user_id", Text, nullable=False, index=True),
+    Column("filename", Text, nullable=False),
+    Column("page", Integer, nullable=False),
+    Column("parent_index", Integer, nullable=False),
+    Column("content", Text, nullable=False),
+    UniqueConstraint("user_id", "filename", "parent_index", name="uq_parents_user_filename_parent"),
+)
+Index("ix_parents_user_id_filename", parents.c.user_id, parents.c.filename)
 
 chunks = Table(
     "chunks",
     metadata,
-    Column("id", BigInteger, primary_key=True, autoincrement=True),
+    Column("id", BigInteger().with_variant(Integer, "sqlite"), primary_key=True, autoincrement=True),
     Column("user_id", Text, nullable=False, index=True),
     Column("filename", Text, nullable=False),
     Column("page", Integer, nullable=False),
@@ -143,7 +156,9 @@ chunks = Table(
     Column("content", Text, nullable=False),
     Column("metadata", JSONB, nullable=True),
     Column("embedding", Vector(384), nullable=True),
+    Column("parent_id", BigInteger().with_variant(Integer, "sqlite"), ForeignKey("parents.id", ondelete="CASCADE"), nullable=True),
     UniqueConstraint("user_id", "filename", "chunk_index", name="uq_chunks_user_filename_chunk"),
 )
 Index("ix_chunks_user_id_filename", chunks.c.user_id, chunks.c.filename)
+Index("ix_chunks_parent_id", chunks.c.parent_id)
 

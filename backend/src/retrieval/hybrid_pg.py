@@ -67,6 +67,8 @@ def retrieve_candidates_pg(
         meta["source"] = h.filename
         meta["page"] = h.page
         meta["chunk_index"] = h.chunk_index
+        if h.parent_id is not None:
+            meta["parent_id"] = h.parent_id
         return Document(page_content=h.content, metadata=meta)
 
     dense_docs = [hit_to_doc(h) for h in dense_hits]
