@@ -400,6 +400,28 @@ LLM_TIMEOUT_SECONDS=60.0
 LANGFUSE_PUBLIC_KEY=pk-lf-your-public-key-here
 LANGFUSE_SECRET_KEY=sk-lf-your-secret-key-here
 LANGFUSE_HOST=https://cloud.langfuse.com
+
+# ── Multimodal Vision Configuration (src/config.py) ──
+# Toggle multimodal image/chart analysis at upload time (default: false)
+MULTIMODAL_ENABLED=false
+# Vision model for image description (default: qwen/qwen3.8-27b)
+VISION_MODEL=qwen/qwen3.8-27b
+# Maximum images analyzed per document (default: 20)
+VISION_MAX_IMAGES_PER_DOC=20
+# Minimum image side length in pixels to consider (default: 120)
+VISION_MIN_SIDE_PX=120
+# Minimum image area in pixels to consider (default: 40000)
+VISION_MIN_AREA_PX=40000
+# DPI for whole-page rendering of vector drawing pages (default: 150)
+VISION_RENDER_DPI=150
+# Maximum side length in pixels for resized vision images (default: 1568)
+VISION_MAX_SIDE_PX=1568
+# Timeout in seconds for vision API calls (default: 60)
+VISION_TIMEOUT_SECONDS=60
+# Number of concurrent vision API requests (default: 2)
+VISION_CONCURRENCY=2
+# Prompt version for vision descriptions and cache invalidation (default: 1)
+VISION_PROMPT_VERSION=1
 ```
 
 ### Frontend (`merged/frontend/.env.local`)

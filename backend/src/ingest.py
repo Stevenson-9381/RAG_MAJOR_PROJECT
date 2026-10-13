@@ -59,7 +59,29 @@ from src.logger import get_logger, log_event
 
 logger = get_logger("INGEST")
 
-ALLOWED_EXTENSIONS = {".pdf", ".docx", ".pptx", ".txt", ".csv", ".xlsx", ".xls"}
+BASE_ALLOWED_EXTENSIONS = {".pdf", ".docx", ".pptx", ".txt", ".csv", ".xlsx", ".xls"}
+IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg"}
+
+class _AllowedExtensionsSet(set):
+    def __contains__(self, item):
+        from src.config import MULTIMODAL_ENABLED
+        if MULTIMODAL_ENABLED:
+            return item in BASE_ALLOWED_EXTENSIONS or item in IMAGE_EXTENSIONS
+        return item in BASE_ALLOWED_EXTENSIONS
+
+    def __iter__(self):
+        from src.config import MULTIMODAL_ENABLED
+        if MULTIMODAL_ENABLED:
+            return iter(BASE_ALLOWED_EXTENSIONS | IMAGE_EXTENSIONS)
+        return iter(BASE_ALLOWED_EXTENSIONS)
+
+    def __len__(self):
+        from src.config import MULTIMODAL_ENABLED
+        if MULTIMODAL_ENABLED:
+            return len(BASE_ALLOWED_EXTENSIONS | IMAGE_EXTENSIONS)
+        return len(BASE_ALLOWED_EXTENSIONS)
+
+ALLOWED_EXTENSIONS = _AllowedExtensionsSet(BASE_ALLOWED_EXTENSIONS)
 
 # Process-level singleton embedding model cache
 _shared_embedding_model: Optional[HuggingFaceEmbeddings] = None
@@ -299,6 +321,11 @@ def _tabular_df_to_documents(df: pd.DataFrame, source_label: str) -> List[Docume
     return docs
 
 
+def _load_image_file(file_path: str) -> List[Document]:
+    """Load standalone image file (.png, .jpg, .jpeg) as a placeholder document."""
+    return [Document(page_content="", metadata={"page": 1, "is_image_file": True})]
+
+
 # ─── Dispatcher ───────────────────────────────────────────────────────────────
 
 _LOADERS = {
@@ -309,6 +336,9 @@ _LOADERS = {
     ".csv":  _load_excel_or_csv,
     ".xlsx": _load_excel_or_csv,
     ".xls":  _load_excel_or_csv,
+    ".png":  _load_image_file,
+    ".jpg":  _load_image_file,
+    ".jpeg": _load_image_file,
 }
 
 
@@ -319,6 +349,10 @@ def load_document(file_path: str) -> List[Document]:
         raise FileNotFoundError(f"File not found: {file_path}")
 
     ext = path.suffix.lower()
+    if ext not in ALLOWED_EXTENSIONS:
+        supported = ", ".join(sorted(ALLOWED_EXTENSIONS))
+        raise ValueError(f"Unsupported file type: '{ext}'. Supported: {supported}")
+
     loader_fn = _LOADERS.get(ext)
     if loader_fn is None:
         supported = ", ".join(sorted(ALLOWED_EXTENSIONS))
@@ -340,18 +374,30 @@ def enrich_metadata(documents: List[Document], original_filename: str) -> List[D
 
 def chunk_documents(documents: List[Document], strategy: Optional[str] = None) -> List[Document]:
     """
-    Split non-tabular documents into chunks according to active CHUNKING_STRATEGY.
-    Tabular documents are already optimally block-chunked and pass through untouched (parent_id=None).
+    Split non-tabular, non-image documents into chunks according to active CHUNKING_STRATEGY.
+    Tabular documents and image descriptions pass through untouched (parent_id=None).
     """
     active_strategy = strategy or CHUNKING_STRATEGY
-    tabular_docs = [d for d in documents if d.metadata.get("is_tabular", False)]
-    narrative_docs = [d for d in documents if not d.metadata.get("is_tabular", False)]
+    image_docs = [d for d in documents if d.metadata.get("type") == "image_description"]
+    tabular_docs = [d for d in documents if d.metadata.get("is_tabular", False) and d.metadata.get("type") != "image_description"]
+    narrative_docs = [
+        d for d in documents
+        if not d.metadata.get("is_tabular", False)
+        and d.metadata.get("type") != "image_description"
+        and not d.metadata.get("is_image_file", False)
+        and d.page_content.strip()
+    ]
 
     chunks: List[Document] = []
     for td in tabular_docs:
         td_meta = dict(td.metadata or {})
         td_meta["parent_id"] = None
         chunks.append(Document(page_content=td.page_content, metadata=td_meta))
+
+    for im in image_docs:
+        im_meta = dict(im.metadata or {})
+        im_meta["parent_id"] = None
+        chunks.append(Document(page_content=im.page_content, metadata=im_meta))
 
     if narrative_docs:
         if active_strategy == "parent_child":
@@ -598,22 +644,87 @@ def run_ingestion(
     file_path: str,
     user_id: str,
     original_filename: Optional[str] = None,
+    analyze_images: bool = True,
     progress_callback: Optional[Callable[[str, float], None]] = None,
 ) -> Dict[str, Any]:
     """
-    Master Ingestion Pipeline with stage callbacks, metrics logging, and tabular optimization.
+    Master Ingestion Pipeline with stage callbacks, metrics logging, tabular optimization,
+    and multimodal vision analysis.
     """
     display_name = original_filename or Path(file_path).name
     file_size_kb = Path(file_path).stat().st_size / 1024
+    ext = Path(file_path).suffix.lower()
     t_start = time.time()
 
     logger.info(f"Starting ingestion: user='{user_id[:8]}' file='{display_name}' ({file_size_kb:.1f} KB)")
+
+    from src.config import MULTIMODAL_ENABLED, PII_MASKING
+
+    # Standalone image check: reject if analysis is skipped (PII mode or disabled)
+    if ext in IMAGE_EXTENSIONS:
+        if not (MULTIMODAL_ENABLED and analyze_images is not False and PII_MASKING == "off"):
+            raise ValueError(
+                f"Image analysis is skipped or disabled for '{display_name}' (PII_MASKING='{PII_MASKING}'). "
+                "Standalone image files require active multimodal vision analysis."
+            )
+
+    multimodal_active = False
+    pii_warning = False
+    if MULTIMODAL_ENABLED and analyze_images is not False:
+        if PII_MASKING in ("cloud", "always"):
+            pii_warning = True
+            logger.warning(
+                f"PII_MASKING is set to '{PII_MASKING}'. Skipping multimodal image analysis for '{display_name}' "
+                "to prevent sending images to cloud LLM provider."
+            )
+        else:
+            multimodal_active = True
 
     if progress_callback:
         progress_callback("Reading...", 0.15)
 
     documents = load_document(file_path)
     documents = enrich_metadata(documents, display_name)
+
+    images_found_count = 0
+    images_described_count = 0
+    images_skipped_count = 0
+    images_failed_count = 0
+    vision_calls_count = 0
+    vision_cache_hits_count = 0
+
+    if multimodal_active:
+        if progress_callback:
+            progress_callback("Analyzing images...", 0.25)
+        ocr_pages = {doc.metadata.get("page", 0) for doc in documents if doc.metadata.get("ocr")}
+        from src.multimodal.extractor import extract_images
+        from src.multimodal.describer import describe_images
+
+        extracted_images, skipped_images = extract_images(file_path, display_name, ocr_pages=ocr_pages)
+        images_found_count = len(extracted_images) + skipped_images
+        images_skipped_count = skipped_images
+
+        if extracted_images:
+            desc_res = describe_images(extracted_images)
+            described_list = desc_res["described"]
+            images_failed_count = desc_res["failed_count"]
+            vision_calls_count = desc_res.get("api_calls", 0)
+            vision_cache_hits_count = desc_res.get("cache_hits", 0)
+            images_described_count = len(described_list)
+
+            total_pages_count = len(documents) if documents else 1
+            for desc_obj in described_list:
+                img_doc = Document(
+                    page_content=desc_obj.chunk_text,
+                    metadata={
+                        "source": display_name,
+                        "page": desc_obj.item.page,
+                        "type": "image_description",
+                        "image_index": desc_obj.item.index,
+                        "total_pages": total_pages_count,
+                    },
+                )
+                documents.append(img_doc)
 
     if progress_callback:
         progress_callback("Chunking...", 0.35)
@@ -640,10 +751,14 @@ def run_ingestion(
         pages=len(documents),
         chunks=total_chunks,
         size_kb=file_size_kb,
+        images_described=images_described_count,
     )
 
     total_seconds = round(time.time() - t_start, 2)
-    logger.info(f"Ingestion complete: '{display_name}' in {total_seconds}s ({len(documents)} pages, {total_chunks} chunks)")
+    logger.info(
+        f"Ingestion complete: '{display_name}' in {total_seconds}s "
+        f"({len(documents)} pages, {total_chunks} chunks, {images_described_count} images described)"
+    )
 
     if progress_callback:
         progress_callback("Complete", 1.0)
@@ -654,6 +769,13 @@ def run_ingestion(
         "pages": len(documents),
         "chunks": total_chunks,
         "elapsed_seconds": total_seconds,
+        "images_found": images_found_count,
+        "images_described": images_described_count,
+        "images_skipped": images_skipped_count,
+        "images_failed": images_failed_count,
+        "vision_calls": vision_calls_count,
+        "vision_cache_hits": vision_cache_hits_count,
+        "pii_warning": pii_warning,
     }
 
 

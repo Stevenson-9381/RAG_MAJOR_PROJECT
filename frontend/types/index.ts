@@ -26,6 +26,7 @@ export interface Source {
   upload_time: string
   preview: string
   relevance_score?: number    // CrossEncoder reranking score (when reranking is enabled)
+  type?: string               // e.g. "image_description"
 }
 
 export type LLMMode = 'auto' | 'online' | 'offline'
@@ -73,6 +74,7 @@ export interface DocumentInfo {
   pages: number
   chunks: number
   size_kb: number
+  images_described?: number
 }
 
 export interface DocumentLibrary {
@@ -90,6 +92,8 @@ export interface StatusResponse {
   total_chunks: number
   documents: DocumentInfo[]
   active_sessions: number
+  multimodal_enabled?: boolean
+  vision_model?: string
 }
 
 export interface UploadResponse {
@@ -100,6 +104,12 @@ export interface UploadResponse {
   was_duplicate: boolean
   message: string
   total_documents: number
+  images_found?: number
+  images_described?: number
+  images_skipped?: number
+  images_failed?: number
+  vision_calls?: number
+  vision_cache_hits?: number
 }
 
 // ── Conversation types ────────────────────────────────────────────────────────

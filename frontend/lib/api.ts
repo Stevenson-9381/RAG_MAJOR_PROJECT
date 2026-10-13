@@ -173,9 +173,10 @@ export async function getDocuments(): Promise<DocumentLibrary> {
   return handleResponse<DocumentLibrary>(res)
 }
 
-export async function uploadDocument(file: File): Promise<UploadResponse> {
+export async function uploadDocument(file: File, analyzeImages: boolean = true): Promise<UploadResponse> {
   const form = new FormData()
   form.append('file', file)
+  form.append('analyze_images', String(analyzeImages))
   const res = await apiFetch('/upload', {
     method: 'POST',
     body: form,

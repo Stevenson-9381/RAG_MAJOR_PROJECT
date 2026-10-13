@@ -165,5 +165,17 @@ if CHUNKING_STRATEGY == "parent_child" and VECTOR_BACKEND != "pgvector":
         "parent_child works only with pgvector. Please configure VECTOR_BACKEND='pgvector' or use CHUNKING_STRATEGY='recursive'."
     )
 
+# ─── Multimodal Vision Configuration ─────────────────────────────────────────
+MULTIMODAL_ENABLED = os.getenv("MULTIMODAL_ENABLED", "false").lower() in ("true", "1", "yes")
+VISION_MODEL = os.getenv("VISION_MODEL", GROQ_MODEL)
+VISION_MAX_IMAGES_PER_DOC = int(os.getenv("VISION_MAX_IMAGES_PER_DOC", 20))
+VISION_MIN_SIDE_PX = int(os.getenv("VISION_MIN_SIDE_PX", 120))
+VISION_MIN_AREA_PX = int(os.getenv("VISION_MIN_AREA_PX", 40000))
+VISION_RENDER_DPI = int(os.getenv("VISION_RENDER_DPI", 150))
+VISION_MAX_SIDE_PX = int(os.getenv("VISION_MAX_SIDE_PX", 1568))
+VISION_TIMEOUT_SECONDS = float(os.getenv("VISION_TIMEOUT_SECONDS", 60.0))
+VISION_CONCURRENCY = int(os.getenv("VISION_CONCURRENCY", 2))
+VISION_PROMPT_VERSION = os.getenv("VISION_PROMPT_VERSION", "1")
+
 
 

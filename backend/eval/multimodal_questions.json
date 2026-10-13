@@ -1,0 +1,226 @@
+[
+  {
+    "id": "q01",
+    "question": "What was the revenue for Q3 2025 in the financial report?",
+    "expected_file": "financial_report.pdf",
+    "expected_page": 1,
+    "expected_values": [
+      "16.8"
+    ],
+    "type": "chart_value"
+  },
+  {
+    "id": "q02",
+    "question": "What was the quarterly revenue for Q1 2026?",
+    "expected_file": "financial_report.pdf",
+    "expected_page": 1,
+    "expected_values": [
+      "22.0"
+    ],
+    "type": "chart_value"
+  },
+  {
+    "id": "q03",
+    "question": "What was the system uptime in May according to operations metrics?",
+    "expected_file": "operations_metrics.docx",
+    "expected_page": 0,
+    "expected_values": [
+      "98"
+    ],
+    "type": "chart_value"
+  },
+  {
+    "id": "q04",
+    "question": "What was the monthly system uptime in January?",
+    "expected_file": "operations_metrics.docx",
+    "expected_page": 0,
+    "expected_values": [
+      "92"
+    ],
+    "type": "chart_value"
+  },
+  {
+    "id": "q05",
+    "question": "Between Q1 2025 and Q4 2025, which quarter recorded higher revenue?",
+    "expected_file": "financial_report.pdf",
+    "expected_page": 1,
+    "expected_values": [
+      "Q4"
+    ],
+    "type": "chart_compare"
+  },
+  {
+    "id": "q06",
+    "question": "Did quarterly revenue increase or decrease from Q2 2025 to Q3 2025?",
+    "expected_file": "financial_report.pdf",
+    "expected_page": 1,
+    "expected_values": [
+      "increase"
+    ],
+    "type": "chart_compare"
+  },
+  {
+    "id": "q07",
+    "question": "Which month had lower uptime between February and March?",
+    "expected_file": "operations_metrics.docx",
+    "expected_page": 0,
+    "expected_values": [
+      "March"
+    ],
+    "type": "chart_compare"
+  },
+  {
+    "id": "q08",
+    "question": "Between May and June, which month had higher uptime?",
+    "expected_file": "operations_metrics.docx",
+    "expected_page": 0,
+    "expected_values": [
+      "June"
+    ],
+    "type": "chart_compare"
+  },
+  {
+    "id": "q09",
+    "question": "What is the headcount of the Engineering department in the department table?",
+    "expected_file": "financial_report.pdf",
+    "expected_page": 2,
+    "expected_values": [
+      "120"
+    ],
+    "type": "table_cell"
+  },
+  {
+    "id": "q10",
+    "question": "What is the budget allocated to the Marketing department?",
+    "expected_file": "financial_report.pdf",
+    "expected_page": 2,
+    "expected_values": [
+      "6M"
+    ],
+    "type": "table_cell"
+  },
+  {
+    "id": "q11",
+    "question": "What is the budget allocated for the Operations department?",
+    "expected_file": "financial_report.pdf",
+    "expected_page": 2,
+    "expected_values": [
+      "4M"
+    ],
+    "type": "table_cell"
+  },
+  {
+    "id": "q12",
+    "question": "What is the total headcount in the Sales department?",
+    "expected_file": "financial_report.pdf",
+    "expected_page": 2,
+    "expected_values": [
+      "85"
+    ],
+    "type": "table_cell"
+  },
+  {
+    "id": "q13",
+    "question": "What is the first step in the system processing pipeline diagram?",
+    "expected_file": "architecture_pipeline.pptx",
+    "expected_page": 2,
+    "expected_values": [
+      "Ingestion"
+    ],
+    "type": "diagram_structure"
+  },
+  {
+    "id": "q14",
+    "question": "What step immediately follows Extraction in the architecture diagram?",
+    "expected_file": "architecture_pipeline.pptx",
+    "expected_page": 2,
+    "expected_values": [
+      "Chunking"
+    ],
+    "type": "diagram_structure"
+  },
+  {
+    "id": "q15",
+    "question": "What is the final step shown in the processing architecture pipeline?",
+    "expected_file": "architecture_pipeline.pptx",
+    "expected_page": 2,
+    "expected_values": [
+      "Indexing"
+    ],
+    "type": "diagram_structure"
+  },
+  {
+    "id": "q16",
+    "question": "What step comes immediately before Embedding in the architecture pipeline?",
+    "expected_file": "architecture_pipeline.pptx",
+    "expected_page": 2,
+    "expected_values": [
+      "Chunking"
+    ],
+    "type": "diagram_structure"
+  },
+  {
+    "id": "q17",
+    "question": "What is the confidentiality term in the scanned non-disclosure agreement?",
+    "expected_file": "scanned_agreement.pdf",
+    "expected_page": 1,
+    "expected_values": [
+      "5 years"
+    ],
+    "type": "scanned_text"
+  },
+  {
+    "id": "q18",
+    "question": "Which governing law jurisdiction applies to the scanned agreement?",
+    "expected_file": "scanned_agreement.pdf",
+    "expected_page": 1,
+    "expected_values": [
+      "Delaware"
+    ],
+    "type": "scanned_text"
+  },
+  {
+    "id": "q19",
+    "question": "What is the required notice period for termination in the scanned agreement?",
+    "expected_file": "scanned_agreement.pdf",
+    "expected_page": 1,
+    "expected_values": [
+      "30 days"
+    ],
+    "type": "scanned_text"
+  },
+  {
+    "id": "q20",
+    "question": "What type of agreement is documented in the scanned legal page?",
+    "expected_file": "scanned_agreement.pdf",
+    "expected_page": 1,
+    "expected_values": [
+      "Non-Disclosure"
+    ],
+    "type": "scanned_text"
+  },
+  {
+    "id": "q21",
+    "question": "What was the employee attrition percentage in 2024?",
+    "expected_file": "",
+    "expected_page": 0,
+    "expected_values": [],
+    "type": "unanswerable"
+  },
+  {
+    "id": "q22",
+    "question": "What was the gross profit margin in the third quarter of 2023?",
+    "expected_file": "",
+    "expected_page": 0,
+    "expected_values": [],
+    "type": "unanswerable"
+  },
+  {
+    "id": "q23",
+    "question": "Who signed the agreement on behalf of the client?",
+    "expected_file": "",
+    "expected_page": 0,
+    "expected_values": [],
+    "type": "unanswerable"
+  }
+]

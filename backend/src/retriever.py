@@ -412,14 +412,23 @@ def format_sources(docs: List[Document]) -> List[Dict[str, Any]]:
         elif len(preview_text) > 300:
             preview_text = preview_text[:300] + "..."
 
+        is_img_desc = meta.get("type") == "image_description"
+        if is_img_desc:
+            page_val = meta.get("page", 1)
+            source_page = page_val if page_val > 0 else 1
+        else:
+            source_page = meta.get("page", 0) + 1
+
         source_dict = {
             "file": meta.get("source", "unknown"),
-            "page": meta.get("page", 0) + 1,
+            "page": source_page,
             "total_pages": meta.get("total_pages", "?"),
             "chunk_index": meta.get("chunk_index", "?"),
             "upload_time": meta.get("upload_time", ""),
             "preview": preview_text,
         }
+        if "type" in meta:
+            source_dict["type"] = meta["type"]
         if "relevance_score" in meta:
             source_dict["relevance_score"] = meta["relevance_score"]
         sources.append(source_dict)

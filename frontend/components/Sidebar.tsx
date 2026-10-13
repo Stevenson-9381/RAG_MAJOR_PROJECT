@@ -38,23 +38,47 @@ export default function Sidebar({
   const [uploading, setUploading] = useState(false)
   const [uploadMsg, setUploadMsg] = useState<{ text: string; ok: boolean } | null>(null)
   const [deleting,  setDeleting]  = useState<string | null>(null)
+  const [analyzeImages, setAnalyzeImages] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('docmind_analyze_images')
+      if (saved !== null) return saved === 'true'
+    }
+    return true
+  })
+
+  function handleAnalyzeImagesToggle(checked: boolean) {
+    setAnalyzeImages(checked)
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('docmind_analyze_images', String(checked))
+    }
+  }
 
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
-    const allowedExtensions = ['.pdf', '.docx', '.pptx', '.txt', '.csv', '.xlsx', '.xls']
+    const allowedExtensions = status?.multimodal_enabled
+      ? ['.pdf', '.docx', '.pptx', '.txt', '.csv', '.xlsx', '.xls', '.png', '.jpg', '.jpeg']
+      : ['.pdf', '.docx', '.pptx', '.txt', '.csv', '.xlsx', '.xls']
     const ext = '.' + file.name.split('.').pop()?.toLowerCase()
     if (!allowedExtensions.includes(ext)) {
-      setUploadMsg({ text: 'Supported formats: PDF, DOCX, PPTX, TXT, CSV, XLSX, XLS', ok: false })
+      setUploadMsg({
+        text: status?.multimodal_enabled
+          ? 'Supported formats: PDF, DOCX, PPTX, TXT, CSV, XLSX, XLS, PNG, JPG'
+          : 'Supported formats: PDF, DOCX, PPTX, TXT, CSV, XLSX, XLS',
+        ok: false,
+      })
       return
     }
-
 
     setUploading(true)
     setUploadMsg(null)
     try {
-      const res = await uploadDocument(file)
-      setUploadMsg({ text: res.message, ok: true })
+      const res = await uploadDocument(file, analyzeImages)
+      let msg = res.message
+      if (res.images_described !== undefined && res.images_described > 0 && !msg.includes('image')) {
+        msg += ` (${res.images_described} image(s) described)`
+      }
+      setUploadMsg({ text: msg, ok: true })
       onUpload()
     } catch (err) {
       setUploadMsg({
@@ -240,10 +264,21 @@ export default function Sidebar({
           <input
             ref={fileRef}
             type="file"
-            accept=".pdf,.docx,.pptx,.txt,.csv"
+            accept={status?.multimodal_enabled ? ".pdf,.docx,.pptx,.txt,.csv,.xlsx,.xls,.png,.jpg,.jpeg" : ".pdf,.docx,.pptx,.txt,.csv,.xlsx,.xls"}
             className="hidden"
             onChange={handleFileChange}
           />
+          {status?.multimodal_enabled && (
+            <label className="flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none px-1 py-0.5">
+              <input
+                type="checkbox"
+                checked={analyzeImages}
+                onChange={(e) => handleAnalyzeImagesToggle(e.target.checked)}
+                className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 h-3.5 w-3.5 cursor-pointer"
+              />
+              <span>Analyze images and charts <span className="text-slate-400">(slower)</span></span>
+            </label>
+          )}
           <button
             onClick={() => fileRef.current?.click()}
             disabled={uploading}

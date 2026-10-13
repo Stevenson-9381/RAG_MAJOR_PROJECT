@@ -40,6 +40,13 @@ export default function SourcePanel({ sources }: Props) {
                   📄 {src.file}
                 </span>
                 <div className="flex items-center gap-1.5 shrink-0">
+                  {src.type === 'image_description' && (
+                    <span className="text-xs bg-amber-50 text-amber-700 border border-amber-200
+                                     font-medium px-2 py-0.5 rounded-full flex items-center gap-1"
+                          title="Image / Chart description">
+                      🖼️ image
+                    </span>
+                  )}
                   {src.relevance_score != null && (
                     <span className="text-xs bg-emerald-50 text-emerald-700
                                      font-medium px-2 py-0.5 rounded-full"

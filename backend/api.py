@@ -77,7 +77,7 @@ from pathlib import Path
 from typing import Optional, Literal
 
 from filelock import Timeout
-from fastapi import FastAPI, UploadFile, File, HTTPException, Depends, status, Request, Response
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Depends, status, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from fastapi.security import OAuth2PasswordBearer
@@ -358,6 +358,12 @@ class UploadResponse(BaseModel):
     was_duplicate: bool
     message: str
     total_documents: int
+    images_found: Optional[int] = 0
+    images_described: Optional[int] = 0
+    images_skipped: Optional[int] = 0
+    images_failed: Optional[int] = 0
+    vision_calls: Optional[int] = 0
+    vision_cache_hits: Optional[int] = 0
 
 
 class DocumentInfo(BaseModel):
@@ -366,6 +372,7 @@ class DocumentInfo(BaseModel):
     pages: int
     chunks: int
     size_kb: float
+    images_described: Optional[int] = 0
 
 
 class DocumentLibraryResponse(BaseModel):
@@ -573,11 +580,14 @@ def get_status(request: Request, user: dict = Depends(get_current_user)):
     user_id = user["user_id"]
     stats = get_document_stats(user_id)
     index_path = f"vectorstore/{user_id}/faiss_index/index.faiss"
+    from src.config import MULTIMODAL_ENABLED, VISION_MODEL
     return {
         "ready":           os.path.exists(index_path),
         "username":        user["username"],
         "active_sessions": get_active_session_count(),
         "llm_provider_available": check_provider_availability(),
+        "multimodal_enabled": MULTIMODAL_ENABLED,
+        "vision_model": VISION_MODEL,
         **stats,
     }
 
@@ -601,11 +611,12 @@ def list_documents(request: Request, user: dict = Depends(get_current_user)):
 async def upload_document(
     request: Request,
     file: UploadFile = File(...),
+    analyze_images: bool = Form(True),
     user: dict = Depends(get_current_user),
 ):
     """
     Upload and index a document for the authenticated user.
-    Supports .pdf, .docx, .pptx, .txt, .csv, .xlsx, .xls
+    Supports .pdf, .docx, .pptx, .txt, .csv, .xlsx, .xls, and .png/.jpg/.jpeg (when multimodal enabled).
     Enforces path traversal protection, max docs per user, chunked size check (100MB),
     and binary content inspection via guardrails.
     """
@@ -667,11 +678,38 @@ async def upload_document(
                 file_path=tmp_path,
                 user_id=user_id,
                 original_filename=safe_filename,
+                analyze_images=analyze_images,
             )
+
+        log_event(
+            "UPLOAD_AUDIT",
+            {
+                "user_id": user_id,
+                "file": safe_filename,
+                "pages": result["pages"],
+                "chunks": result["chunks"],
+                "images_found": result.get("images_found", 0),
+                "images_described": result.get("images_described", 0),
+                "images_skipped": result.get("images_skipped", 0),
+                "images_failed": result.get("images_failed", 0),
+                "vision_calls": result.get("vision_calls", 0),
+                "vision_cache_hits": result.get("vision_cache_hits", 0),
+            },
+        )
 
         invalidate_user_cache(user_id)
         bump_library_version(user_id)
         all_docs = get_all_documents(user_id)
+
+        msg = (
+            f"✓ {'Updated' if was_dup else 'Indexed'} '{safe_filename}'. "
+            f"{result['pages']} pages → {result['chunks']} chunks. "
+            f"{len(all_docs)} document(s) in your library."
+        )
+        if result.get("images_described", 0) > 0:
+            msg += f" ({result['images_described']} image(s) described)"
+        if result.get("pii_warning"):
+            msg += " (Image analysis skipped: PII masking is enabled)."
 
         return UploadResponse(
             status="success",
@@ -679,12 +717,14 @@ async def upload_document(
             pages=result["pages"],
             chunks=result["chunks"],
             was_duplicate=was_dup,
-            message=(
-                f"✓ {'Updated' if was_dup else 'Indexed'} '{safe_filename}'. "
-                f"{result['pages']} pages → {result['chunks']} chunks. "
-                f"{len(all_docs)} document(s) in your library."
-            ),
+            message=msg,
             total_documents=len(all_docs),
+            images_found=result.get("images_found", 0),
+            images_described=result.get("images_described", 0),
+            images_skipped=result.get("images_skipped", 0),
+            images_failed=result.get("images_failed", 0),
+            vision_calls=result.get("vision_calls", 0),
+            vision_cache_hits=result.get("vision_cache_hits", 0),
         )
     except HTTPException:
         raise

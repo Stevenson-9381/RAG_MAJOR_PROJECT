@@ -135,4 +135,35 @@ def verify_file_content(path: str, ext: str) -> None:
             raise UploadRejected(f"Invalid text encoding in {ext}: Cannot decode as UTF-8 or latin-1.")
         return
 
+    # Rule 5: .png / .jpg / .jpeg -> only allowed when MULTIMODAL_ENABLED is true
+    if ext in {".png", ".jpg", ".jpeg"}:
+        from src.config import MULTIMODAL_ENABLED
+        if not MULTIMODAL_ENABLED:
+            raise UploadRejected(f"File upload rejected: '{ext}' is only allowed when MULTIMODAL_ENABLED is true.")
+
+        with open(path, "rb") as f:
+            header = f.read(8)
+
+        if ext == ".png":
+            if header != b"\x89PNG\r\n\x1a\n":
+                raise UploadRejected("Invalid PNG file: Missing PNG signature header.")
+        elif ext in {".jpg", ".jpeg"}:
+            if not header.startswith(b"\xff\xd8\xff"):
+                raise UploadRejected(f"Invalid {ext} file: Missing JPEG SOI/APP header signature.")
+
+        try:
+            from PIL import Image
+            with Image.open(path) as img:
+                w, h = img.size
+                if w * h > 50_000_000:
+                    raise UploadRejected(
+                        f"Image rejected: resolution ({w}x{h} = {w*h:,} pixels) exceeds "
+                        "50 million pixel limit."
+                    )
+        except UploadRejected:
+            raise
+        except Exception as e:
+            raise UploadRejected(f"Corrupt or unreadable image file in {ext}: {str(e)}")
+        return
+
     raise UploadRejected(f"Unsupported file extension: '{ext}'.")

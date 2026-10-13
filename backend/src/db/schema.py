@@ -34,6 +34,7 @@ documents = Table(
     Column("pages", Integer, nullable=False, default=0),
     Column("chunks", Integer, nullable=False, default=0),
     Column("size_kb", Float, nullable=False, default=0.0),
+    Column("images_described", Integer, nullable=False, server_default="0", default=0),
     UniqueConstraint("user_id", "filename", name="uq_documents_user_id_filename"),
 )
 
@@ -118,6 +119,17 @@ answer_cache = Table(
 )
 Index("idx_answer_cache_user_id", answer_cache.c.user_id)
 Index("idx_answer_cache_expires_at", answer_cache.c.expires_at)
+
+# ─── Vision Cache ─────────────────────────────────────────────────────────────
+vision_cache = Table(
+    "vision_cache",
+    metadata,
+    Column("hash", Text, primary_key=True),
+    Column("model", Text, nullable=False),
+    Column("prompt_version", Text, nullable=False),
+    Column("result_json", Text, nullable=False),
+    Column("created_at", Text, nullable=False),
+)
 
 # ─── Schema Meta ──────────────────────────────────────────────────────────────
 schema_meta = Table(

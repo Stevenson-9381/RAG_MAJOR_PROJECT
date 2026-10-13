@@ -19,6 +19,7 @@ def register_document(
     pages: int,
     chunks: int,
     size_kb: float = 0.0,
+    images_described: int = 0,
 ) -> None:
     """Add or update a document entry in this user's registry."""
     now_iso = datetime.now(timezone.utc).isoformat()
@@ -44,6 +45,7 @@ def register_document(
                     pages=pages,
                     chunks=chunks,
                     size_kb=rounded_size,
+                    images_described=images_described,
                 )
             )
             print(f"[DOCSTORE] User '{user_id[:8]}': updated '{filename}'")
@@ -57,6 +59,7 @@ def register_document(
                     pages=pages,
                     chunks=chunks,
                     size_kb=rounded_size,
+                    images_described=images_described,
                 )
             )
             print(f"[DOCSTORE] User '{user_id[:8]}': registered '{filename}'")
@@ -72,6 +75,7 @@ def get_all_documents(user_id: str) -> List[Dict[str, Any]]:
                 documents.c.pages,
                 documents.c.chunks,
                 documents.c.size_kb,
+                documents.c.images_described,
             )
             .where(documents.c.user_id == user_id)
             .order_by(documents.c.uploaded_at.asc())
@@ -84,6 +88,7 @@ def get_all_documents(user_id: str) -> List[Dict[str, Any]]:
             "pages": row["pages"],
             "chunks": row["chunks"],
             "size_kb": row["size_kb"],
+            "images_described": row.get("images_described", 0) or 0,
         }
         for row in rows
     ]
