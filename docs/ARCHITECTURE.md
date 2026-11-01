@@ -1,3 +1,4 @@
+
 # DocMind — System Architecture & Design Specification
 
 DocMind is a multi-tenant, production-grade Retrieval-Augmented Generation (RAG) system engineered for high-accuracy document intelligence, strict conversational grounding, and zero hallucinations on ungrounded domain queries.
