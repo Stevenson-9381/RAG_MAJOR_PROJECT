@@ -17,6 +17,7 @@ import shutil
 import tempfile
 import pytest
 from pydantic import BaseModel
+from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 # Ensure backend directory is in sys.path
@@ -127,7 +128,8 @@ def test_delete_request_pauses_graph_and_resume_approved():
         app.dependency_overrides[get_current_user] = lambda: {"user_id": user_id, "username": "testuser"}
         client = TestClient(app)
 
-        resp = client.post("/agent/approve", json={"conversation_id": conv_id, "approved": True})
+        with patch("api.get_provider", return_value=provider):
+            resp = client.post("/agent/approve", json={"conversation_id": conv_id, "approved": True})
         assert resp.status_code == 200
         stream_text = resp.text
         assert f"Deleted {filename}." in stream_text
@@ -175,7 +177,8 @@ def test_delete_request_resume_rejected_preserves_document():
         app.dependency_overrides[get_current_user] = lambda: {"user_id": user_id, "username": "testuser"}
         client = TestClient(app)
 
-        resp = client.post("/agent/approve", json={"conversation_id": conv_id, "approved": False})
+        with patch("api.get_provider", return_value=provider):
+            resp = client.post("/agent/approve", json={"conversation_id": conv_id, "approved": False})
         assert resp.status_code == 200
         assert "Okay, nothing was deleted." in resp.text
 
