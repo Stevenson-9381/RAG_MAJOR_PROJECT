@@ -23,6 +23,7 @@ from src.ingest import (
     load_document, enrich_metadata, chunk_documents,
     append_to_user_index, get_embedding_model,
 )
+from src.config import load_retrieval_config
 from src.retriever import retrieve_and_rerank
 
 EVAL_USER_ID = "eval_v2_runner"
@@ -56,6 +57,9 @@ def ensure_eval_index():
 
 
 def main():
+    current_cfg = load_retrieval_config()
+    current_threshold = float(current_cfg["rerank_min_score"])
+    print(f"[CALIBRATE] Current configured rerank_min_score (config/retrieval.yaml): {current_threshold}")
     ensure_eval_index()
 
     with open(QUESTIONS_FILE, "r", encoding="utf-8") as f:

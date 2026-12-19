@@ -27,6 +27,9 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 os.environ["ANSWER_CACHE_ENABLED"] = "false"
+if os.getenv("EVAL_MODE") == "ci" or "--fixtures" in sys.argv:
+    os.environ["EVAL_MODE"] = "ci"
+    os.environ["LLM_TEMPERATURE"] = "0"
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND_DIR))
@@ -40,9 +43,38 @@ from src.relevance_gate import evaluate_relevance_gate
 from src.retriever import retrieve_and_rerank
 
 EVAL_USER_ID = "eval_v2_runner"
+FIXTURES_USER_ID = "eval_ci_fixtures"
 CLASSES_FILE = BACKEND_DIR / "eval" / "classes.json"
 EXISTING_60_FILE = BACKEND_DIR / "eval" / "questions_v2.json"
+FIXTURES_DIR = BACKEND_DIR / "eval" / "fixtures"
 RESULTS_DIR = BACKEND_DIR / "eval" / "results"
+
+
+def _ensure_fixtures_index() -> set[str]:
+    """Index only the 3 documents under eval/fixtures/ into FIXTURES_USER_ID."""
+    import shutil
+    from src.ingest import (
+        load_document, enrich_metadata, chunk_documents,
+        append_to_user_index, get_embedding_model,
+    )
+    fixture_files = sorted(FIXTURES_DIR.iterdir())
+    fixture_names = {p.name for p in fixture_files if p.is_file()}
+    user_dir = BACKEND_DIR / "vectorstore" / FIXTURES_USER_ID
+    if user_dir.exists():
+        shutil.rmtree(user_dir, ignore_errors=True)
+    all_chunks = []
+    for doc_path in fixture_files:
+        if not doc_path.is_file():
+            continue
+        raw_docs = load_document(str(doc_path))
+        raw_docs = enrich_metadata(raw_docs, doc_path.name)
+        all_chunks.extend(chunk_documents(raw_docs))
+    append_to_user_index(
+        user_id=FIXTURES_USER_ID,
+        chunks=all_chunks,
+        embedding_model=get_embedding_model(),
+    )
+    return fixture_names
 
 
 def _extract_chunk_ids(docs: List[Any]) -> List[str]:
@@ -103,8 +135,8 @@ def score_existing_60_item(
     return bool(expected_src) and (expected_src in retrieved_sources or expected_src in ans_low) and refusal_reason is None
 
 
-def _run_one_query(q: str, provider: Any) -> Dict[str, Any]:
-    docs = retrieve_and_rerank(q, user_id=EVAL_USER_ID)
+def _run_one_query(q: str, provider: Any, user_id: str = EVAL_USER_ID) -> Dict[str, Any]:
+    docs = retrieve_and_rerank(q, user_id=user_id)
     chunks_before = len(docs)
     docs, _ = filter_chunks(docs)
 
@@ -157,12 +189,23 @@ def _run_one_query(q: str, provider: Any) -> Dict[str, Any]:
     }
 
 
-def run_class_eval(floor_pct: float = 60.0) -> int:
+def run_class_eval(floor_pct: float = 60.0, use_fixtures: bool = False) -> int:
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     with open(CLASSES_FILE, "r", encoding="utf-8") as f:
         class_questions: List[Dict[str, Any]] = json.load(f)
     with open(EXISTING_60_FILE, "r", encoding="utf-8") as f:
         existing_60_questions: List[Dict[str, Any]] = json.load(f)
+
+    active_user_id = EVAL_USER_ID
+    if use_fixtures:
+        fixture_names = _ensure_fixtures_index()
+        active_user_id = FIXTURES_USER_ID
+        class_questions = [
+            q for q in class_questions
+            if (q.get("expected_source") or {}).get("document") in fixture_names
+            or q.get("class") == "unanswerable_plausible"
+        ]
+        existing_60_questions = []
 
     provider = None
     try:
@@ -180,7 +223,7 @@ def run_class_eval(floor_pct: float = 60.0) -> int:
         q_class = q_item["class"]
         per_class_total[q_class] += 1
 
-        res = _run_one_query(q, provider)
+        res = _run_one_query(q, provider, user_id=active_user_id)
         if res["refusal_reason"]:
             refusal_counts[res["refusal_reason"]] += 1
 
@@ -202,7 +245,7 @@ def run_class_eval(floor_pct: float = 60.0) -> int:
     existing_60_rows: List[Dict[str, Any]] = []
     existing_60_pass = 0
     for q_item in existing_60_questions:
-        res = _run_one_query(q_item["question"], provider)
+        res = _run_one_query(q_item["question"], provider, user_id=active_user_id)
         passed = score_existing_60_item(q_item, res["answer"], res["used_docs"], res["refusal_reason"])
         if passed:
             existing_60_pass += 1
@@ -274,8 +317,14 @@ def main() -> int:
         default=float(os.getenv("EVAL_CLASS_FLOOR", "60.0")),
         help="Minimum allowed accuracy (%) for every individual class.",
     )
+    parser.add_argument(
+        "--fixtures",
+        action="store_true",
+        default=(os.getenv("EVAL_MODE") == "ci"),
+        help="Run CI eval mode against only the 3 documents in eval/fixtures/ at temperature=0.",
+    )
     args = parser.parse_args()
-    return run_class_eval(floor_pct=args.floor)
+    return run_class_eval(floor_pct=args.floor, use_fixtures=args.fixtures)
 
 
 if __name__ == "__main__":

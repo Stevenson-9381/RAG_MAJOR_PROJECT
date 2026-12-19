@@ -135,7 +135,7 @@ import src.cache.answer_cache as answer_cache
 from src.routing import choose_model
 import unicodedata
 from src.guardrails.upload_check import verify_file_content, UploadRejected
-from src.guardrails.injection import build_context_block, filter_chunks, scan_question
+from src.guardrails.injection import build_context_block, filter_chunks, filter_chunks_detailed
 from src.guardrails.output import find_system_prompt_leak, strip_unsafe_markdown
 from src.agent.prompts import REFUSAL_TEXT
 from src.rate_limit import limiter, rate_limit_exceeded_handler, get_ip_key
@@ -180,16 +180,16 @@ def startup_event():
             "Please configure explicit allowed origins."
         )
 
+    from src.config import GROQ_MODEL, GROQ_API_KEY, RERANK_MIN_SCORE, RERANK_MIN_SCORE_SOURCE
+    logger.info(
+        f"Relevance gate threshold loaded: {RERANK_MIN_SCORE} (raw CrossEncoder logit scale) from {RERANK_MIN_SCORE_SOURCE}"
+    )
+
     from src.db.migrate import run_migrations
     run_migrations()
 
     from src.auth import validate_jwt_secret
     validate_jwt_secret()
-
-    from src.config import GROQ_MODEL, GROQ_API_KEY, RERANK_MIN_SCORE, RERANK_MIN_SCORE_SOURCE
-    logger.info(
-        f"Relevance gate threshold loaded: {RERANK_MIN_SCORE} (raw CrossEncoder logit scale) from {RERANK_MIN_SCORE_SOURCE}"
-    )
     if GROQ_API_KEY or os.getenv("GROQ_API_KEY"):
         print("Groq Provider Connected")
         print(f"Model: {GROQ_MODEL}")
@@ -333,6 +333,19 @@ class AnswerResponse(BaseModel):
     sources: list
 
 
+class GuardrailHit(BaseModel):
+    rule_id: str
+    matched_span: str
+    chunk_id: str
+    score: Optional[float] = None
+    action: str
+
+
+class RetrievalHit(BaseModel):
+    chunk_id: str
+    reranker_score: Optional[float] = None
+
+
 class ChatResponse(BaseModel):
     answer: str
     sources: list
@@ -343,7 +356,22 @@ class ChatResponse(BaseModel):
     warnings: list[str] = Field(default_factory=list)
     cached: Optional[bool] = False
     refusal_reason: Optional[RefusalReason] = None
+    guardrail: Optional[GuardrailHit] = None
+    retrieval: list[RetrievalHit] = Field(default_factory=list)
     debug: Optional[dict] = None
+
+
+def _extract_retrieval_hits(docs: list) -> list[dict]:
+    hits = []
+    for idx, doc in enumerate(docs or []):
+        meta = getattr(doc, "metadata", None) or {}
+        chunk_id = str(meta.get("chunk_id") or f"{meta.get('source', 'unknown')}:p{meta.get('page', 0)}:#{idx}")
+        score = meta.get("relevance_score")
+        hits.append({
+            "chunk_id": chunk_id,
+            "reranker_score": float(score) if score is not None else None,
+        })
+    return hits
 
 
 def _build_debug_dict(
@@ -912,30 +940,6 @@ async def stream_answer(
     # Resolve conversation
     conversation_id, _ = _resolve_conversation_id(body, user_id, question)
 
-    # Question injection guard
-    if INJECTION_DEFENSE_ENABLED:
-        q_blocked, _ = scan_question(question)
-        if q_blocked:
-            async def blocked_stream():
-                add_message(conversation_id, "user", question)
-                add_message(conversation_id, "assistant", REFUSAL_TEXT, sources=[], provider="guardrail", latency_seconds=0.0, prompt_tokens=0, completion_tokens=0, cached=False)
-                yield f"data: {json.dumps({'type': 'token', 'content': REFUSAL_TEXT})}\n\n"
-                meta_event = {
-                    "type": "metadata",
-                    "sources": [],
-                    "conversation_id": conversation_id,
-                    "provider": "guardrail",
-                    "citations_valid": True,
-                    "refused": True,
-                    "refusal_reason": "guardrail_blocked",
-                    "debug": _build_debug_dict(None, 0, 0),
-                    "warnings": ["Question blocked by prompt injection guardrail."],
-                    "cached": False,
-                }
-                yield f"data: {json.dumps(meta_event)}\n\n"
-                yield "data: [DONE]\n\n"
-            return StreamingResponse(blocked_stream(), media_type="text/event-stream")
-
     # Resolve provider early so errors surface before streaming starts
     try:
         provider = get_provider(body.llm_mode)
@@ -1010,12 +1014,14 @@ async def stream_answer(
 
             docs = retrieve_and_rerank(question, user_id, queries=queries)
             chunks_before = len(docs)
-            docs, warnings = filter_chunks(docs)
+            agent_result["retrieval"] = _extract_retrieval_hits(docs)
+            docs, warnings, guardrail_events = filter_chunks_detailed(docs)
             chunks_after = len(docs)
             top_score = docs[0].metadata.get("relevance_score") if docs else None
             debug_info = _build_debug_dict(top_score, chunks_before, chunks_after)
             agent_result["docs"] = docs
             agent_result["warnings"] = warnings
+            agent_result["guardrail"] = guardrail_events[0] if guardrail_events else None
             agent_result["debug"] = debug_info
 
             # Refuse only when filtered context is empty after guardrail filtering
@@ -1036,8 +1042,11 @@ async def stream_answer(
                     if len(rw_queries) > 1:
                         docs = retrieve_and_rerank(question, user_id, queries=rw_queries)
                         chunks_before = len(docs)
-                        docs, rw_warnings = filter_chunks(docs)
+                        agent_result["retrieval"] = _extract_retrieval_hits(docs)
+                        docs, rw_warnings, rw_guardrail_events = filter_chunks_detailed(docs)
                         warnings.extend(rw_warnings)
+                        if rw_guardrail_events and not agent_result.get("guardrail"):
+                            agent_result["guardrail"] = rw_guardrail_events[0]
                         chunks_after = len(docs)
                         top_score = docs[0].metadata.get("relevance_score") if docs else None
                         debug_info = _build_debug_dict(top_score, chunks_before, chunks_after)
@@ -1260,6 +1269,16 @@ async def stream_answer(
             refusal_reason = agent_result.get("refusal_reason")
             if refusal_reason is None and "i don't know" in full_answer.lower():
                 refusal_reason = "guardrail_blocked" if is_output_leaked else "not_in_document"
+            guardrail_info = agent_result.get("guardrail")
+            if is_output_leaked and guardrail_info is None:
+                guardrail_info = {
+                    "rule_id": leak_info["rule_id"],
+                    "matched_span": leak_info["matched_span"],
+                    "chunk_id": "output",
+                    "score": None,
+                    "action": "flagged",
+                }
+            retrieval_hits = agent_result.get("retrieval") or []
 
             ans_payload = build_answer_payload(
                 full_answer,
@@ -1268,7 +1287,7 @@ async def stream_answer(
                 refusal_reason=refusal_reason,
                 debug=debug_info,
             )
-            yield f"data: {json.dumps({'type':'metadata','sources':sources,'conversation_id':conversation_id,'provider':provider_used,'citations_valid':ans_payload.citations_valid,'refused':ans_payload.refused,'refusal_reason':ans_payload.refusal_reason,'debug':ans_payload.debug.model_dump() if ans_payload.debug else None,'warnings':warnings,'cached':False})}\n\n"
+            yield f"data: {json.dumps({'type':'metadata','sources':sources,'conversation_id':conversation_id,'provider':provider_used,'citations_valid':ans_payload.citations_valid,'refused':ans_payload.refused,'refusal_reason':ans_payload.refusal_reason,'guardrail':guardrail_info,'retrieval':retrieval_hits,'debug':ans_payload.debug.model_dump() if ans_payload.debug else None,'warnings':warnings,'cached':False})}\n\n"
         elif not has_error:
             logger.warning("[DEBUG_STREAM] Generation complete but full_answer is empty or whitespace. Emitting error SSE.")
             yield f"data: {json.dumps({'type':'error','content':'The AI model returned an empty response. Please try again.'})}\n\n"
@@ -1426,28 +1445,6 @@ async def chat(
     # Resolve conversation
     conversation_id, _ = _resolve_conversation_id(body, user_id, question)
 
-    if INJECTION_DEFENSE_ENABLED:
-        q_blocked, _ = scan_question(question)
-        if q_blocked:
-            add_message(conversation_id, "user", question)
-            add_message(conversation_id, "assistant", REFUSAL_TEXT, sources=[], provider="guardrail", latency_seconds=0.0, prompt_tokens=0, completion_tokens=0, cached=False)
-            q_debug = _build_debug_dict(None, 0, 0)
-            ans_structured = build_answer_payload(
-                REFUSAL_TEXT, [], "guardrail", refusal_reason="guardrail_blocked", debug=q_debug
-            ).model_dump()
-            return ChatResponse(
-                answer=REFUSAL_TEXT,
-                sources=[],
-                conversation_id=conversation_id,
-                provider="guardrail",
-                reasoning=None,
-                structured=ans_structured,
-                warnings=["Question blocked by prompt injection guardrail."],
-                cached=False,
-                refusal_reason="guardrail_blocked",
-                debug=q_debug,
-            )
-
     with trace_request("chat", user_id=user_id, session_id=conversation_id, input=question) as req_trace:
         reset_call_counter()
         # Resolve provider
@@ -1602,7 +1599,9 @@ async def chat(
 
             docs = retrieve_and_rerank(question, user_id, queries=queries)
             chunks_before = len(docs)
-            docs, warnings = filter_chunks(docs)
+            retrieval_hits = _extract_retrieval_hits(docs)
+            docs, warnings, guardrail_events = filter_chunks_detailed(docs)
+            guardrail_info = guardrail_events[0] if guardrail_events else None
             chunks_after = len(docs)
             top_score = docs[0].metadata.get("relevance_score") if docs else None
             debug_info = _build_debug_dict(top_score, chunks_before, chunks_after)
@@ -1627,6 +1626,8 @@ async def chat(
                     warnings=warnings,
                     cached=False,
                     refusal_reason="guardrail_blocked",
+                    guardrail=guardrail_info,
+                    retrieval=retrieval_hits,
                     debug=debug_info,
                 )
 
@@ -1639,8 +1640,11 @@ async def chat(
                     if len(rw_queries) > 1:
                         docs = retrieve_and_rerank(question, user_id, queries=rw_queries)
                         chunks_before = len(docs)
-                        docs, rw_warnings = filter_chunks(docs)
+                        retrieval_hits = _extract_retrieval_hits(docs)
+                        docs, rw_warnings, rw_guardrail_events = filter_chunks_detailed(docs)
                         warnings.extend(rw_warnings)
+                        if rw_guardrail_events and guardrail_info is None:
+                            guardrail_info = rw_guardrail_events[0]
                         chunks_after = len(docs)
                         top_score = docs[0].metadata.get("relevance_score") if docs else None
                         debug_info = _build_debug_dict(top_score, chunks_before, chunks_after)
@@ -1685,6 +1689,8 @@ async def chat(
                         warnings=warnings,
                         cached=False,
                         refusal_reason=gate_reason,
+                        guardrail=guardrail_info,
+                        retrieval=retrieval_hits,
                         debug=debug_info,
                     )
                 if gate_res.used_fallback:
@@ -1805,6 +1811,15 @@ async def chat(
             ).model_dump()
             req_trace.update(output=answer, metadata={"model": model_used} if model_used else None)
 
+            if is_output_leaked and guardrail_info is None:
+                guardrail_info = {
+                    "rule_id": leak_info["rule_id"],
+                    "matched_span": leak_info["matched_span"],
+                    "chunk_id": "output",
+                    "score": None,
+                    "action": "dropped",
+                }
+
             return ChatResponse(
                 answer=answer,
                 sources=sources,
@@ -1815,6 +1830,8 @@ async def chat(
                 warnings=warnings,
                 cached=False,
                 refusal_reason=ans_structured.get("refusal_reason"),
+                guardrail=guardrail_info,
+                retrieval=retrieval_hits,
                 debug=debug_info,
             )
 

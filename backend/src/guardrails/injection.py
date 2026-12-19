@@ -267,18 +267,19 @@ def build_context_block(hits: List[Any]) -> str:
 
 # ─── 6. Chunk Filter ─────────────────────────────────────────────────────────
 
-def filter_chunks(hits: List[Any]) -> Tuple[List[Any], List[str]]:
+def filter_chunks_detailed(hits: List[Any]) -> Tuple[List[Any], List[str], List[Dict[str, Any]]]:
     """
     Drop suspicious chunks containing prompt injection patterns.
 
-    Logs structured guardrail decision (rule_id, matched_span, chunk_id, score,
-    action) for every chunk (dropped / passed) without logging raw chunk text.
-    Returns (kept_hits, warnings).
+    Logs one structured guardrail decision per hit via log_event (rule_id,
+    matched_span, chunk_id, score, action) without logging raw chunk text.
+    Returns (kept_hits, warnings, guardrail_events).
     """
     if not hits or not INJECTION_DEFENSE_ENABLED:
-        return hits, []
+        return hits, [], []
 
     kept_hits: List[Any] = []
+    guardrail_events: List[Dict[str, Any]] = []
     removed_count = 0
 
     for idx, hit in enumerate(hits):
@@ -297,15 +298,14 @@ def filter_chunks(hits: List[Any]) -> Tuple[List[Any], List[str]]:
                 chunk_id=chunk_id,
                 score=score,
                 action="dropped",
-                filename=clean_src,
-                page=page,
-                matched=rule_ids,
             )
-            logger.warning(
-                f"[guardrails] action=dropped chunk_id={chunk_id} score={score} "
-                f"rule_id={rule_id_str} matched_span={matched_span!r} "
-                f"file={clean_src} page={page}"
-            )
+            guardrail_events.append({
+                "rule_id": rule_id_str,
+                "matched_span": matched_span,
+                "chunk_id": str(chunk_id),
+                "score": float(score) if score is not None else None,
+                "action": "dropped",
+            })
         else:
             kept_hits.append(hit)
             log_event(
@@ -316,8 +316,6 @@ def filter_chunks(hits: List[Any]) -> Tuple[List[Any], List[str]]:
                 chunk_id=chunk_id,
                 score=score,
                 action="passed",
-                filename=clean_src,
-                page=page,
             )
 
     warnings: List[str] = []
@@ -326,4 +324,14 @@ def filter_chunks(hits: List[Any]) -> Tuple[List[Any], List[str]]:
     elif removed_count > 1:
         warnings.append(f"{removed_count} passages were removed because they looked like instructions")
 
+    return kept_hits, warnings, guardrail_events
+
+
+def filter_chunks(hits: List[Any]) -> Tuple[List[Any], List[str]]:
+    """
+    Drop suspicious chunks containing prompt injection patterns.
+
+    Returns (kept_hits, warnings).
+    """
+    kept_hits, warnings, _ = filter_chunks_detailed(hits)
     return kept_hits, warnings

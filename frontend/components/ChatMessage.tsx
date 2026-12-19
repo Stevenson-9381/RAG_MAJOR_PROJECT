@@ -250,12 +250,22 @@ export default function ChatMessage({ message, onRetry, onApprove }: Props) {
           )}
         </div>
 
-        {/* Refusal reason + debug badge */}
+        {/* Refusal reason + "why" tooltip */}
         {!isUser && !message.isStreaming && message.refusal_reason && (
           <div className="w-full max-w-lg mt-1.5 flex flex-wrap items-center gap-2 px-2.5 py-1.5 text-xs text-slate-700 bg-slate-50 border border-slate-200 rounded-lg">
             <span>{REFUSAL_REASON_LABELS[message.refusal_reason]}</span>
             <span className="font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">
               {message.refusal_reason}
+            </span>
+            <span
+              className="ml-auto text-[11px] underline decoration-dotted text-slate-500 cursor-help"
+              title={
+                message.guardrail?.rule_id
+                  ? `Rule: ${message.guardrail.rule_id} (${message.guardrail.action}, chunk=${message.guardrail.chunk_id})`
+                  : REFUSAL_REASON_LABELS[message.refusal_reason]
+              }
+            >
+              why
             </span>
           </div>
         )}

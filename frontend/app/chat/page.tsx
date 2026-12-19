@@ -295,6 +295,7 @@ export default function ChatPage() {
     let   verification: { grounded: boolean | null; unsupported_claims: string[] } | undefined = undefined
     const finalWarnings: string[] = []
     let   finalRefusalReason: Message['refusal_reason'] = undefined
+    let   finalGuardrail: Message['guardrail'] = undefined
     let   finalDebug: Message['debug'] = undefined
 
     await streamAnswer({
@@ -351,7 +352,7 @@ export default function ChatPage() {
           m.id === assistantId ? { ...m, warnings: [...finalWarnings] } : m
         ))
       },
-      onMetadata(sources, newConversationId, provider, warnings, cached, refusalReason, debug) {
+      onMetadata(sources, newConversationId, provider, warnings, cached, refusalReason, debug, guardrail) {
         finalSources = sources
         resolvedProvider = provider as Message['provider']
         if (cached !== undefined) {
@@ -359,6 +360,9 @@ export default function ChatPage() {
         }
         if (refusalReason !== undefined) {
           finalRefusalReason = refusalReason
+        }
+        if (guardrail !== undefined) {
+          finalGuardrail = guardrail
         }
         if (debug !== undefined) {
           finalDebug = debug
@@ -372,6 +376,7 @@ export default function ChatPage() {
             warnings: finalWarnings.length > 0 ? [...finalWarnings] : m.warnings,
             cached: isCachedAnswer,
             refusal_reason: finalRefusalReason ?? m.refusal_reason,
+            guardrail: finalGuardrail ?? m.guardrail,
             debug: finalDebug ?? m.debug,
           } : m
         ))
@@ -414,6 +419,7 @@ export default function ChatPage() {
             steps: steps.length > 0 ? steps : m.steps,
             verification: verification || m.verification,
             refusal_reason: finalRefusalReason ?? m.refusal_reason,
+            guardrail: finalGuardrail ?? m.guardrail,
             debug: finalDebug ?? m.debug,
           }
         }))

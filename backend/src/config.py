@@ -17,6 +17,8 @@ MULTILINGUAL SUPPORT:
 """
 
 import os
+from pathlib import Path
+import yaml
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -54,7 +56,7 @@ GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 GROQ_MODEL = os.getenv("GROQ_MODEL", os.getenv("LLM_MODEL", "qwen/qwen3.8-27b"))
 MODEL_NAME = GROQ_MODEL  # Centralized alias
 
-LLM_TEMPERATURE = float(os.getenv("LLM_TEMPERATURE", "0.2"))
+LLM_TEMPERATURE = 0.0 if os.getenv("EVAL_MODE") == "ci" else float(os.getenv("LLM_TEMPERATURE", "0.2"))
 LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS", os.getenv("MAX_TOKENS", "1024")))
 LLM_TOP_P = float(os.getenv("LLM_TOP_P", "1.0"))
 
@@ -68,11 +70,22 @@ QUERY_REWRITING_ENABLED = os.getenv("QUERY_REWRITING_ENABLED", "false").lower() 
 SHOW_THINKING_PROCESS = os.getenv("SHOW_THINKING_PROCESS", "false").lower() in ("true", "1", "yes")
 RELEVANCE_GATE_ENABLED = os.getenv("RELEVANCE_GATE_ENABLED", "true").lower() in ("true", "1", "yes")
 # CrossEncoder raw logit scale (roughly -11.5 to +7.5 for ms-marco-MiniLM-L-6-v2).
-# Lowest known-answerable score across both corpora is -9.32 / -9.69, so -10.0
-# blocks only clearly-irrelevant noise while letting generator + quote check decide.
-_RERANK_MIN_SCORE_RAW = os.getenv("RERANK_MIN_SCORE")
-RERANK_MIN_SCORE_SOURCE = "env:RERANK_MIN_SCORE" if _RERANK_MIN_SCORE_RAW is not None else "src.config default"
-RERANK_MIN_SCORE = float(_RERANK_MIN_SCORE_RAW if _RERANK_MIN_SCORE_RAW is not None else "-10.0")
+# Single source of truth: backend/config/retrieval.yaml
+_RETRIEVAL_CONFIG_PATH = Path(__file__).resolve().parent.parent / "config" / "retrieval.yaml"
+
+
+def load_retrieval_config() -> dict:
+    """Load retrieval configuration from config/retrieval.yaml."""
+    with open(_RETRIEVAL_CONFIG_PATH, "r", encoding="utf-8") as f:
+        data = yaml.safe_load(f) or {}
+    if "rerank_min_score" not in data:
+        raise KeyError(f"Missing 'rerank_min_score' in {_RETRIEVAL_CONFIG_PATH}")
+    return data
+
+
+_RETRIEVAL_CONFIG = load_retrieval_config()
+RERANK_MIN_SCORE_SOURCE = "config/retrieval.yaml"
+RERANK_MIN_SCORE = float(_RETRIEVAL_CONFIG["rerank_min_score"])
 AGENT_ENABLED = os.getenv("AGENT_ENABLED", "false").lower() in ("true", "1", "yes")
 MCP_SERVER_ENABLED = os.getenv("MCP_SERVER_ENABLED", "true").lower() in ("true", "1", "yes")
 AGENT_CHECKPOINTER = os.getenv("AGENT_CHECKPOINTER", "memory").lower()

@@ -79,6 +79,13 @@ export interface Message {
   }
   warnings?: string[]
   refusal_reason?: RefusalReason | null
+  guardrail?: {
+    rule_id: string
+    matched_span: string
+    chunk_id: string
+    score?: number | null
+    action: string
+  } | null
   debug?: RetrievalDebug | null
 }
 
@@ -172,7 +179,7 @@ export interface ApprovalRequiredEvent {
 export type StreamEvent =
   | { type: 'token';     content: string }
   | { type: 'reasoning'; content: string }
-  | { type: 'metadata';  sources: Source[]; conversation_id: string; provider: string; cached?: boolean; warnings?: string[]; refusal_reason?: RefusalReason | null; debug?: RetrievalDebug | null }
+  | { type: 'metadata';  sources: Source[]; conversation_id: string; provider: string; cached?: boolean; warnings?: string[]; refusal_reason?: RefusalReason | null; guardrail?: Message['guardrail']; debug?: RetrievalDebug | null }
   | { type: 'warning';   content: string }
   | { type: 'error';     content: string }
   | StepEvent
