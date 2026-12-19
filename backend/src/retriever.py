@@ -429,9 +429,14 @@ def format_sources(docs: List[Document]) -> List[Dict[str, Any]]:
 
         source_dict = {
             "file": meta.get("source", "unknown"),
+            "doc_id": meta.get("doc_id", meta.get("source", "unknown")),
             "page": source_page,
             "total_pages": meta.get("total_pages", "?"),
             "chunk_index": meta.get("chunk_index", "?"),
+            "chunk_id": meta.get("chunk_id"),
+            "char_start": meta.get("char_start"),
+            "char_end": meta.get("char_end"),
+            "heading_path": meta.get("heading_path"),
             "upload_time": meta.get("upload_time", ""),
             "preview": preview_text,
         }

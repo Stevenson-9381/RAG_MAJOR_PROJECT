@@ -6,7 +6,8 @@ import { useState, useEffect } from 'react'
 import { Brain, User, Cpu, Zap, Volume2, Square } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import type { Message, RefusalReason } from '@/types'
+import type { CitationItem, Message, RefusalReason } from '@/types'
+import DocumentViewerModal from './DocumentViewerModal'
 
 const REFUSAL_REASON_LABELS: Record<RefusalReason, string> = {
   no_retrieval: 'No matching sections were retrieved from your documents',
@@ -104,6 +105,7 @@ function ProviderBadge({ provider }: { provider: string }) {
 export default function ChatMessage({ message, onRetry, onApprove }: Props) {
   const isUser = message.role === 'user'
   const [speaking, setSpeaking] = useState(false)
+  const [activeCitation, setActiveCitation] = useState<CitationItem | null>(null)
   const ttsAvailable = isTTSSupported()
 
   useEffect(() => {
@@ -249,6 +251,32 @@ export default function ChatMessage({ message, onRetry, onApprove }: Props) {
           </>
           )}
         </div>
+
+        {/* Numbered citations under the answer */}
+        {!isUser && !message.isStreaming && message.citations && message.citations.length > 0 && (
+          <div className="w-full max-w-lg mt-1.5 flex flex-wrap gap-1.5">
+            {message.citations.map((cit, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => setActiveCitation(cit)}
+                className="inline-flex items-center gap-1.5 px-2 py-1 text-[11px] rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 transition-colors cursor-pointer"
+                title={cit.quote || cit.filename}
+              >
+                <span className="font-semibold">[{idx + 1}]</span>
+                <span className="truncate max-w-[140px]">{cit.doc_id || cit.filename}</span>
+                <span className="text-indigo-600">p.{cit.page ?? 1}</span>
+                {cit.confidence && (
+                  <span className="px-1 py-0.2 rounded bg-white text-[10px] font-mono border border-indigo-200">
+                    {cit.confidence}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <DocumentViewerModal citation={activeCitation} onClose={() => setActiveCitation(null)} />
 
         {/* Refusal reason + "why" tooltip */}
         {!isUser && !message.isStreaming && message.refusal_reason && (

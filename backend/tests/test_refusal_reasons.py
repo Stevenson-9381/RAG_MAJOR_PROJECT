@@ -199,3 +199,51 @@ def test_injection_chunk_dropped_answer_produced_from_remaining(auth_client, mon
         assert data["debug"]["chunks_before_guardrail"] == 2
         assert data["debug"]["chunks_after_guardrail"] == 1
         assert mock_provider.chat.called
+
+
+def test_no_citation_guard_downgrades_to_not_in_document(auth_client, monkeypatch):
+    """Prose with zero citations is downgraded to refusal_reason='not_in_document'."""
+    monkeypatch.setattr("api.AGENT_ENABLED", False)
+    monkeypatch.setattr("api.RELEVANCE_GATE_ENABLED", True)
+    monkeypatch.setattr("api.RERANK_MIN_SCORE", -10.0)
+    monkeypatch.setattr("api.ANSWER_CACHE_ENABLED", False)
+
+    good_doc = Document(
+        page_content="The rated payload of the Kestrel-9 is 640 kilograms.",
+        metadata={"source": "manual.pdf", "doc_id": "manual.pdf", "page": 0, "page_number": 1, "chunk_id": "manual.pdf:p1:c1", "char_start": 0, "char_end": 53, "relevance_score": 2.1},
+    )
+
+    with patch("api.retrieve_and_rerank", return_value=[good_doc]), \
+         patch("api.expand_neighbor_chunks", side_effect=lambda docs, uid: docs), \
+         patch("api.get_provider") as mock_get_provider:
+        mock_provider = MagicMock()
+        mock_provider.name = "mock_provider"
+        mock_provider.chat.return_value = "The rated payload is 640 kilograms."
+        mock_get_provider.return_value = mock_provider
+
+        resp = auth_client.post("/chat", json={"question": "What is the rated payload?", "use_cache": False})
+        assert resp.status_code == 200
+        data = resp.json()
+
+        assert data["refusal_reason"] == "not_in_document"
+        assert data["structured"]["refused"] is True
+        assert data["citations"] == []
+        assert "i don't know" in data["answer"].lower()
+
+
+def test_ingestion_metadata_fields():
+    """chunk_documents populates doc_id, page_number, char_start, char_end, chunk_id, heading_path."""
+    from src.ingest import chunk_documents
+    doc = Document(
+        page_content="# Section 1\nThe rated payload of the Kestrel-9 is 640 kilograms.",
+        metadata={"source": "manual.pdf", "page": 0},
+    )
+    chunks = chunk_documents([doc], strategy="recursive")
+    assert len(chunks) >= 1
+    meta = chunks[0].metadata
+    assert meta["doc_id"] == "manual.pdf"
+    assert meta["page_number"] == 1
+    assert isinstance(meta["char_start"], int)
+    assert meta["char_end"] > meta["char_start"]
+    assert meta["chunk_id"] == "manual.pdf:p1:c1"
+    assert meta["heading_path"] == "Section 1"

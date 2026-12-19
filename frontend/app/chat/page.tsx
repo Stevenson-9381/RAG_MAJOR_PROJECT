@@ -288,6 +288,7 @@ export default function ChatPage() {
     let   fullContent = ''
     let   fullReasoning = ''
     let   finalSources: Source[] = []
+    let   finalCitations: Message['citations'] = undefined
     let   resolvedProvider: Message['provider'] = undefined
     let   isCachedAnswer = false
     let   hasError = false
@@ -352,8 +353,11 @@ export default function ChatPage() {
           m.id === assistantId ? { ...m, warnings: [...finalWarnings] } : m
         ))
       },
-      onMetadata(sources, newConversationId, provider, warnings, cached, refusalReason, debug, guardrail) {
+      onMetadata(sources, newConversationId, provider, warnings, cached, refusalReason, debug, guardrail, citations) {
         finalSources = sources
+        if (citations !== undefined) {
+          finalCitations = citations
+        }
         resolvedProvider = provider as Message['provider']
         if (cached !== undefined) {
           isCachedAnswer = cached
@@ -411,6 +415,7 @@ export default function ChatPage() {
             content: finalContent,
             reasoning: fullReasoning || m.reasoning || undefined,
             sources: finalSources,
+            citations: finalCitations ?? m.citations,
             warnings: finalWarnings.length > 0 ? finalWarnings : m.warnings,
             isStreaming: false,
             provider: resolvedProvider,

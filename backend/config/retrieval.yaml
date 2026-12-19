@@ -1,3 +1,8 @@
 # Retrieval & Relevance Gate Configuration
 # Single source of truth for RERANK_MIN_SCORE (raw CrossEncoder logit scale).
 rerank_min_score: -10.0
+
+# Confidence band cutoffs (raw CrossEncoder logit scale)
+confidence_bands:
+  high_min: 1.0
+  medium_min: -3.0

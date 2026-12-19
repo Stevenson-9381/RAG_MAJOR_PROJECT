@@ -57,12 +57,26 @@ export interface RetrievalDebug {
   chunks_after_guardrail?: number
 }
 
+export interface CitationItem {
+  filename: string
+  doc_id?: string | null
+  page?: number | null
+  chunk_id?: string | null
+  quote?: string | null
+  score?: number | null
+  confidence?: 'high' | 'medium' | 'low' | null
+  char_start?: number | null
+  char_end?: number | null
+  valid?: boolean
+}
+
 export interface Message {
   id: string                  // client-generated UUID for React key prop
   role: 'user' | 'assistant'
   content: string
   reasoning?: string          // model thinking process tokens
   sources: Source[]
+  citations?: CitationItem[]
   isStreaming?: boolean       // true while the assistant is still typing
   error?: boolean             // true if the response was an error
   timestamp: Date
@@ -179,7 +193,7 @@ export interface ApprovalRequiredEvent {
 export type StreamEvent =
   | { type: 'token';     content: string }
   | { type: 'reasoning'; content: string }
-  | { type: 'metadata';  sources: Source[]; conversation_id: string; provider: string; cached?: boolean; warnings?: string[]; refusal_reason?: RefusalReason | null; guardrail?: Message['guardrail']; debug?: RetrievalDebug | null }
+  | { type: 'metadata';  sources: Source[]; citations?: CitationItem[]; conversation_id: string; provider: string; cached?: boolean; warnings?: string[]; refusal_reason?: RefusalReason | null; guardrail?: Message['guardrail']; debug?: RetrievalDebug | null }
   | { type: 'warning';   content: string }
   | { type: 'error';     content: string }
   | StepEvent

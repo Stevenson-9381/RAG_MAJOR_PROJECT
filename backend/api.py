@@ -358,6 +358,7 @@ class ChatResponse(BaseModel):
     refusal_reason: Optional[RefusalReason] = None
     guardrail: Optional[GuardrailHit] = None
     retrieval: list[RetrievalHit] = Field(default_factory=list)
+    citations: list[dict] = Field(default_factory=list)
     debug: Optional[dict] = None
 
 
@@ -1287,7 +1288,8 @@ async def stream_answer(
                 refusal_reason=refusal_reason,
                 debug=debug_info,
             )
-            yield f"data: {json.dumps({'type':'metadata','sources':sources,'conversation_id':conversation_id,'provider':provider_used,'citations_valid':ans_payload.citations_valid,'refused':ans_payload.refused,'refusal_reason':ans_payload.refusal_reason,'guardrail':guardrail_info,'retrieval':retrieval_hits,'debug':ans_payload.debug.model_dump() if ans_payload.debug else None,'warnings':warnings,'cached':False})}\n\n"
+            citations_list = [c.model_dump() for c in ans_payload.citations]
+            yield f"data: {json.dumps({'type':'metadata','sources':sources,'citations':citations_list,'conversation_id':conversation_id,'provider':provider_used,'citations_valid':ans_payload.citations_valid,'refused':ans_payload.refused,'refusal_reason':ans_payload.refusal_reason,'guardrail':guardrail_info,'retrieval':retrieval_hits,'debug':ans_payload.debug.model_dump() if ans_payload.debug else None,'warnings':warnings,'cached':False})}\n\n"
         elif not has_error:
             logger.warning("[DEBUG_STREAM] Generation complete but full_answer is empty or whitespace. Emitting error SSE.")
             yield f"data: {json.dumps({'type':'error','content':'The AI model returned an empty response. Please try again.'})}\n\n"
@@ -1809,7 +1811,7 @@ async def chat(
                 refusal_reason=legacy_reason,
                 debug=debug_info,
             ).model_dump()
-            req_trace.update(output=answer, metadata={"model": model_used} if model_used else None)
+            req_trace.update(output=ans_structured["answer"], metadata={"model": model_used} if model_used else None)
 
             if is_output_leaked and guardrail_info is None:
                 guardrail_info = {
@@ -1821,7 +1823,7 @@ async def chat(
                 }
 
             return ChatResponse(
-                answer=answer,
+                answer=ans_structured["answer"],
                 sources=sources,
                 conversation_id=conversation_id,
                 provider=provider.name,
@@ -1832,6 +1834,7 @@ async def chat(
                 refusal_reason=ans_structured.get("refusal_reason"),
                 guardrail=guardrail_info,
                 retrieval=retrieval_hits,
+                citations=ans_structured.get("citations", []),
                 debug=debug_info,
             )
 
@@ -1843,6 +1846,44 @@ async def chat(
 
 
 # ─── Legacy session endpoints (deprecated — use /conversations) ──────────────
+
+@app.get("/documents/{doc_id:path}/content")
+def get_document_content(
+    doc_id: str,
+    page: int = 1,
+    user: dict = Depends(get_current_user),
+):
+    """Return page text and chunk char offsets for the document viewer."""
+    from langchain_community.vectorstores import FAISS
+    from src.ingest import get_embedding_model, get_user_index_path
+
+    user_id = user["user_id"]
+    index_dir = get_user_index_path(user_id)
+    if not os.path.exists(os.path.join(index_dir, "index.faiss")):
+        raise HTTPException(status_code=404, detail="No indexed documents found.")
+
+    vs = FAISS.load_local(index_dir, get_embedding_model(), allow_dangerous_deserialization=True)
+    matching = []
+    for doc in vs.docstore._dict.values():
+        meta = doc.metadata or {}
+        src = str(meta.get("doc_id") or meta.get("source") or "")
+        p_num = int(meta.get("page_number") or (int(meta.get("page", 0) or 0) + 1))
+        if src.lower() == doc_id.lower() and p_num == page:
+            matching.append({
+                "chunk_id": meta.get("chunk_id"),
+                "char_start": int(meta.get("char_start") or 0),
+                "char_end": int(meta.get("char_end") or len(doc.page_content)),
+                "text": doc.page_content,
+            })
+
+    matching.sort(key=lambda c: c["char_start"])
+    if not matching:
+        raise HTTPException(status_code=404, detail=f"Page {page} not found for {doc_id}.")
+
+    # Reconstruct page text from sorted chunks
+    page_text = "\n\n".join(c["text"] for c in matching)
+    return {"doc_id": doc_id, "page": page, "text": page_text, "chunks": matching}
+
 
 @app.get("/sessions/{session_id}")
 def get_session(request: Request, session_id: str, user: dict = Depends(get_current_user)):

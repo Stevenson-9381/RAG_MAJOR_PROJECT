@@ -79,14 +79,14 @@ def test_relevance_gate_allows_high_score_to_call_llm(auth_client, monkeypatch):
          patch("api.get_provider") as mock_get_provider:
         mock_provider = MagicMock()
         mock_provider.name = "mock_provider"
-        mock_provider.chat.return_value = "The equipment stipend is $1,500."
+        mock_provider.chat.return_value = "The equipment stipend is $1,500 [Source: handbook.docx, Page: 4]."
         mock_get_provider.return_value = mock_provider
 
         response = auth_client.post("/chat", json={"question": "What is the equipment stipend?"})
         assert response.status_code == 200
         data = response.json()
 
-        assert data["answer"] == "The equipment stipend is $1,500."
+        assert data["answer"] == "The equipment stipend is $1,500 [Source: handbook.docx, Page: 4]."
         assert len(data["sources"]) == 1
         assert data["provider"] == "mock_provider"
         assert mock_provider.chat.called

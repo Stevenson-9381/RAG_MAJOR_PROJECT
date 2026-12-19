@@ -86,6 +86,7 @@ def load_retrieval_config() -> dict:
 _RETRIEVAL_CONFIG = load_retrieval_config()
 RERANK_MIN_SCORE_SOURCE = "config/retrieval.yaml"
 RERANK_MIN_SCORE = float(_RETRIEVAL_CONFIG["rerank_min_score"])
+CONFIDENCE_BANDS = _RETRIEVAL_CONFIG.get("confidence_bands", {"high_min": 1.0, "medium_min": -3.0})
 AGENT_ENABLED = os.getenv("AGENT_ENABLED", "false").lower() in ("true", "1", "yes")
 MCP_SERVER_ENABLED = os.getenv("MCP_SERVER_ENABLED", "true").lower() in ("true", "1", "yes")
 AGENT_CHECKPOINTER = os.getenv("AGENT_CHECKPOINTER", "memory").lower()

@@ -9,6 +9,7 @@ Supports: .pdf, .docx, .pptx, .txt, .csv, .xlsx, .xls
 """
 
 import os
+import re
 os.environ.setdefault("TRANSFORMERS_NO_TF", "1")
 
 import sys
@@ -370,6 +371,17 @@ def enrich_metadata(documents: List[Document], original_filename: str) -> List[D
     return documents
 
 
+def _extract_heading_path(text: str) -> Optional[str]:
+    """Extract first Markdown or Section heading from chunk text, or None."""
+    for line in (text or "").splitlines():
+        s = line.strip()
+        if s.startswith("#"):
+            return s.lstrip("#").strip() or None
+        if re.match(r"^(?:Section\s+\d+|Chapter\s+\d+|\d+\.\s+[A-Z])", s):
+            return s[:120]
+    return None
+
+
 def chunk_documents(documents: List[Document], strategy: Optional[str] = None) -> List[Document]:
     """
     Split non-tabular, non-image documents into chunks according to active CHUNKING_STRATEGY.
@@ -427,15 +439,25 @@ def chunk_documents(documents: List[Document], strategy: Optional[str] = None) -
                     p_idx = parent_counts[src]
 
                     child_texts = child_splitter.split_text(p_text)
+                    cursor = 0
                     for c_text in child_texts:
                         if not c_text.strip():
                             continue
+                        pos = page_doc.page_content.find(c_text, cursor)
+                        if pos == -1:
+                            pos = page_doc.page_content.find(c_text)
+                        char_start = max(0, pos)
+                        char_end = char_start + len(c_text)
+                        if pos != -1:
+                            cursor = pos + 1
                         c_meta = dict(page_doc.metadata)
                         c_meta["source"] = src
                         c_meta["page"] = page_num
                         c_meta["parent_index"] = p_idx
                         c_meta["parent_content"] = p_text
                         c_meta["parent_id"] = None
+                        c_meta["char_start"] = char_start
+                        c_meta["char_end"] = char_end
                         child_chunks.append(Document(page_content=c_text, metadata=c_meta))
 
             chunks.extend(child_chunks)
@@ -445,15 +467,27 @@ def chunk_documents(documents: List[Document], strategy: Optional[str] = None) -
                 chunk_overlap=CHUNK_OVERLAP,
                 separators=["\n\n\n", "\n\n", "\n", ". ", "; ", ": ", " ", ""],
                 length_function=len,
+                add_start_index=True,
             )
             chunks.extend(splitter.split_documents(narrative_docs))
 
-    # Assign chunk indices
+    # Assign chunk indices & structured citation metadata
     source_counts: Dict[str, int] = {}
     for chunk in chunks:
-        src = chunk.metadata.get("source", "unknown")
+        src = str(chunk.metadata.get("source", "unknown"))
         source_counts[src] = source_counts.get(src, 0) + 1
-        chunk.metadata["chunk_index"] = source_counts[src]
+        c_idx = source_counts[src]
+        page_0 = int(chunk.metadata.get("page", 0) or 0)
+        page_number = page_0 + 1
+        char_start = int(chunk.metadata.get("char_start", chunk.metadata.get("start_index", 0)) or 0)
+        char_end = int(chunk.metadata.get("char_end") or (char_start + len(chunk.page_content)))
+        chunk.metadata["chunk_index"] = c_idx
+        chunk.metadata["doc_id"] = src
+        chunk.metadata["page_number"] = page_number
+        chunk.metadata["char_start"] = char_start
+        chunk.metadata["char_end"] = char_end
+        chunk.metadata["chunk_id"] = f"{src}:p{page_number}:c{c_idx}"
+        chunk.metadata["heading_path"] = _extract_heading_path(chunk.page_content)
 
     logger.info(f"Chunking complete ({active_strategy}): {len(chunks)} total chunks created.")
     return chunks
