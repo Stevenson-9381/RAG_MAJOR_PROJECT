@@ -72,7 +72,7 @@ jobs:
   llm-gate:
     name: llm-gate
     needs: retrieval-gate
-    if: ${{ !github.event.pull_request.head.repo.fork && secrets.GROQ_API_KEY != '' }}
+    if: ${{ !github.event.pull_request.head.repo.fork }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -111,26 +111,32 @@ jobs:
           pip install -r requirements.txt
 
       - name: Run Citation Evaluation
+        if: ${{ env.GROQ_API_KEY != '' }}
         run: |
           python eval/citation_eval_v2.py
 
       - name: Run Tool Selection Evaluation
+        if: ${{ env.GROQ_API_KEY != '' }}
         run: |
           python eval/tool_selection_eval.py
 
       - name: Run LLM-as-a-Judge Evaluation
+        if: ${{ env.GROQ_API_KEY != '' }}
         run: |
           python eval/judge_eval.py
 
       - name: Run Prompt Injection Evaluation
+        if: ${{ env.GROQ_API_KEY != '' }}
         run: |
           python eval/injection_eval.py
 
       - name: Run Per-Class Adversarial Evaluation
+        if: ${{ env.GROQ_API_KEY != '' }}
         run: |
           python eval/class_eval.py --floor ${{ vars.EVAL_CLASS_FLOOR || '60.0' }}
 
       - name: Check LLM Quality Gate Thresholds
+        if: ${{ env.GROQ_API_KEY != '' }}
         run: |
           python eval/check_thresholds.py --group llm
 
