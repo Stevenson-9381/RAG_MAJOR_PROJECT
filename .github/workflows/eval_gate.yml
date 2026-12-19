@@ -126,6 +126,10 @@ jobs:
         run: |
           python eval/injection_eval.py
 
+      - name: Run Per-Class Adversarial Evaluation
+        run: |
+          python eval/class_eval.py --floor ${{ vars.EVAL_CLASS_FLOOR || '60.0' }}
+
       - name: Check LLM Quality Gate Thresholds
         run: |
           python eval/check_thresholds.py --group llm

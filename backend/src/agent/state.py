@@ -26,4 +26,6 @@ class AgentState(TypedDict):
     error: Optional[str]
     warnings: List[str]
     model_used: Optional[str]
+    refusal_reason: Optional[str]
+    debug: Optional[Dict[str, Any]]
 

@@ -12,7 +12,7 @@
 | **Vision Model (`VISION_MODEL`)** | `qwen/qwen3.8-27b` |
 | **Dataset Size** | 23 questions (20 multimodal answerable + 3 unanswerable) across 4 documents |
 
----
+--0
 
 ## Benchmark Results: MULTIMODAL OFF vs MULTIMODAL ON
 

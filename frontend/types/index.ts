@@ -44,6 +44,19 @@ export interface VerificationEvent {
   unsupported_claims: string[]
 }
 
+export type RefusalReason =
+  | 'no_retrieval'
+  | 'gate_rejected'
+  | 'guardrail_blocked'
+  | 'not_in_document'
+
+export interface RetrievalDebug {
+  top_score?: number | null
+  gate_threshold?: number | null
+  chunks_before_guardrail?: number
+  chunks_after_guardrail?: number
+}
+
 export interface Message {
   id: string                  // client-generated UUID for React key prop
   role: 'user' | 'assistant'
@@ -65,6 +78,8 @@ export interface Message {
     resolved?: boolean
   }
   warnings?: string[]
+  refusal_reason?: RefusalReason | null
+  debug?: RetrievalDebug | null
 }
 
 
@@ -157,7 +172,7 @@ export interface ApprovalRequiredEvent {
 export type StreamEvent =
   | { type: 'token';     content: string }
   | { type: 'reasoning'; content: string }
-  | { type: 'metadata';  sources: Source[]; conversation_id: string; provider: string; cached?: boolean; warnings?: string[] }
+  | { type: 'metadata';  sources: Source[]; conversation_id: string; provider: string; cached?: boolean; warnings?: string[]; refusal_reason?: RefusalReason | null; debug?: RetrievalDebug | null }
   | { type: 'warning';   content: string }
   | { type: 'error';     content: string }
   | StepEvent

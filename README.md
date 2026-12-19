@@ -328,8 +328,8 @@ RERANKER_MODEL=cross-encoder/ms-marco-MiniLM-L-6-v2
 RERANKING_ENABLED=true
 # Gate out-of-domain queries before calling LLM (default: true)
 RELEVANCE_GATE_ENABLED=true
-# Minimum CrossEncoder score required to pass relevance gate (default: 0.0, calibrated in .env.example: 0.45)
-RERANK_MIN_SCORE=0.45
+# Minimum CrossEncoder raw logit score required to pass relevance gate (default: -10.0, single source of truth in src/config.py)
+RERANK_MIN_SCORE=-10.0
 
 # ── Chunking & Retrieval Parameters (src/config.py) ──
 # Target chunk size in characters (default: 800)

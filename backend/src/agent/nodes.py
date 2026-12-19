@@ -27,6 +27,7 @@ from src.logger import get_logger
 from src.observability import span
 from src.query_rewriter import rewrite_query
 from src.retriever import format_sources, retrieve_and_rerank
+from src.relevance_gate import evaluate_relevance_gate
 from src.guardrails.injection import build_context_block, filter_chunks
 from src.tools.schemas import SummarizeInput
 from src.tools.service import list_docs, summarize_doc
@@ -103,7 +104,16 @@ def retrieve_node(state: AgentState, config: Optional[Dict[str, Any]] = None) ->
             logger.warning(f"Retrieval error: {e}")
             docs = []
 
+        chunks_before = len(docs)
         docs, warnings = filter_chunks(docs)
+        chunks_after = len(docs)
+        top_score = docs[0].metadata.get("relevance_score") if docs else None
+        debug_info = {
+            "top_score": top_score,
+            "gate_threshold": RERANK_MIN_SCORE,
+            "chunks_before_guardrail": chunks_before,
+            "chunks_after_guardrail": chunks_after,
+        }
         existing_warnings = list(state.get("warnings") or [])
         existing_warnings.extend(warnings)
 
@@ -113,7 +123,7 @@ def retrieve_node(state: AgentState, config: Optional[Dict[str, Any]] = None) ->
             output={"hit_count": len(docs), "sources_count": len(sources)},
             metadata={"hit_count": len(docs)},
         )
-        return {"hits": docs, "sources": sources, "warnings": existing_warnings}
+        return {"hits": docs, "sources": sources, "warnings": existing_warnings, "debug": debug_info}
 
 
 # ─── 3. Grade Documents Node ─────────────────────────────────────────────────
@@ -126,7 +136,10 @@ def grade_documents_node(state: AgentState, config: Optional[Dict[str, Any]] = N
         emit, provider = _get_emit_and_provider(config, state)
         emit({"type": "step", "node": "grade_documents", "status": "start"})
 
-        gate_passed = (top_score is not None and top_score >= RERANK_MIN_SCORE)
+        gate_res = evaluate_relevance_gate(state["question"], hits, threshold=RERANK_MIN_SCORE)
+        gate_passed = gate_res.passed
+        if gate_res.used_fallback:
+            hits = gate_res.selected_docs
         llm_grader_enabled = os.getenv("AGENT_LLM_GRADER", "false").lower() in ("true", "1", "yes")
         relevant = gate_passed
 
@@ -225,9 +238,10 @@ def answer_node(state: AgentState, config: Optional[Dict[str, Any]] = None) -> D
                 full_answer += item
                 emit({"type": "token", "content": item})
 
+        refusal_reason = "not_in_document" if "i don't know" in full_answer.lower() else None
         emit({"type": "step", "node": "answer", "status": "end", "detail": f"Answer length: {len(full_answer)} chars"})
         sp.update(output=full_answer, metadata={"model": active_model, "route": route})
-        return {"answer": full_answer, "model_used": active_model}
+        return {"answer": full_answer, "model_used": active_model, "refusal_reason": refusal_reason}
 
 
 # ─── 6. Self-Check Node ──────────────────────────────────────────────────────
@@ -276,10 +290,20 @@ def refuse_node(state: AgentState, config: Optional[Dict[str, Any]] = None) -> D
         emit, _ = _get_emit_and_provider(config, state)
         emit({"type": "step", "node": "refuse", "status": "start"})
 
+        debug_info = state.get("debug") or {}
+        chunks_before = debug_info.get("chunks_before_guardrail", 0)
+        chunks_after = debug_info.get("chunks_after_guardrail", 0)
+        if chunks_before == 0:
+            reason = "no_retrieval"
+        elif chunks_after == 0:
+            reason = "guardrail_blocked"
+        else:
+            reason = "gate_rejected"
+
         emit({"type": "token", "content": REFUSAL_TEXT})
-        emit({"type": "step", "node": "refuse", "status": "end", "detail": "Emitted refusal"})
-        sp.update(output=REFUSAL_TEXT)
-        return {"answer": REFUSAL_TEXT, "sources": [], "hits": []}
+        emit({"type": "step", "node": "refuse", "status": "end", "detail": f"Emitted refusal ({reason})"})
+        sp.update(output=REFUSAL_TEXT, metadata={"refusal_reason": reason})
+        return {"answer": REFUSAL_TEXT, "sources": [], "hits": [], "refusal_reason": reason}
 
 
 # ─── 8. List Docs Node ───────────────────────────────────────────────────────

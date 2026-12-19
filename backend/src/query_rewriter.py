@@ -41,6 +41,7 @@ import time
 from typing import List
 from pydantic import BaseModel, Field
 
+from src.config import FAST_UTILITY_MODEL
 from src.llm_provider import LLMProvider, StructuredOutputError
 
 
@@ -93,7 +94,11 @@ def rewrite_query(question: str, provider: LLMProvider) -> list[str]:
 
         alternatives: List[str] = []
         try:
-            structured = provider.generate_structured(messages, RewriteOutput)
+            use_model = FAST_UTILITY_MODEL if getattr(provider, "name", "").lower() == "groq" else None
+            try:
+                structured = provider.generate_structured(messages, RewriteOutput, model=use_model)
+            except TypeError:
+                structured = provider.generate_structured(messages, RewriteOutput)
             alternatives = structured.queries
             rewrite_ms = (time.time() - t0) * 1000
             print(f"\n[QUERY_REWRITER] Structured rewriting ({rewrite_ms:.0f}ms, {provider.name})")

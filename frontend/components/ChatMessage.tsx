@@ -6,7 +6,14 @@ import { useState, useEffect } from 'react'
 import { Brain, User, Cpu, Zap, Volume2, Square } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import type { Message } from '@/types'
+import type { Message, RefusalReason } from '@/types'
+
+const REFUSAL_REASON_LABELS: Record<RefusalReason, string> = {
+  no_retrieval: 'No matching sections were retrieved from your documents',
+  gate_rejected: "Retrieved text didn't look relevant enough",
+  guardrail_blocked: 'Retrieved context was blocked by the safety guardrail',
+  not_in_document: "The document doesn't state this",
+}
 import SourcePanel from './SourcePanel'
 import { clsx } from 'clsx'
 import { speakText, stopSpeech, isTTSSupported } from '@/lib/speech'
@@ -242,6 +249,16 @@ export default function ChatMessage({ message, onRetry, onApprove }: Props) {
           </>
           )}
         </div>
+
+        {/* Refusal reason + debug badge */}
+        {!isUser && !message.isStreaming && message.refusal_reason && (
+          <div className="w-full max-w-lg mt-1.5 flex flex-wrap items-center gap-2 px-2.5 py-1.5 text-xs text-slate-700 bg-slate-50 border border-slate-200 rounded-lg">
+            <span>{REFUSAL_REASON_LABELS[message.refusal_reason]}</span>
+            <span className="font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">
+              {message.refusal_reason}
+            </span>
+          </div>
+        )}
 
         {/* Warnings note under the answer */}
         {!isUser && message.warnings && message.warnings.length > 0 && (

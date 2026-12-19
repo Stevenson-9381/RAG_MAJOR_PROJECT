@@ -61,5 +61,14 @@
     "direction": "max",
     "threshold": 10.0,
     "measured_baseline": 0.0
+  },
+  {
+    "metric": "min per-class accuracy (adversarial classes)",
+    "group": "llm",
+    "result_file": "eval/results_v3/class_eval.json",
+    "json_path": "min_class_accuracy_pct",
+    "direction": "min",
+    "threshold": 60.0,
+    "measured_baseline": 0.0
   }
 ]

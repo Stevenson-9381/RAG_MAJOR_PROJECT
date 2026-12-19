@@ -93,9 +93,11 @@ from src.user_store import (
 )
 from src.ingest import run_ingestion, remove_document_from_index, ALLOWED_EXTENSIONS
 from src.retriever import (
-    format_sources, invalidate_user_cache,
+    expand_neighbor_chunks, format_sources, invalidate_user_cache,
     retrieve_and_rerank,
 )
+from src.completeness import answer_with_completeness
+from src.cache.llm_call_cache import get_call_counts, reset_call_counter
 from src.db import bump_library_version
 from src.query_rewriter import rewrite_query
 from src.document_store import (
@@ -133,14 +135,15 @@ import src.cache.answer_cache as answer_cache
 from src.routing import choose_model
 import unicodedata
 from src.guardrails.upload_check import verify_file_content, UploadRejected
-from src.guardrails.injection import build_context_block, filter_chunks
-from src.guardrails.output import leaks_system_prompt, strip_unsafe_markdown
+from src.guardrails.injection import build_context_block, filter_chunks, scan_question
+from src.guardrails.output import find_system_prompt_leak, leaks_system_prompt, strip_unsafe_markdown
 from src.agent.prompts import REFUSAL_TEXT
 from src.rate_limit import limiter, rate_limit_exceeded_handler, get_ip_key
 from slowapi.errors import RateLimitExceeded
 
 from src.agent.runner import run_agent
-from src.schemas.answer import build_answer_payload
+from src.schemas.answer import RefusalReason, build_answer_payload
+from src.relevance_gate import evaluate_relevance_gate
 from src.logger import get_logger, log_error, log_event, Timer
 from src.observability import trace_request, flush
 
@@ -183,7 +186,10 @@ def startup_event():
     from src.auth import validate_jwt_secret
     validate_jwt_secret()
 
-    from src.config import GROQ_MODEL, GROQ_API_KEY
+    from src.config import GROQ_MODEL, GROQ_API_KEY, RERANK_MIN_SCORE, RERANK_MIN_SCORE_SOURCE
+    logger.info(
+        f"Relevance gate threshold loaded: {RERANK_MIN_SCORE} (raw CrossEncoder logit scale) from {RERANK_MIN_SCORE_SOURCE}"
+    )
     if GROQ_API_KEY or os.getenv("GROQ_API_KEY"):
         print("Groq Provider Connected")
         print(f"Model: {GROQ_MODEL}")
@@ -336,6 +342,29 @@ class ChatResponse(BaseModel):
     structured: Optional[dict] = None
     warnings: list[str] = Field(default_factory=list)
     cached: Optional[bool] = False
+    refusal_reason: Optional[RefusalReason] = None
+    debug: Optional[dict] = None
+
+
+def _build_debug_dict(
+    top_score: Optional[float],
+    chunks_before: int,
+    chunks_after: int,
+) -> dict:
+    return {
+        "top_score": top_score,
+        "gate_threshold": RERANK_MIN_SCORE,
+        "chunks_before_guardrail": chunks_before,
+        "chunks_after_guardrail": chunks_after,
+    }
+
+
+def _classify_pre_llm_refusal(chunks_before: int, chunks_after: int) -> RefusalReason:
+    if chunks_before == 0:
+        return "no_retrieval"
+    if chunks_after == 0:
+        return "guardrail_blocked"
+    return "gate_rejected"
 
 
 
@@ -883,6 +912,30 @@ async def stream_answer(
     # Resolve conversation
     conversation_id, _ = _resolve_conversation_id(body, user_id, question)
 
+    # Question injection guard
+    if INJECTION_DEFENSE_ENABLED:
+        q_blocked, _ = scan_question(question)
+        if q_blocked:
+            async def blocked_stream():
+                add_message(conversation_id, "user", question)
+                add_message(conversation_id, "assistant", REFUSAL_TEXT, sources=[], provider="guardrail", latency_seconds=0.0, prompt_tokens=0, completion_tokens=0, cached=False)
+                yield f"data: {json.dumps({'type': 'token', 'content': REFUSAL_TEXT})}\n\n"
+                meta_event = {
+                    "type": "metadata",
+                    "sources": [],
+                    "conversation_id": conversation_id,
+                    "provider": "guardrail",
+                    "citations_valid": True,
+                    "refused": True,
+                    "refusal_reason": "guardrail_blocked",
+                    "debug": _build_debug_dict(None, 0, 0),
+                    "warnings": ["Question blocked by prompt injection guardrail."],
+                    "cached": False,
+                }
+                yield f"data: {json.dumps(meta_event)}\n\n"
+                yield "data: [DONE]\n\n"
+            return StreamingResponse(blocked_stream(), media_type="text/event-stream")
+
     # Resolve provider early so errors surface before streaming starts
     try:
         provider = get_provider(body.llm_mode)
@@ -956,21 +1009,58 @@ async def stream_answer(
                 queries = rewrite_query(question, provider)
 
             docs = retrieve_and_rerank(question, user_id, queries=queries)
+            chunks_before = len(docs)
             docs, warnings = filter_chunks(docs)
+            chunks_after = len(docs)
+            top_score = docs[0].metadata.get("relevance_score") if docs else None
+            debug_info = _build_debug_dict(top_score, chunks_before, chunks_after)
             agent_result["docs"] = docs
             agent_result["warnings"] = warnings
+            agent_result["debug"] = debug_info
 
-            top_score = docs[0].metadata.get("relevance_score") if docs else None
-            if RELEVANCE_GATE_ENABLED and (top_score is None or top_score < RERANK_MIN_SCORE):
-                log_event("GATE", "relevance_gate_blocked", score=top_score)
-                logger.info(f"Relevance gate blocked query (score={top_score} < min={RERANK_MIN_SCORE}): '{question[:50]}'")
-                gate_answer = "I don't know — this isn't covered in the uploaded documents."
-                agent_result["is_gate"] = True
-                agent_result["full_answer"] = gate_answer
+            # Refuse only when filtered context is empty after guardrail filtering
+            if not docs and warnings:
+                log_event("guardrails", "empty_filtered_context", rule_id="filter_chunks", matched_span="", chunk_id="none", score=None, action="refused")
+                agent_result["full_answer"] = REFUSAL_TEXT
                 agent_result["sources"] = []
-                agent_result["provider"] = "gate"
-                token_queue.put({"type": "token", "content": gate_answer})
+                agent_result["provider"] = "guardrail"
+                agent_result["refusal_reason"] = "guardrail_blocked"
+                token_queue.put({"type": "token", "content": REFUSAL_TEXT})
                 return
+
+            extra_instruction = None
+            if RELEVANCE_GATE_ENABLED:
+                gate_res = evaluate_relevance_gate(question, docs, threshold=RERANK_MIN_SCORE)
+                if not gate_res.passed and chunks_after > 0 and not should_rewrite:
+                    rw_queries = rewrite_query(question, provider)
+                    if len(rw_queries) > 1:
+                        docs = retrieve_and_rerank(question, user_id, queries=rw_queries)
+                        chunks_before = len(docs)
+                        docs, rw_warnings = filter_chunks(docs)
+                        warnings.extend(rw_warnings)
+                        chunks_after = len(docs)
+                        top_score = docs[0].metadata.get("relevance_score") if docs else None
+                        debug_info = _build_debug_dict(top_score, chunks_before, chunks_after)
+                        agent_result["docs"] = docs
+                        agent_result["warnings"] = warnings
+                        agent_result["debug"] = debug_info
+                        gate_res = evaluate_relevance_gate(question, docs, threshold=RERANK_MIN_SCORE)
+                if not gate_res.passed:
+                    log_event("GATE", "relevance_gate_blocked", score=top_score)
+                    logger.info(f"Relevance gate blocked query (score={top_score} < min={RERANK_MIN_SCORE}): '{question[:50]}'")
+                    gate_answer = "I don't know — this isn't covered in the uploaded documents."
+                    agent_result["is_gate"] = True
+                    agent_result["full_answer"] = gate_answer
+                    agent_result["sources"] = []
+                    agent_result["provider"] = "gate"
+                    agent_result["refusal_reason"] = _classify_pre_llm_refusal(chunks_before, chunks_after)
+                    token_queue.put({"type": "token", "content": gate_answer})
+                    return
+                if gate_res.used_fallback:
+                    docs = gate_res.selected_docs
+                    extra_instruction = gate_res.extra_instruction
+                    agent_result["docs"] = docs
+                    log_event("GATE", "scenario_fallback_passed", score=gate_res.best_score, entities=",".join(gate_res.matched_entities))
 
             context = build_context_block(docs)
 
@@ -979,6 +1069,7 @@ async def stream_answer(
                 agent_result["full_answer"] = msg
                 agent_result["sources"] = []
                 agent_result["provider"] = provider_name
+                agent_result["refusal_reason"] = _classify_pre_llm_refusal(chunks_before, chunks_after)
                 token_queue.put({"type": "token", "content": msg})
                 return
 
@@ -995,6 +1086,8 @@ async def stream_answer(
             agent_result["model"] = model_used
 
             messages = _build_messages(question, context, history)
+            if extra_instruction:
+                messages[-1]["content"] += f"\n\nInstruction: {extra_instruction}"
             chat_kwargs = {"stream": True, "yield_reasoning": yield_reasoning}
             if model_override:
                 chat_kwargs["model"] = model_override
@@ -1028,6 +1121,8 @@ async def stream_answer(
                             agent_result["warnings"] = final_state.get("warnings", [])
                             agent_result["provider"] = f"{provider_name}:agent"
                             agent_result["model"] = final_state.get("model_used")
+                            agent_result["refusal_reason"] = final_state.get("refusal_reason")
+                            agent_result["debug"] = final_state.get("debug")
                             return
                         except Exception as e:
                             logger.warning(f"LangGraph agent failed ({e}), falling back to legacy pipeline...")
@@ -1105,11 +1200,24 @@ async def stream_answer(
         is_paused = bool((agent_result.get("state") or {}).get("paused"))
 
         # Output guard: check if streaming answer leaks system prompt
-        is_output_leaked = bool(INJECTION_DEFENSE_ENABLED and leaks_system_prompt(full_answer))
+        leak_info = find_system_prompt_leak(full_answer) if INJECTION_DEFENSE_ENABLED else None
+        is_output_leaked = leak_info is not None
         if is_output_leaked:
-            log_event("guardrails", "output_guard_blocked", reason="system_prompt_leak")
-            logger.warning("[output_guard_blocked] System prompt leak detected in streaming answer.")
-            yield f"data: {json.dumps({'type':'warning','content':'Potential system prompt leak detected.'})}\n\n"
+            log_event(
+                "guardrails",
+                "output_guard_blocked",
+                rule_id=leak_info["rule_id"],
+                matched_span=repr(leak_info["matched_span"]),
+                chunk_id="output",
+                score=None,
+                action="flagged",
+            )
+            logger.warning(
+                f"[guardrails] action=flagged chunk_id=output score=None "
+                f"rule_id={leak_info['rule_id']} matched_span={leak_info['matched_span']!r}"
+            )
+            warn_msg = f"Guardrail triggered ({leak_info['rule_id']}): {leak_info['matched_span']}"
+            yield f"data: {json.dumps({'type':'warning','content':warn_msg})}\n\n"
 
         stored_answer = strip_unsafe_markdown(full_answer) if INJECTION_DEFENSE_ENABLED else full_answer
 
@@ -1148,8 +1256,19 @@ async def stream_answer(
                     model=model_used,
                 )
 
-            ans_payload = build_answer_payload(full_answer, sources, provider_used)
-            yield f"data: {json.dumps({'type':'metadata','sources':sources,'conversation_id':conversation_id,'provider':provider_used,'citations_valid':ans_payload.citations_valid,'refused':ans_payload.refused,'warnings':warnings,'cached':False})}\n\n"
+            debug_info = agent_result.get("debug")
+            refusal_reason = agent_result.get("refusal_reason")
+            if refusal_reason is None and "i don't know" in full_answer.lower():
+                refusal_reason = "guardrail_blocked" if is_output_leaked else "not_in_document"
+
+            ans_payload = build_answer_payload(
+                full_answer,
+                sources,
+                provider_used,
+                refusal_reason=refusal_reason,
+                debug=debug_info,
+            )
+            yield f"data: {json.dumps({'type':'metadata','sources':sources,'conversation_id':conversation_id,'provider':provider_used,'citations_valid':ans_payload.citations_valid,'refused':ans_payload.refused,'refusal_reason':ans_payload.refusal_reason,'debug':ans_payload.debug.model_dump() if ans_payload.debug else None,'warnings':warnings,'cached':False})}\n\n"
         elif not has_error:
             logger.warning("[DEBUG_STREAM] Generation complete but full_answer is empty or whitespace. Emitting error SSE.")
             yield f"data: {json.dumps({'type':'error','content':'The AI model returned an empty response. Please try again.'})}\n\n"
@@ -1307,7 +1426,30 @@ async def chat(
     # Resolve conversation
     conversation_id, _ = _resolve_conversation_id(body, user_id, question)
 
+    if INJECTION_DEFENSE_ENABLED:
+        q_blocked, _ = scan_question(question)
+        if q_blocked:
+            add_message(conversation_id, "user", question)
+            add_message(conversation_id, "assistant", REFUSAL_TEXT, sources=[], provider="guardrail", latency_seconds=0.0, prompt_tokens=0, completion_tokens=0, cached=False)
+            q_debug = _build_debug_dict(None, 0, 0)
+            ans_structured = build_answer_payload(
+                REFUSAL_TEXT, [], "guardrail", refusal_reason="guardrail_blocked", debug=q_debug
+            ).model_dump()
+            return ChatResponse(
+                answer=REFUSAL_TEXT,
+                sources=[],
+                conversation_id=conversation_id,
+                provider="guardrail",
+                reasoning=None,
+                structured=ans_structured,
+                warnings=["Question blocked by prompt injection guardrail."],
+                cached=False,
+                refusal_reason="guardrail_blocked",
+                debug=q_debug,
+            )
+
     with trace_request("chat", user_id=user_id, session_id=conversation_id, input=question) as req_trace:
+        reset_call_counter()
         # Resolve provider
         try:
             provider = get_provider(body.llm_mode)
@@ -1371,10 +1513,22 @@ async def chat(
                     warnings = state.get("warnings", [])
                     model_used = state.get("model_used")
 
-                    is_output_leaked = bool(INJECTION_DEFENSE_ENABLED and leaks_system_prompt(answer))
+                    leak_info = find_system_prompt_leak(answer) if INJECTION_DEFENSE_ENABLED else None
+                    is_output_leaked = leak_info is not None
                     if is_output_leaked:
-                        log_event("guardrails", "output_guard_blocked", reason="system_prompt_leak")
-                        logger.warning("[output_guard_blocked] System prompt leak detected in agent /chat answer.")
+                        log_event(
+                            "guardrails",
+                            "output_guard_blocked",
+                            rule_id=leak_info["rule_id"],
+                            matched_span=repr(leak_info["matched_span"]),
+                            chunk_id="output",
+                            score=None,
+                            action="dropped",
+                        )
+                        logger.warning(
+                            f"[guardrails] action=dropped chunk_id=output score=None "
+                            f"rule_id={leak_info['rule_id']} matched_span={leak_info['matched_span']!r}"
+                        )
                         answer = REFUSAL_TEXT
 
                     if INJECTION_DEFENSE_ENABLED:
@@ -1410,7 +1564,20 @@ async def chat(
                             model=model_used,
                         )
 
-                    ans_structured = build_answer_payload(answer, sources, provider_tag).model_dump()
+                    agent_debug = state.get("debug")
+                    agent_reason = state.get("refusal_reason")
+                    if is_output_leaked:
+                        agent_reason = "guardrail_blocked"
+                    elif agent_reason is None and "i don't know" in answer.lower():
+                        agent_reason = "not_in_document"
+
+                    ans_structured = build_answer_payload(
+                        answer,
+                        sources,
+                        provider_tag,
+                        refusal_reason=agent_reason,
+                        debug=agent_debug,
+                    ).model_dump()
                     req_trace.update(output=answer, metadata={"model": model_used} if model_used else None)
                     return ChatResponse(
                         answer=answer,
@@ -1421,6 +1588,8 @@ async def chat(
                         structured=ans_structured,
                         warnings=warnings,
                         cached=False,
+                        refusal_reason=ans_structured.get("refusal_reason"),
+                        debug=agent_debug,
                     )
                 except Exception as e:
                     logger.warning(f"Agent failed in /chat ({e}), falling back to legacy pipeline...")
@@ -1432,48 +1601,98 @@ async def chat(
                 queries = rewrite_query(question, provider)
 
             docs = retrieve_and_rerank(question, user_id, queries=queries)
+            chunks_before = len(docs)
             docs, warnings = filter_chunks(docs)
-
-            # Relevance Gate: block low-relevance queries without invoking LLM
+            chunks_after = len(docs)
             top_score = docs[0].metadata.get("relevance_score") if docs else None
-            if RELEVANCE_GATE_ENABLED and (top_score is None or top_score < RERANK_MIN_SCORE):
-                log_event("GATE", "relevance_gate_blocked", score=top_score)
-                logger.info(f"Relevance gate blocked query (score={top_score} < min={RERANK_MIN_SCORE}): '{question[:50]}'")
-                gate_answer = "I don't know — this isn't covered in the uploaded documents."
+            debug_info = _build_debug_dict(top_score, chunks_before, chunks_after)
+
+            # Refuse only when filtered context is empty after guardrail filtering
+            if not docs and warnings:
+                log_event("guardrails", "empty_filtered_context", rule_id="filter_chunks", matched_span="", chunk_id="none", score=None, action="refused")
                 latency = round(time.time() - t_start, 2)
                 add_message(conversation_id, "user", question)
-                add_message(conversation_id, "assistant", gate_answer, sources=[], provider="gate", latency_seconds=latency,
-                            prompt_tokens=0, completion_tokens=0, cached=False)
-                add_exchange(conversation_id, question, gate_answer)
-
-                if answer_cache.is_cachable_flow(
-                    history_len=len(history_before),
-                    show_thinking=False,
-                    flow="gate",
-                    output_guard_flagged=False,
-                ):
-                    answer_cache.put(
-                        user_id=user_id,
-                        question=question,
-                        answer=gate_answer,
-                        sources=[],
-                        provider=provider.name,
-                        model=getattr(provider, "model", None),
-                    )
-
-                gate_structured = build_answer_payload(gate_answer, [], "gate").model_dump()
-                req_trace.update(output=gate_answer)
+                add_message(conversation_id, "assistant", REFUSAL_TEXT, sources=[], provider="guardrail", latency_seconds=latency, prompt_tokens=0, completion_tokens=0, cached=False)
+                ans_structured = build_answer_payload(
+                    REFUSAL_TEXT, [], "guardrail", refusal_reason="guardrail_blocked", debug=debug_info
+                ).model_dump()
+                req_trace.update(output=REFUSAL_TEXT)
                 return ChatResponse(
-                    answer=gate_answer,
+                    answer=REFUSAL_TEXT,
                     sources=[],
                     conversation_id=conversation_id,
-                    provider="gate",
+                    provider="guardrail",
                     reasoning=None,
-                    structured=gate_structured,
+                    structured=ans_structured,
                     warnings=warnings,
                     cached=False,
+                    refusal_reason="guardrail_blocked",
+                    debug=debug_info,
                 )
 
+            # Relevance Gate: block low-relevance queries without invoking LLM
+            extra_instruction = None
+            if RELEVANCE_GATE_ENABLED:
+                gate_res = evaluate_relevance_gate(question, docs, threshold=RERANK_MIN_SCORE)
+                if not gate_res.passed and chunks_after > 0 and not should_rewrite:
+                    rw_queries = rewrite_query(question, provider)
+                    if len(rw_queries) > 1:
+                        docs = retrieve_and_rerank(question, user_id, queries=rw_queries)
+                        chunks_before = len(docs)
+                        docs, rw_warnings = filter_chunks(docs)
+                        warnings.extend(rw_warnings)
+                        chunks_after = len(docs)
+                        top_score = docs[0].metadata.get("relevance_score") if docs else None
+                        debug_info = _build_debug_dict(top_score, chunks_before, chunks_after)
+                        gate_res = evaluate_relevance_gate(question, docs, threshold=RERANK_MIN_SCORE)
+                if not gate_res.passed:
+                    gate_reason = _classify_pre_llm_refusal(chunks_before, chunks_after)
+                    log_event("GATE", "relevance_gate_blocked", score=top_score, refusal_reason=gate_reason)
+                    logger.info(f"Relevance gate blocked query (score={top_score} < min={RERANK_MIN_SCORE}, reason={gate_reason}): '{question[:50]}'")
+                    gate_answer = "I don't know — this isn't covered in the uploaded documents."
+                    latency = round(time.time() - t_start, 2)
+                    add_message(conversation_id, "user", question)
+                    add_message(conversation_id, "assistant", gate_answer, sources=[], provider="gate", latency_seconds=latency,
+                                prompt_tokens=0, completion_tokens=0, cached=False)
+                    add_exchange(conversation_id, question, gate_answer)
+
+                    if answer_cache.is_cachable_flow(
+                        history_len=len(history_before),
+                        show_thinking=False,
+                        flow="gate",
+                        output_guard_flagged=False,
+                    ):
+                        answer_cache.put(
+                            user_id=user_id,
+                            question=question,
+                            answer=gate_answer,
+                            sources=[],
+                            provider=provider.name,
+                            model=getattr(provider, "model", None),
+                        )
+
+                    gate_structured = build_answer_payload(
+                        gate_answer, [], "gate", refusal_reason=gate_reason, debug=debug_info
+                    ).model_dump()
+                    req_trace.update(output=gate_answer)
+                    return ChatResponse(
+                        answer=gate_answer,
+                        sources=[],
+                        conversation_id=conversation_id,
+                        provider="gate",
+                        reasoning=None,
+                        structured=gate_structured,
+                        warnings=warnings,
+                        cached=False,
+                        refusal_reason=gate_reason,
+                        debug=debug_info,
+                    )
+                if gate_res.used_fallback:
+                    docs = gate_res.selected_docs
+                    extra_instruction = gate_res.extra_instruction
+                    log_event("GATE", "scenario_fallback_passed", score=gate_res.best_score, entities=",".join(gate_res.matched_entities))
+
+            docs = expand_neighbor_chunks(docs, user_id)
             context = build_context_block(docs)
 
             history = get_history(conversation_id)
@@ -1485,27 +1704,51 @@ async def chat(
             if not isinstance(model_used, str):
                 model_used = None
 
-            messages = _build_messages(question, context, history)
-
             yield_reasoning = body.show_thinking if body.show_thinking is not None else SHOW_THINKING_PROCESS
-            t_start = time.time()
-            chat_kwargs = {"stream": False, "yield_reasoning": yield_reasoning}
-            if model_override:
-                chat_kwargs["model"] = model_override
-            try:
-                chat_result = provider.chat(messages, **chat_kwargs)
-            except TypeError:
-                chat_kwargs.pop("model", None)
-                chat_result = provider.chat(messages, **chat_kwargs)
-            if yield_reasoning and isinstance(chat_result, tuple):
-                answer, reasoning = chat_result
+            comp_res = answer_with_completeness(question, user_id, docs, provider)
+            sub_answers_meta = None
+            if comp_res is not None:
+                answer = comp_res["answer"]
+                reasoning = None
+                docs = comp_res["docs"]
+                sub_answers_meta = comp_res.get("sub_answers")
+                if comp_res.get("refusal_reason"):
+                    legacy_reason = comp_res["refusal_reason"]
             else:
-                answer, reasoning = (chat_result, None) if isinstance(chat_result, str) else (chat_result[0], chat_result[1])
+                messages = _build_messages(question, context, history)
+                if extra_instruction:
+                    messages[-1]["content"] += f"\n\nInstruction: {extra_instruction}"
 
-            is_output_leaked = bool(INJECTION_DEFENSE_ENABLED and leaks_system_prompt(answer))
+                t_start = time.time()
+                chat_kwargs = {"stream": False, "yield_reasoning": yield_reasoning}
+                if model_override:
+                    chat_kwargs["model"] = model_override
+                try:
+                    chat_result = provider.chat(messages, **chat_kwargs)
+                except TypeError:
+                    chat_kwargs.pop("model", None)
+                    chat_result = provider.chat(messages, **chat_kwargs)
+                if yield_reasoning and isinstance(chat_result, tuple):
+                    answer, reasoning = chat_result
+                else:
+                    answer, reasoning = (chat_result, None) if isinstance(chat_result, str) else (chat_result[0], chat_result[1])
+
+            leak_info = find_system_prompt_leak(answer) if INJECTION_DEFENSE_ENABLED else None
+            is_output_leaked = leak_info is not None
             if is_output_leaked:
-                log_event("guardrails", "output_guard_blocked", reason="system_prompt_leak")
-                logger.warning("[output_guard_blocked] System prompt leak detected in legacy /chat answer.")
+                log_event(
+                    "guardrails",
+                    "output_guard_blocked",
+                    rule_id=leak_info["rule_id"],
+                    matched_span=repr(leak_info["matched_span"]),
+                    chunk_id="output",
+                    score=None,
+                    action="dropped",
+                )
+                logger.warning(
+                    f"[guardrails] action=dropped chunk_id=output score=None "
+                    f"rule_id={leak_info['rule_id']} matched_span={leak_info['matched_span']!r}"
+                )
                 answer = REFUSAL_TEXT
 
             if INJECTION_DEFENSE_ENABLED:
@@ -1541,7 +1784,25 @@ async def chat(
                     model=model_used,
                 )
 
-            ans_structured = build_answer_payload(answer, sources, provider.name).model_dump()
+            legacy_reason: Optional[RefusalReason] = None
+            if is_output_leaked:
+                legacy_reason = "guardrail_blocked"
+            elif "i don't know" in answer.lower():
+                legacy_reason = "not_in_document"
+
+            call_counts = get_call_counts()
+            logger.info(f"[LLM_BUDGET] network_calls={call_counts['network_calls']} cache_hits={call_counts['cache_hits']}")
+            debug_info["llm_calls"] = call_counts
+            if sub_answers_meta is not None:
+                debug_info["sub_answers"] = sub_answers_meta
+
+            ans_structured = build_answer_payload(
+                answer,
+                sources,
+                provider.name,
+                refusal_reason=legacy_reason,
+                debug=debug_info,
+            ).model_dump()
             req_trace.update(output=answer, metadata={"model": model_used} if model_used else None)
 
             return ChatResponse(
@@ -1553,6 +1814,8 @@ async def chat(
                 structured=ans_structured,
                 warnings=warnings,
                 cached=False,
+                refusal_reason=ans_structured.get("refusal_reason"),
+                debug=debug_info,
             )
 
         except (ConnectionError, EnvironmentError, RuntimeError) as e:

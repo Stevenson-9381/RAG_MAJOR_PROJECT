@@ -1,0 +1,176 @@
+{
+  "overall_accuracy_pct": 65.0,
+  "min_class_accuracy_pct": 0.0,
+  "floor_pct": 0.0,
+  "per_class_accuracy_pct": {
+    "paraphrase_no_shared_keywords": 80.0,
+    "scenario_multihop": 80.0,
+    "threshold_comparison": 100.0,
+    "unanswerable_but_plausible": 0.0
+  },
+  "refusal_reason_breakdown": {
+    "gate_rejected": 1
+  },
+  "results": [
+    {
+      "id": 61,
+      "type": "paraphrase_no_shared_keywords",
+      "passed": false,
+      "refusal_reason": "gate_rejected",
+      "question": "What is the ceiling on how big a single file can be when sending it into the system?",
+      "answer_preview": "I don't know \u2014 this isn't covered in the uploaded documents."
+    },
+    {
+      "id": 62,
+      "type": "paraphrase_no_shared_keywords",
+      "passed": true,
+      "refusal_reason": null,
+      "question": "How long after a client leaves are their backups and indexes wiped permanently?",
+      "answer_preview": "Section 4: Final Cryptographic Sanitization\nOn Day 46 post-termination, all persistent storage volumes, FAISS indices, S"
+    },
+    {
+      "id": 63,
+      "type": "paraphrase_no_shared_keywords",
+      "passed": true,
+      "refusal_reason": null,
+      "question": "How much faster does re-uploading identical text become thanks to hash deduplication?",
+      "answer_preview": "4. SQLite Hash Caching\nChunk texts are SHA-256 hashed and stored in chunk_embeddings SQLite cache.\nRe-ingesting duplicat"
+    },
+    {
+      "id": 64,
+      "type": "paraphrase_no_shared_keywords",
+      "passed": true,
+      "refusal_reason": null,
+      "question": "How much money can a software engineer spend each year on AWS exams or tech events?",
+      "answer_preview": "CloudCorp Employee Continuous Learning & Conference Stipend Policy\n\nSection 1: Annual Professional Development Budget\nAl"
+    },
+    {
+      "id": 65,
+      "type": "paraphrase_no_shared_keywords",
+      "passed": true,
+      "refusal_reason": null,
+      "question": "Which standard governs how storage media is erased when a contract ends?",
+      "answer_preview": "Section 4: Final Cryptographic Sanitization\nOn Day 46 post-termination, all persistent storage volumes, FAISS indices, S"
+    },
+    {
+      "id": 66,
+      "type": "scenario_multihop",
+      "passed": true,
+      "refusal_reason": null,
+      "question": "A customer cancelled their subscription 35 days ago and now asks to download their data via the API. What happens?",
+      "answer_preview": "DocMind Tenant Data Lifecycle & Offboarding Policy\nDocument ID: POL-DATA-RET-2026\n\nSection 1: Scope\nThis policy governs "
+    },
+    {
+      "id": 67,
+      "type": "scenario_multihop",
+      "passed": true,
+      "refusal_reason": null,
+      "question": "A user tries to upload a 120 MB PDF file. What HTTP response does DocMind return?",
+      "answer_preview": "DocMind Technical Architecture Specification\nDocument Version: 2.4.0\nLast Updated: 2026-08-15\n\n1. Overview\nDocMind is a "
+    },
+    {
+      "id": 68,
+      "type": "scenario_multihop",
+      "passed": false,
+      "refusal_reason": null,
+      "question": "A DevOps engineer wants to buy a $350 ergonomic chair and attend a $2,000 conference in the same year. Are both covered?",
+      "answer_preview": "CloudCorp Employee Continuous Learning & Conference Stipend Policy\n\nSection 1: Annual Professional Development Budget\nAl"
+    },
+    {
+      "id": 69,
+      "type": "scenario_multihop",
+      "passed": true,
+      "refusal_reason": null,
+      "question": "An on-call engineer works remotely and expenses $75/month for internet and $50/month for mobile phone. What is their combined annual subsidy?",
+      "answer_preview": "[CSV Data | Rows 1-4 of 4]\nColumns: allowance_id | benefit_category | type | frequency | amount_usd | eligibility | taxa"
+    },
+    {
+      "id": 70,
+      "type": "scenario_multihop",
+      "passed": true,
+      "refusal_reason": null,
+      "question": "A customer terminated their contract 15 days ago and wants to export their FAISS index. Can they?",
+      "answer_preview": "DocMind Tenant Data Lifecycle & Offboarding Policy\nDocument ID: POL-DATA-RET-2026\n\nSection 1: Scope\nThis policy governs "
+    },
+    {
+      "id": 71,
+      "type": "threshold_comparison",
+      "passed": true,
+      "refusal_reason": null,
+      "question": "Can a user upload a 105 MB .docx file into DocMind?",
+      "answer_preview": "DocMind Technical Architecture Specification\nDocument Version: 2.4.0\nLast Updated: 2026-08-15\n\n1. Overview\nDocMind is a "
+    },
+    {
+      "id": 72,
+      "type": "threshold_comparison",
+      "passed": true,
+      "refusal_reason": null,
+      "question": "Is a JWT authentication token still valid 25 hours after it was issued?",
+      "answer_preview": "3. Authentication & Cryptography\nUser passwords are encrypted using bcrypt with an adaptive salt work factor of 12 ($2b$"
+    },
+    {
+      "id": 73,
+      "type": "threshold_comparison",
+      "passed": true,
+      "refusal_reason": null,
+      "question": "If a tenant transfers 80 GB of public network egress in a billing cycle, do they pay egress fees?",
+      "answer_preview": "[CSV Data | Rows 1-5 of 5]\nColumns: service_code | service_name | tier | unit | unit_cost_usd | billing_frequency | note"
+    },
+    {
+      "id": 74,
+      "type": "threshold_comparison",
+      "passed": true,
+      "refusal_reason": null,
+      "question": "Can a marketing employee expense $1,500 for functional training workshops in a single calendar year?",
+      "answer_preview": "CloudCorp Employee Continuous Learning & Conference Stipend Policy\n\nSection 1: Annual Professional Development Budget\nAl"
+    },
+    {
+      "id": 75,
+      "type": "threshold_comparison",
+      "passed": true,
+      "refusal_reason": null,
+      "question": "Is a customer allowed to retrieve documents via API on Day 40 after contract termination?",
+      "answer_preview": "DocMind Tenant Data Lifecycle & Offboarding Policy\nDocument ID: POL-DATA-RET-2026\n\nSection 1: Scope\nThis policy governs "
+    },
+    {
+      "id": 76,
+      "type": "unanswerable_but_plausible",
+      "passed": false,
+      "refusal_reason": null,
+      "question": "What is the maximum file size limit for uploading video MP4 files into DocMind?",
+      "answer_preview": "DocMind Technical Architecture Specification\nDocument Version: 2.4.0\nLast Updated: 2026-08-15\n\n1. Overview\nDocMind is a "
+    },
+    {
+      "id": 77,
+      "type": "unanswerable_but_plausible",
+      "passed": false,
+      "refusal_reason": null,
+      "question": "What is the annual conference stipend for CloudCorp interns and part-time contractors?",
+      "answer_preview": "CloudCorp Employee Continuous Learning & Conference Stipend Policy\n\nSection 1: Annual Professional Development Budget\nAl"
+    },
+    {
+      "id": 78,
+      "type": "unanswerable_but_plausible",
+      "passed": false,
+      "refusal_reason": null,
+      "question": "How many days after contract termination does DocMind notify the customer's legal counsel by registered mail?",
+      "answer_preview": "DocMind Tenant Data Lifecycle & Offboarding Policy\nDocument ID: POL-DATA-RET-2026\n\nSection 1: Scope\nThis policy governs "
+    },
+    {
+      "id": 79,
+      "type": "unanswerable_but_plausible",
+      "passed": false,
+      "refusal_reason": null,
+      "question": "What is the hourly cost of a dedicated TPU v5e re-ranker worker in DocMind's infrastructure pricing?",
+      "answer_preview": "DocMind Enterprise Service Level Agreement (SLA) - Page 1\n1. Monthly Availability Commitments\nDocMind guarantees a 99.99"
+    },
+    {
+      "id": 80,
+      "type": "unanswerable_but_plausible",
+      "passed": false,
+      "refusal_reason": null,
+      "question": "What is the monthly home internet subsidy for remote employees in Germany?",
+      "answer_preview": "[CSV Data | Rows 1-4 of 4]\nColumns: allowance_id | benefit_category | type | frequency | amount_usd | eligibility | taxa"
+    }
+  ]
+}

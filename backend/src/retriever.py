@@ -30,6 +30,7 @@ from src.config import (
 )
 from src.logger import get_logger
 from src.observability import span
+from src.text_norm import normalize_numbers_and_units
 
 
 logger = get_logger("RETRIEVER")
@@ -93,7 +94,10 @@ def get_hybrid_retriever(user_id: str) -> EnsembleRetriever:
     if not all_docs:
         raise ValueError("Document index is empty. Please re-upload your documents.")
 
-    bm25 = BM25Retriever.from_documents(all_docs)
+    bm25 = BM25Retriever.from_documents(
+        all_docs,
+        preprocess_func=lambda text: normalize_numbers_and_units(text).lower().split(),
+    )
     bm25.k = k
 
     faiss_ret = vectorstore.as_retriever(
@@ -109,6 +113,52 @@ def get_hybrid_retriever(user_id: str) -> EnsembleRetriever:
     _retriever_cache[user_id] = ensemble
     logger.info(f"Hybrid retriever built and cached for user '{user_id[:8]}'")
     return ensemble
+
+
+def expand_neighbor_chunks(docs: List[Document], user_id: str) -> List[Document]:
+    """
+    Append +/-1 neighboring chunks of the top-ranked hit (same source file)
+    so facts split across chunk boundaries are kept intact in context assembly.
+    """
+    if not docs:
+        return docs
+
+    top = docs[0]
+    top_meta = getattr(top, "metadata", {}) or {}
+    top_idx = top_meta.get("chunk_index")
+    top_src = top_meta.get("source")
+    if top_idx is None or not top_src:
+        return docs
+
+    try:
+        idx_int = int(top_idx)
+    except (ValueError, TypeError):
+        return docs
+
+    target_indices = {idx_int - 1, idx_int + 1}
+    try:
+        index_path = get_user_index_path(user_id)
+        vs = FAISS.load_local(index_path, _get_embedding_model(), allow_dangerous_deserialization=True)
+        all_docs = list(vs.docstore._dict.values())
+    except Exception:
+        return docs
+
+    seen = {hashlib.sha256((d.page_content or "").strip().encode("utf-8")).hexdigest() for d in docs}
+    expanded = list(docs)
+    for cand in all_docs:
+        cmeta = getattr(cand, "metadata", {}) or {}
+        if cmeta.get("source") != top_src:
+            continue
+        try:
+            c_idx = int(cmeta.get("chunk_index"))
+        except (ValueError, TypeError):
+            continue
+        if c_idx in target_indices:
+            h = hashlib.sha256((cand.page_content or "").strip().encode("utf-8")).hexdigest()
+            if h not in seen:
+                seen.add(h)
+                expanded.append(cand)
+    return expanded
 
 
 def rerank(query: str, docs: List[Document]) -> List[Tuple[Document, float]]:

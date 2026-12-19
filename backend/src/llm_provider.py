@@ -27,6 +27,12 @@ from src.utils.retry import retry_with_backoff
 from src.logger import get_logger, log_event, log_error
 from src.observability import generation
 from src.guardrails.pii import PiiMasker, StreamUnmasker
+from src.cache.llm_call_cache import (
+    compute_prompt_hash,
+    get_cached_response,
+    put_cached_response,
+    record_llm_call,
+)
 
 
 logger = get_logger("LLM_PROVIDER")
@@ -121,7 +127,14 @@ class LLMProvider(ABC):
         messages: list[dict],
         schema: type[BaseModel],
         max_retries: int = 2,
+        model: Optional[str] = None,
     ) -> BaseModel:
+        if model is None:
+            return super().generate_structured(messages, schema, max_retries=max_retries)
+        raw_str = self._call_structured_groq(messages, model=model)
+        import json as _json
+        cleaned = raw_str.strip()
+        return schema.model_validate(_json.loads(cleaned))
         """Default structured generation delegating to _call_structured_raw."""
         return self._run_structured_loop(
             messages=messages,
@@ -317,7 +330,14 @@ class OllamaProvider(LLMProvider):
         messages: list[dict],
         schema: type[BaseModel],
         max_retries: int = 2,
+        model: Optional[str] = None,
     ) -> BaseModel:
+        if model is None:
+            return super().generate_structured(messages, schema, max_retries=max_retries)
+        raw_str = self._call_structured_groq(messages, model=model)
+        import json as _json
+        cleaned = raw_str.strip()
+        return schema.model_validate(_json.loads(cleaned))
         url = f"{self._host}/api/chat"
         json_schema = schema.model_json_schema()
 
@@ -580,11 +600,12 @@ class GroqProvider(LLMProvider):
                 raise RuntimeError(f"Groq API Error: {str(e)}") from e
 
     @retry_with_backoff(retries=3, backoff_factor=1.5)
-    def _call_structured_groq(self, messages: list[dict]) -> str:
-        with generation(name="groq.generate_structured", model=self._model, input=messages) as gen:
+    def _call_structured_groq(self, messages: list[dict], model: Optional[str] = None) -> str:
+        active_model = model or self._model
+        with generation(name="groq.generate_structured", model=active_model, input=messages) as gen:
             try:
                 response = self._client.chat.completions.create(
-                    model=self._model,
+                    model=active_model,
                     messages=messages,
                     temperature=0.0,
                     max_tokens=self._max_tokens,
@@ -628,7 +649,14 @@ class GroqProvider(LLMProvider):
         messages: list[dict],
         schema: type[BaseModel],
         max_retries: int = 2,
+        model: Optional[str] = None,
     ) -> BaseModel:
+        if model is None:
+            return super().generate_structured(messages, schema, max_retries=max_retries)
+        raw_str = self._call_structured_groq(messages, model=model)
+        import json as _json
+        cleaned = raw_str.strip()
+        return schema.model_validate(_json.loads(cleaned))
         json_schema = schema.model_json_schema()
         schema_text = (
             f"\n\nJSON Schema:\n{json.dumps(json_schema)}\n"
@@ -718,6 +746,15 @@ class PiiMaskingProviderWrapper(LLMProvider):
                 masked_messages.insert(0, {"role": "system", "content": note.strip()})
         return masked_messages
 
+    def _effective_model(self, model: Optional[str] = None) -> str:
+        if model:
+            return model
+        return getattr(self._provider, "model", None) or getattr(self._provider, "_model", None) or self._provider.name
+
+    def _is_rate_limit_error(self, exc: Exception) -> bool:
+        msg = str(exc).lower()
+        return "429" in msg or "rate_limit" in msg or "rate limit" in msg
+
     def chat(
         self,
         messages: list[dict],
@@ -726,14 +763,40 @@ class PiiMaskingProviderWrapper(LLMProvider):
         model: Optional[str] = None,
     ) -> Union[str, Tuple[str, Optional[str]], Generator[Union[str, Tuple[str, str]], None, None]]:
         if not self.is_masking_active:
+            if not stream:
+                eff_model = self._effective_model(model)
+                p_hash = compute_prompt_hash(messages, schema_name=f"chat:{yield_reasoning}")
+                cached = get_cached_response(eff_model, p_hash)
+                if cached is not None:
+                    record_llm_call(cache_hit=True)
+                    return (cached, None) if yield_reasoning else cached
+
             kwargs = {"stream": stream, "yield_reasoning": yield_reasoning}
             if model is not None:
                 kwargs["model"] = model
             try:
-                return self._provider.chat(messages, **kwargs)
+                res = self._provider.chat(messages, **kwargs)
             except TypeError:
                 kwargs.pop("model", None)
-                return self._provider.chat(messages, **kwargs)
+                res = self._provider.chat(messages, **kwargs)
+            except Exception as e:
+                if not stream and "groq" in self._provider.name.lower() and self._is_rate_limit_error(e):
+                    ollama = OllamaProvider()
+                    if ollama._ping():
+                        logger.warning("[LLM_PROVIDER] Groq 429 rate-limited; falling back to local Ollama.")
+                        res = ollama.chat(messages, stream=False, yield_reasoning=yield_reasoning)
+                    else:
+                        raise
+                else:
+                    raise
+
+            if not stream:
+                record_llm_call(cache_hit=False)
+                ans_text = res[0] if isinstance(res, tuple) else str(res)
+                eff_model = self._effective_model(model)
+                p_hash = compute_prompt_hash(messages, schema_name=f"chat:{yield_reasoning}")
+                put_cached_response(eff_model, p_hash, ans_text)
+            return res
 
         masked_messages = self._prepare_masked_messages(messages)
         log_event(
@@ -816,9 +879,41 @@ class PiiMaskingProviderWrapper(LLMProvider):
         messages: list[dict],
         schema: type[BaseModel],
         max_retries: int = 2,
+        model: Optional[str] = None,
     ) -> BaseModel:
         if not self.is_masking_active:
-            return self._provider.generate_structured(messages, schema, max_retries=max_retries)
+            eff_model = self._effective_model(model)
+            p_hash = compute_prompt_hash(messages, schema_name=schema.__name__)
+            cached = get_cached_response(eff_model, p_hash)
+            if cached is not None:
+                record_llm_call(cache_hit=True)
+                return schema.model_validate_json(cached)
+
+            try:
+                if model is not None:
+                    try:
+                        res = self._provider.generate_structured(messages, schema, max_retries=max_retries, model=model)
+                    except TypeError:
+                        res = self._provider.generate_structured(messages, schema, max_retries=max_retries)
+                else:
+                    res = self._provider.generate_structured(messages, schema, max_retries=max_retries)
+            except Exception as e:
+                if "groq" in self._provider.name.lower() and self._is_rate_limit_error(e):
+                    ollama = OllamaProvider()
+                    if ollama._ping():
+                        logger.warning("[LLM_PROVIDER] Groq 429 on structured call; falling back to local Ollama.")
+                        res = ollama.generate_structured(messages, schema, max_retries=max_retries)
+                    else:
+                        raise
+                else:
+                    raise
+
+            record_llm_call(cache_hit=False)
+            try:
+                put_cached_response(eff_model, p_hash, res.model_dump_json())
+            except Exception:
+                pass
+            return res
 
         masked_messages = self._prepare_masked_messages(messages)
         log_event(

@@ -8,8 +8,15 @@ for model refusal, and outputs structured answer payloads.
 from __future__ import annotations
 
 import re
-from typing import Any, List, Optional
+from typing import Any, List, Literal, Optional
 from pydantic import BaseModel, Field
+
+RefusalReason = Literal[
+    "no_retrieval",
+    "gate_rejected",
+    "guardrail_blocked",
+    "not_in_document",
+]
 
 # Pattern matching [Source: filename], [Source: filename, Page: N],
 # [Source: filename, Page N], or [Source N: filename, Page: N]
@@ -25,10 +32,19 @@ class Citation(BaseModel):
     valid: bool
 
 
+class RetrievalDebug(BaseModel):
+    top_score: Optional[float] = None
+    gate_threshold: Optional[float] = None
+    chunks_before_guardrail: int = 0
+    chunks_after_guardrail: int = 0
+
+
 class AnswerPayload(BaseModel):
     answer: str
     citations: List[Citation] = Field(default_factory=list)
     refused: bool
+    refusal_reason: Optional[RefusalReason] = None
+    debug: Optional[RetrievalDebug] = None
     citations_valid: bool
     provider: str
 
@@ -37,6 +53,8 @@ def build_answer_payload(
     answer_text: str,
     sources: List[Any],
     provider: str,
+    refusal_reason: Optional[RefusalReason] = None,
+    debug: Optional[Dict[str, Any]] = None,
 ) -> AnswerPayload:
     """
     Extract citations from answer text and validate each against retrieved sources.
@@ -79,12 +97,16 @@ def build_answer_payload(
         )
 
     refused = "i don't know" in answer_text.lower()
+    effective_reason: Optional[RefusalReason] = refusal_reason if refused else None
+    debug_obj = RetrievalDebug(**debug) if isinstance(debug, dict) else debug
     citations_valid = all(c.valid for c in citations)
 
     return AnswerPayload(
         answer=answer_text,
         citations=citations,
         refused=refused,
+        refusal_reason=effective_reason,
+        debug=debug_obj,
         citations_valid=citations_valid,
         provider=str(provider),
     )

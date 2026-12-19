@@ -42,8 +42,8 @@ CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", 100))
 
 # ─── Retrieval & Re-ranking Parameters ────────────────────────────────────────
 RETRIEVAL_K = int(os.getenv("RETRIEVAL_K", 4))
-RETRIEVAL_CANDIDATES = int(os.getenv("RETRIEVAL_CANDIDATES", 10))
-FINAL_CONTEXT_K = int(os.getenv("FINAL_CONTEXT_K", 4))
+RETRIEVAL_CANDIDATES = int(os.getenv("RETRIEVAL_CANDIDATES", 30))
+FINAL_CONTEXT_K = int(os.getenv("FINAL_CONTEXT_K", 6))
 
 BM25_WEIGHT = float(os.getenv("BM25_WEIGHT", 0.4))
 FAISS_WEIGHT = float(os.getenv("FAISS_WEIGHT", 0.6))
@@ -67,7 +67,12 @@ RERANKING_ENABLED = os.getenv("RERANKING_ENABLED", "true").lower() in ("true", "
 QUERY_REWRITING_ENABLED = os.getenv("QUERY_REWRITING_ENABLED", "false").lower() in ("true", "1", "yes")
 SHOW_THINKING_PROCESS = os.getenv("SHOW_THINKING_PROCESS", "false").lower() in ("true", "1", "yes")
 RELEVANCE_GATE_ENABLED = os.getenv("RELEVANCE_GATE_ENABLED", "true").lower() in ("true", "1", "yes")
-RERANK_MIN_SCORE = float(os.getenv("RERANK_MIN_SCORE", "0.0"))
+# CrossEncoder raw logit scale (roughly -11.5 to +7.5 for ms-marco-MiniLM-L-6-v2).
+# Lowest known-answerable score across both corpora is -9.32 / -9.69, so -10.0
+# blocks only clearly-irrelevant noise while letting generator + quote check decide.
+_RERANK_MIN_SCORE_RAW = os.getenv("RERANK_MIN_SCORE")
+RERANK_MIN_SCORE_SOURCE = "env:RERANK_MIN_SCORE" if _RERANK_MIN_SCORE_RAW is not None else "src.config default"
+RERANK_MIN_SCORE = float(_RERANK_MIN_SCORE_RAW if _RERANK_MIN_SCORE_RAW is not None else "-10.0")
 AGENT_ENABLED = os.getenv("AGENT_ENABLED", "false").lower() in ("true", "1", "yes")
 MCP_SERVER_ENABLED = os.getenv("MCP_SERVER_ENABLED", "true").lower() in ("true", "1", "yes")
 AGENT_CHECKPOINTER = os.getenv("AGENT_CHECKPOINTER", "memory").lower()
@@ -148,6 +153,7 @@ PROMPT_VERSION = os.getenv("PROMPT_VERSION", "1")
 # ─── Model Routing ────────────────────────────────────────────────────────────
 ROUTING_ENABLED = os.getenv("ROUTING_ENABLED", "false").lower() in ("true", "1", "yes")
 GROQ_MODEL_FAST = os.getenv("GROQ_MODEL_FAST", "")
+FAST_UTILITY_MODEL = os.getenv("FAST_UTILITY_MODEL", GROQ_MODEL_FAST or "llama-3.1-8b-instant")
 ROUTE_MAX_QUESTION_WORDS = int(os.getenv("ROUTE_MAX_QUESTION_WORDS", 15))
 ROUTE_MIN_TOP_SCORE = float(os.getenv("ROUTE_MIN_TOP_SCORE", 1.70))
 

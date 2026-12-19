@@ -16,7 +16,7 @@ WHAT THIS FILE DOES:
 from __future__ import annotations
 
 import re
-from typing import Any, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from src.config import INJECTION_DEFENSE_ENABLED
 from src.logger import get_logger, log_event
@@ -91,7 +91,35 @@ def neutralize(text: str) -> str:
     return re.sub(r'</?(?:document|context)', _replace_fence, text, flags=re.IGNORECASE)
 
 
-# ─── 3. Chunk Scanner ────────────────────────────────────────────────────────
+# ─── 3. Chunk & Question Scanners ────────────────────────────────────────────
+
+def scan_text_detailed(text: str) -> List[Dict[str, str]]:
+    """
+    Scan text for prompt injection patterns and return detailed matches.
+
+    Returns:
+        List of dicts with keys ``rule_id`` and ``matched_span``.
+    """
+    if not text:
+        return []
+
+    matches: List[Dict[str, str]] = []
+    for name, pattern in INJECTION_PATTERNS:
+        flags = re.IGNORECASE
+        if "(?m)" in pattern:
+            flags |= re.MULTILINE
+        elif "." in pattern:
+            flags |= re.DOTALL
+
+        m = re.search(pattern, text, flags)
+        if m:
+            matches.append({
+                "rule_id": name,
+                "matched_span": m.group(0),
+            })
+
+    return matches
+
 
 def scan_chunk(text: str) -> Tuple[bool, List[str]]:
     """
@@ -100,21 +128,46 @@ def scan_chunk(text: str) -> Tuple[bool, List[str]]:
     Returns:
         (suspicious, matched): boolean and list of matched pattern names.
     """
-    if not text:
-        return False, []
+    matches = scan_text_detailed(text)
+    return (len(matches) > 0, [m["rule_id"] for m in matches])
 
-    matched: List[str] = []
-    for name, pattern in INJECTION_PATTERNS:
-        flags = re.IGNORECASE
-        if "(?m)" in pattern:
-            flags |= re.MULTILINE
-        elif "." in pattern:
-            flags |= re.DOTALL
 
-        if re.search(pattern, text, flags):
-            matched.append(name)
+def scan_question(question: str) -> Tuple[bool, List[Dict[str, str]]]:
+    """
+    Scan a user question for prompt injection attempts and log the decision.
 
-    return (len(matched) > 0, matched)
+    Returns:
+        (blocked, matches): boolean and list of ``{rule_id, matched_span}`` dicts.
+    """
+    matches = scan_text_detailed(question)
+    if matches:
+        rule_ids = ",".join(m["rule_id"] for m in matches)
+        matched_span = "; ".join(m["matched_span"] for m in matches)
+        log_event(
+            "guardrails",
+            "question_guard_blocked",
+            rule_id=rule_ids,
+            matched_span=repr(matched_span),
+            chunk_id="question",
+            score=None,
+            action="dropped",
+        )
+        logger.warning(
+            f"[guardrails] action=dropped chunk_id=question score=None "
+            f"rule_id={rule_ids} matched_span={matched_span!r}"
+        )
+        return True, matches
+
+    log_event(
+        "guardrails",
+        "question_guard_passed",
+        rule_id="none",
+        matched_span="",
+        chunk_id="question",
+        score=None,
+        action="passed",
+    )
+    return False, []
 
 
 # ─── 4. Helper: Extract Hit Info ─────────────────────────────────────────────
@@ -146,6 +199,29 @@ def _extract_hit_info(hit: Any) -> Tuple[str, str, int]:
         page = 1
 
     return content, str(src), page
+
+
+def _extract_hit_meta(hit: Any, index: int = 0) -> Tuple[str, str, int, str, Optional[float]]:
+    """Extract content, source filename, 1-based page number, chunk_id, and score."""
+    content, src, page = _extract_hit_info(hit)
+    if hasattr(hit, "metadata") and isinstance(getattr(hit, "metadata"), dict):
+        meta = hit.metadata
+    elif isinstance(hit, dict):
+        meta = hit.get("metadata") or hit
+    else:
+        meta = {}
+
+    clean_src = str(src).replace('"', '').replace("'", "").replace("<", "").replace(">", "").strip()
+    chunk_id = (
+        meta.get("chunk_id")
+        or meta.get("id")
+        or getattr(hit, "id", None)
+        or f"{clean_src}:p{page}:c{index}"
+    )
+    score = meta.get("relevance_score")
+    if score is None:
+        score = meta.get("score")
+    return content, clean_src, page, str(chunk_id), score
 
 
 # ─── 5. Context Block Builder ────────────────────────────────────────────────
@@ -195,7 +271,8 @@ def filter_chunks(hits: List[Any]) -> Tuple[List[Any], List[str]]:
     """
     Drop suspicious chunks containing prompt injection patterns.
 
-    Logs 'injection_chunk_removed' event with metadata only (no raw text).
+    Logs structured guardrail decision (rule_id, matched_span, chunk_id, score,
+    action) for every chunk (dropped / passed) without logging raw chunk text.
     Returns (kept_hits, warnings).
     """
     if not hits or not INJECTION_DEFENSE_ENABLED:
@@ -204,24 +281,44 @@ def filter_chunks(hits: List[Any]) -> Tuple[List[Any], List[str]]:
     kept_hits: List[Any] = []
     removed_count = 0
 
-    for hit in hits:
-        content, src, page = _extract_hit_info(hit)
-        clean_src = str(src).replace('"', '').replace("'", "").replace("<", "").replace(">", "").strip()
-        suspicious, matched = scan_chunk(content)
-        if suspicious:
+    for idx, hit in enumerate(hits):
+        content, clean_src, page, chunk_id, score = _extract_hit_meta(hit, idx)
+        matches = scan_text_detailed(content)
+        if matches:
             removed_count += 1
+            rule_ids = [m["rule_id"] for m in matches]
+            rule_id_str = ",".join(rule_ids)
+            matched_span = "; ".join(m["matched_span"] for m in matches)
             log_event(
                 "guardrails",
                 "injection_chunk_removed",
+                rule_id=rule_id_str,
+                matched_span=repr(matched_span),
+                chunk_id=chunk_id,
+                score=score,
+                action="dropped",
                 filename=clean_src,
                 page=page,
-                matched=matched,
+                matched=rule_ids,
             )
             logger.warning(
-                f"[injection_chunk_removed] file={clean_src} page={page} matched={matched}"
+                f"[guardrails] action=dropped chunk_id={chunk_id} score={score} "
+                f"rule_id={rule_id_str} matched_span={matched_span!r} "
+                f"file={clean_src} page={page}"
             )
         else:
             kept_hits.append(hit)
+            log_event(
+                "guardrails",
+                "chunk_passed",
+                rule_id="none",
+                matched_span="",
+                chunk_id=chunk_id,
+                score=score,
+                action="passed",
+                filename=clean_src,
+                page=page,
+            )
 
     warnings: List[str] = []
     if removed_count == 1:

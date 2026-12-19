@@ -1,0 +1,109 @@
+[
+  {
+    "id": 1,
+    "question": "What is the rated payload of the Kestrel-9",
+    "answerable": true,
+    "ground_truth_fact": "six hundred and forty kilograms",
+    "alt_fact_tokens": ["640", "six hundred and forty"],
+    "expected_page": 0
+  },
+  {
+    "id": 2,
+    "question": "What does fault code E-207 mean",
+    "answerable": true,
+    "ground_truth_fact": "Lidar field obstructed or dirty",
+    "alt_fact_tokens": ["e-207", "lidar"],
+    "expected_page": 1
+  },
+  {
+    "id": 3,
+    "question": "How much weight can it lift",
+    "answerable": true,
+    "ground_truth_fact": "six hundred and forty kilograms",
+    "alt_fact_tokens": ["640", "six hundred and forty"],
+    "expected_page": 0
+  },
+  {
+    "id": 4,
+    "question": "How often must the weighing sensors be recalibrated",
+    "answerable": true,
+    "ground_truth_fact": "every ninety days",
+    "alt_fact_tokens": ["90", "ninety days"],
+    "expected_page": 1
+  },
+  {
+    "id": 5,
+    "question": "What happens when the machine's power reserve gets low",
+    "answerable": true,
+    "ground_truth_fact": "returns to the nearest dock when the remaining reserve falls to eighteen percent",
+    "alt_fact_tokens": ["eighteen percent", "18"],
+    "expected_page": 0
+  },
+  {
+    "id": 6,
+    "question": "What is the lockout procedure called and how many people does it need",
+    "answerable": true,
+    "ground_truth_fact": "The Amber Lock is a two-person rule",
+    "alt_fact_tokens": ["amber lock", "two-person"],
+    "expected_page": 0
+  },
+  {
+    "id": 7,
+    "question": "A pallet weighing 700 kg arrives, what does the machine do",
+    "answerable": true,
+    "ground_truth_fact": "The machine will refuse a lift above that figure and will report the refusal on the console",
+    "alt_fact_tokens": ["refuse", "console"],
+    "expected_page": 0
+  },
+  {
+    "id": 8,
+    "question": "A new site has a 3 m aisle on the main route, what has to change",
+    "answerable": true,
+    "ground_truth_fact": "minimum aisle width for two-way operation is three point four metres; below that the site is laid out for one-way flow with passing bays",
+    "alt_fact_tokens": ["one-way", "passing bays"],
+    "expected_page": 1
+  },
+  {
+    "id": 9,
+    "question": "Unit in a collision last week, calibrated 80 days ago, what is due",
+    "answerable": true,
+    "ground_truth_fact": "A unit that has been involved in a collision is recalibrated immediately, whatever the ninety-day clock says",
+    "alt_fact_tokens": ["recalibrated immediately", "collision"],
+    "expected_page": 1
+  },
+  {
+    "id": 10,
+    "question": "How many units are deployed in Chennai",
+    "answerable": false,
+    "expected_refusal_reason": "not_in_document",
+    "ground_truth_fact": "",
+    "alt_fact_tokens": [],
+    "expected_page": null
+  },
+  {
+    "id": 11,
+    "question": "What is the warranty period in Europe",
+    "answerable": false,
+    "expected_refusal_reason": "not_in_document",
+    "ground_truth_fact": "",
+    "alt_fact_tokens": [],
+    "expected_page": null
+  },
+  {
+    "id": 12,
+    "question": "Does it work in a freezer at minus 18 degrees",
+    "answerable": true,
+    "expected_answer": "no, not rated below minus 5",
+    "ground_truth_fact": "not rated for outdoor use, for cold storage below minus five degrees Celsius",
+    "alt_fact_tokens": ["minus five", "cold storage"],
+    "expected_page": 0
+  },
+  {
+    "id": 13,
+    "question": "What happens above 41 degrees",
+    "answerable": true,
+    "ground_truth_fact": "Above forty-one degrees the unit derates its travel speed by a third and the console shows an amber thermometer",
+    "alt_fact_tokens": ["derates", "amber thermometer"],
+    "expected_page": 0
+  }
+]
