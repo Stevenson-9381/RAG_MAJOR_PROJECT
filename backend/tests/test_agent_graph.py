@@ -96,10 +96,11 @@ def test_greeting_routes_to_direct_reply_no_retrieval():
         assert "retrieve" not in step_nodes
 
 
-def test_low_score_twice_refuses_rewrite_query_once():
+def test_low_score_twice_refuses_rewrite_query_once(monkeypatch):
     """(b) low score twice -> refuse and rewrite_query ran exactly once."""
     events = []
-    # RERANK_MIN_SCORE is 0.5, so 0.2 is below threshold
+    # Pin RERANK_MIN_SCORE to 0.5 so 0.2 is below threshold
+    monkeypatch.setattr("src.agent.nodes.RERANK_MIN_SCORE", 0.5)
     low_hit = Document(page_content="irrelevant content", metadata={"source": "doc.pdf", "page": 0, "relevance_score": 0.2})
 
     provider = MockProvider(

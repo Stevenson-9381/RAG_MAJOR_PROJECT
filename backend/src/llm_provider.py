@@ -127,14 +127,7 @@ class LLMProvider(ABC):
         messages: list[dict],
         schema: type[BaseModel],
         max_retries: int = 2,
-        model: Optional[str] = None,
     ) -> BaseModel:
-        if model is None:
-            return super().generate_structured(messages, schema, max_retries=max_retries)
-        raw_str = self._call_structured_groq(messages, model=model)
-        import json as _json
-        cleaned = raw_str.strip()
-        return schema.model_validate(_json.loads(cleaned))
         """Default structured generation delegating to _call_structured_raw."""
         return self._run_structured_loop(
             messages=messages,

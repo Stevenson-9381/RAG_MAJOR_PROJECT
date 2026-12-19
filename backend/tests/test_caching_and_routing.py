@@ -286,7 +286,8 @@ def test_choose_model_every_condition(monkeypatch):
 
 # ─── 8. Model override reaches provider ───────────────────────────────────────
 
-def test_model_override_reaches_provider():
+def test_model_override_reaches_provider(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "test-dummy-key")
     provider = GroqProvider()
     mock_choice = MagicMock()
     mock_choice.message.content = "Overridden model response"

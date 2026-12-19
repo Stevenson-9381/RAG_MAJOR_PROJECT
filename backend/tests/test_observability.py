@@ -89,8 +89,9 @@ def test_context_managers_propagate_exceptions():
             raise KeyError("missing_key")
 
 
-def test_provider_last_usage_initialized():
+def test_provider_last_usage_initialized(monkeypatch):
     """Providers must initialize last_usage as a dict without breaking existing interfaces."""
+    monkeypatch.setenv("GROQ_API_KEY", "test-dummy-key")
     groq_p = GroqProvider()
     assert hasattr(groq_p, "last_usage")
     assert isinstance(groq_p.last_usage, dict)
