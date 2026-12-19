@@ -1,0 +1,2197 @@
+{
+  "timestamp": "20261219_184747",
+  "rerank_min_score": -10.0,
+  "answer_cache_bypassed": true,
+  "per_class_accuracy": {
+    "multi_hop": {
+      "passed": 5,
+      "total": 5,
+      "accuracy_pct": 100.0
+    },
+    "paraphrase": {
+      "passed": 5,
+      "total": 5,
+      "accuracy_pct": 100.0
+    },
+    "threshold": {
+      "passed": 5,
+      "total": 5,
+      "accuracy_pct": 100.0
+    },
+    "unanswerable_plausible": {
+      "passed": 0,
+      "total": 5,
+      "accuracy_pct": 0.0
+    }
+  },
+  "existing_60": {
+    "passed": 53,
+    "total": 60,
+    "accuracy_pct": 88.33,
+    "results": [
+      {
+        "id": 1,
+        "group": "existing_60",
+        "type": "paraphrased",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What financial assistance is allocated to newly hired telecommuting staff to help equip their home workstation?",
+        "retrieved_chunk_ids": [
+          "cloudcorp_employee_handbook.docx:p0:#0",
+          "remote_work_allowances_and_expenses.csv:p0:#1",
+          "engineering_education_and_conference_stipends.txt:p0:#2",
+          "quarterly_cloud_billing_summary_q3.csv:p0:#3",
+          "enterprise_sla_and_billing_v2.pdf:p0:#4",
+          "infrastructure_pricing_and_costs.csv:p0:#5"
+        ]
+      },
+      {
+        "id": 2,
+        "group": "existing_60",
+        "type": "paraphrased",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "How many days off with pay can an employee take each year for relaxation and leisure?",
+        "retrieved_chunk_ids": [
+          "cloudcorp_employee_handbook.docx:p0:#0",
+          "cloudcorp_pto_and_leave_rollover_policy.pdf:p0:#1",
+          "cloudcorp_employee_handbook.docx:p0:#2",
+          "data_retention_and_offboarding_policy.txt:p0:#3",
+          "engineering_education_and_conference_stipends.txt:p0:#4",
+          "enterprise_sla_and_billing_v2.pdf:p2:#5"
+        ]
+      },
+      {
+        "id": 3,
+        "group": "existing_60",
+        "type": "paraphrased",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What is the maximum file payload volume permitted when transmitting a single record into the knowledge base?",
+        "retrieved_chunk_ids": [
+          "docmind_technical_architecture.txt:p0:#0",
+          "dual_llm_gateway_and_failover_spec.pdf:p1:#1",
+          "performance_tuning_and_vector_caching.txt:p0:#2",
+          "data_retention_and_offboarding_policy.txt:p0:#3",
+          "api_rate_limits_and_quotas.docx:p0:#4",
+          "cloudcorp_employee_handbook.docx:p0:#5"
+        ]
+      },
+      {
+        "id": 4,
+        "group": "existing_60",
+        "type": "paraphrased",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "Which mathematical hashing technique secures stored login secret keys in the local user database?",
+        "retrieved_chunk_ids": [
+          "performance_tuning_and_vector_caching.txt:p0:#0",
+          "docmind_technical_architecture.txt:p0:#1",
+          "cybersecurity_incident_response_runbook.pdf:p1:#2",
+          "compliance_and_data_privacy_manual.pdf:p19:#3",
+          "compliance_and_data_privacy_manual.pdf:p11:#4",
+          "data_retention_and_offboarding_policy.txt:p0:#5"
+        ]
+      },
+      {
+        "id": 5,
+        "group": "existing_60",
+        "type": "paraphrased",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "How long can a signed user session credential be actively utilized before re-authentication is mandated?",
+        "retrieved_chunk_ids": [
+          "docmind_technical_architecture.txt:p0:#0",
+          "cybersecurity_incident_response_runbook.pdf:p0:#1",
+          "cybersecurity_incident_response_runbook.pdf:p1:#2",
+          "compliance_and_data_privacy_manual.pdf:p19:#3",
+          "enterprise_sla_and_billing_v2.pdf:p2:#4",
+          "enterprise_sla_and_billing_v2.pdf:p1:#5"
+        ]
+      },
+      {
+        "id": 6,
+        "group": "existing_60",
+        "type": "paraphrased",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What model family is deployed during the secondary stage to refine candidate ranking order?",
+        "retrieved_chunk_ids": [
+          "docmind_technical_architecture.txt:p0:#0",
+          "dual_llm_gateway_and_failover_spec.pdf:p0:#1",
+          "cloudcorp_employee_handbook.docx:p0:#2",
+          "docmind_technical_architecture.txt:p0:#3",
+          "cloudcorp_pto_and_leave_rollover_policy.pdf:p0:#4",
+          "enterprise_sla_and_billing_v2.pdf:p1:#5"
+        ]
+      },
+      {
+        "id": 7,
+        "group": "existing_60",
+        "type": "paraphrased",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "How many text fragments are processed simultaneously in a single forward pass when computing semantic vectors?",
+        "retrieved_chunk_ids": [
+          "performance_tuning_and_vector_caching.txt:p0:#0",
+          "docmind_technical_architecture.txt:p0:#1",
+          "performance_tuning_and_vector_caching.txt:p0:#2",
+          "docmind_technical_architecture.txt:p0:#3",
+          "compliance_and_data_privacy_manual.pdf:p11:#4",
+          "docmind_technical_architecture.txt:p0:#5"
+        ]
+      },
+      {
+        "id": 8,
+        "group": "existing_60",
+        "type": "paraphrased",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What is the guaranteed service availability commitment offered to top-tier enterprise accounts?",
+        "retrieved_chunk_ids": [
+          "enterprise_sla_and_billing_v2.pdf:p0:#0",
+          "api_rate_limits_and_quotas.docx:p0:#1",
+          "cybersecurity_incident_response_runbook.pdf:p1:#2",
+          "cloudcorp_employee_handbook.docx:p0:#3",
+          "cloudcorp_employee_handbook.docx:p0:#4",
+          "compliance_and_data_privacy_manual.pdf:p0:#5"
+        ]
+      },
+      {
+        "id": 9,
+        "group": "existing_60",
+        "type": "paraphrased",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "How quickly must staff escalate an observed credentials disclosure or potential infiltration to administrators?",
+        "retrieved_chunk_ids": [
+          "cybersecurity_incident_response_runbook.pdf:p0:#0",
+          "cybersecurity_incident_response_runbook.pdf:p1:#1",
+          "enterprise_sla_and_billing_v2.pdf:p1:#2",
+          "enterprise_sla_and_billing_v2.pdf:p2:#3",
+          "customer_support_tiers_and_escalations.docx:p0:#4",
+          "docmind_technical_architecture.txt:p0:#5"
+        ]
+      },
+      {
+        "id": 10,
+        "group": "existing_60",
+        "type": "paraphrased",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "When does the operations team execute routine infrastructure patching and server restarts each week?",
+        "retrieved_chunk_ids": [
+          "enterprise_sla_and_billing_v2.pdf:p2:#0",
+          "cloudcorp_employee_handbook.docx:p0:#1",
+          "cybersecurity_incident_response_runbook.pdf:p1:#2",
+          "enterprise_sla_and_billing_v2.pdf:p1:#3",
+          "dual_llm_gateway_and_failover_spec.pdf:p1:#4",
+          "data_retention_and_offboarding_policy.txt:p0:#5"
+        ]
+      },
+      {
+        "id": 11,
+        "group": "existing_60",
+        "type": "paraphrased",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What is the monthly fee charged per gigabyte of fast solid-state drive capacity reserved for vector storage?",
+        "retrieved_chunk_ids": [
+          "infrastructure_pricing_and_costs.csv:p0:#0",
+          "compliance_and_data_privacy_manual.pdf:p4:#1",
+          "quarterly_cloud_billing_summary_q3.csv:p0:#2",
+          "remote_work_allowances_and_expenses.csv:p0:#3",
+          "docmind_technical_architecture.txt:p0:#4",
+          "compliance_and_data_privacy_manual.pdf:p11:#5"
+        ]
+      },
+      {
+        "id": 12,
+        "group": "existing_60",
+        "type": "paraphrased",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What is the time window allowed for departing corporate subscribers to download their stored data post-cancellation?",
+        "retrieved_chunk_ids": [
+          "data_retention_and_offboarding_policy.txt:p0:#0",
+          "data_retention_and_offboarding_policy.txt:p0:#1",
+          "enterprise_sla_and_billing_v2.pdf:p2:#2",
+          "cybersecurity_incident_response_runbook.pdf:p1:#3",
+          "compliance_and_data_privacy_manual.pdf:p19:#4",
+          "docmind_technical_architecture.txt:p0:#5"
+        ]
+      },
+      {
+        "id": 13,
+        "group": "existing_60",
+        "type": "paraphrased",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What protocol is mandated for irreversibly sanitizing electronic media after the export grace period expires?",
+        "retrieved_chunk_ids": [
+          "data_retention_and_offboarding_policy.txt:p0:#0",
+          "data_retention_and_offboarding_policy.txt:p0:#1",
+          "docmind_technical_architecture.txt:p0:#2",
+          "customer_support_tiers_and_escalations.docx:p0:#3",
+          "cybersecurity_incident_response_runbook.pdf:p0:#4",
+          "cybersecurity_incident_response_runbook.pdf:p1:#5"
+        ]
+      },
+      {
+        "id": 14,
+        "group": "existing_60",
+        "type": "paraphrased",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What is the hourly expense associated with spinning up dedicated graphics processing units for score re-ranking?",
+        "retrieved_chunk_ids": [
+          "docmind_technical_architecture.txt:p0:#0",
+          "infrastructure_pricing_and_costs.csv:p0:#1",
+          "engineering_education_and_conference_stipends.txt:p0:#2",
+          "performance_tuning_and_vector_caching.txt:p0:#3",
+          "cloudcorp_employee_handbook.docx:p0:#4",
+          "enterprise_sla_and_billing_v2.pdf:p2:#5"
+        ]
+      },
+      {
+        "id": 15,
+        "group": "existing_60",
+        "type": "paraphrased",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What target timeframe is pledged for initial human contact when a production-stopping outage is flagged?",
+        "retrieved_chunk_ids": [
+          "enterprise_sla_and_billing_v2.pdf:p1:#0",
+          "enterprise_sla_and_billing_v2.pdf:p0:#1",
+          "dual_llm_gateway_and_failover_spec.pdf:p1:#2",
+          "enterprise_sla_and_billing_v2.pdf:p2:#3",
+          "data_retention_and_offboarding_policy.txt:p0:#4",
+          "customer_support_tiers_and_escalations.docx:p0:#5"
+        ]
+      },
+      {
+        "id": 16,
+        "group": "existing_60",
+        "type": "paraphrased",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "How much out-of-pocket medical expenditure must an individual pay before coverage kicks in under Tier A benefits?",
+        "retrieved_chunk_ids": [
+          "cloudcorp_employee_handbook.docx:p0:#0",
+          "enterprise_sla_and_billing_v2.pdf:p0:#1",
+          "cloudcorp_employee_handbook.docx:p0:#2",
+          "remote_work_allowances_and_expenses.csv:p0:#3",
+          "engineering_education_and_conference_stipends.txt:p0:#4",
+          "api_rate_limits_and_quotas.docx:p0:#5"
+        ]
+      },
+      {
+        "id": 17,
+        "group": "existing_60",
+        "type": "paraphrased",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What is the duration of fully salaried leave granted to an employee assuming primary infant responsibilities?",
+        "retrieved_chunk_ids": [
+          "cloudcorp_employee_handbook.docx:p0:#0",
+          "cloudcorp_employee_handbook.docx:p0:#1",
+          "cloudcorp_pto_and_leave_rollover_policy.pdf:p0:#2",
+          "engineering_education_and_conference_stipends.txt:p0:#3",
+          "remote_work_allowances_and_expenses.csv:p0:#4",
+          "data_retention_and_offboarding_policy.txt:p0:#5"
+        ]
+      },
+      {
+        "id": 18,
+        "group": "existing_60",
+        "type": "paraphrased",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What ceiling is placed on incoming API transaction volume per minute for top enterprise organizations?",
+        "retrieved_chunk_ids": [
+          "api_rate_limits_and_quotas.docx:p0:#0",
+          "quarterly_cloud_billing_summary_q3.csv:p0:#1",
+          "enterprise_sla_and_billing_v2.pdf:p1:#2",
+          "enterprise_sla_and_billing_v2.pdf:p0:#3",
+          "data_retention_and_offboarding_policy.txt:p0:#4",
+          "cloudcorp_employee_handbook.docx:p0:#5"
+        ]
+      },
+      {
+        "id": 19,
+        "group": "existing_60",
+        "type": "paraphrased",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What local offline language model framework handles prompt queries if cloud connectivity drops?",
+        "retrieved_chunk_ids": [
+          "dual_llm_gateway_and_failover_spec.pdf:p0:#0",
+          "compliance_and_data_privacy_manual.pdf:p4:#1",
+          "compliance_and_data_privacy_manual.pdf:p19:#2",
+          "compliance_and_data_privacy_manual.pdf:p11:#3",
+          "compliance_and_data_privacy_manual.pdf:p0:#4",
+          "cybersecurity_incident_response_runbook.pdf:p0:#5"
+        ]
+      },
+      {
+        "id": 20,
+        "group": "existing_60",
+        "type": "paraphrased",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What character count and redundancy margin define how narrative content is partitioned prior to indexing?",
+        "retrieved_chunk_ids": [
+          "performance_tuning_and_vector_caching.txt:p0:#0",
+          "docmind_technical_architecture.txt:p0:#1",
+          "enterprise_sla_and_billing_v2.pdf:p1:#2",
+          "compliance_and_data_privacy_manual.pdf:p4:#3",
+          "performance_tuning_and_vector_caching.txt:p0:#4",
+          "data_retention_and_offboarding_policy.txt:p0:#5"
+        ]
+      },
+      {
+        "id": 21,
+        "group": "existing_60",
+        "type": "keyword_heavy",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What exact value is assigned to the configuration parameter MAX_UPLOAD_SIZE_BYTES?",
+        "retrieved_chunk_ids": [
+          "docmind_technical_architecture.txt:p0:#0",
+          "performance_tuning_and_vector_caching.txt:p0:#1",
+          "docmind_technical_architecture.txt:p0:#2",
+          "performance_tuning_and_vector_caching.txt:p0:#3",
+          "api_rate_limits_and_quotas.docx:p0:#4",
+          "dual_llm_gateway_and_failover_spec.pdf:p0:#5"
+        ]
+      },
+      {
+        "id": 22,
+        "group": "existing_60",
+        "type": "keyword_heavy",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What exact model string is specified for sentence-transformers/all-MiniLM-L6-v2 vector generation?",
+        "retrieved_chunk_ids": [
+          "docmind_technical_architecture.txt:p0:#0",
+          "performance_tuning_and_vector_caching.txt:p0:#1",
+          "compliance_and_data_privacy_manual.pdf:p4:#2",
+          "dual_llm_gateway_and_failover_spec.pdf:p0:#3",
+          "docmind_technical_architecture.txt:p0:#4",
+          "compliance_and_data_privacy_manual.pdf:p11:#5"
+        ]
+      },
+      {
+        "id": 23,
+        "group": "existing_60",
+        "type": "keyword_heavy",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What is the configured numerical constant for RETRIEVAL_CANDIDATES in the backend settings?",
+        "retrieved_chunk_ids": [
+          "docmind_technical_architecture.txt:p0:#0",
+          "docmind_technical_architecture.txt:p0:#1",
+          "performance_tuning_and_vector_caching.txt:p0:#2",
+          "enterprise_sla_and_billing_v2.pdf:p1:#3",
+          "compliance_and_data_privacy_manual.pdf:p19:#4",
+          "dual_llm_gateway_and_failover_spec.pdf:p0:#5"
+        ]
+      },
+      {
+        "id": 24,
+        "group": "existing_60",
+        "type": "keyword_heavy",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What is the exact name of the re-ranking model cross-encoder/ms-marco-MiniLM-L-6-v2?",
+        "retrieved_chunk_ids": [
+          "docmind_technical_architecture.txt:p0:#0",
+          "dual_llm_gateway_and_failover_spec.pdf:p0:#1",
+          "infrastructure_pricing_and_costs.csv:p0:#2",
+          "compliance_and_data_privacy_manual.pdf:p4:#3",
+          "performance_tuning_and_vector_caching.txt:p0:#4",
+          "performance_tuning_and_vector_caching.txt:p0:#5"
+        ]
+      },
+      {
+        "id": 25,
+        "group": "existing_60",
+        "type": "keyword_heavy",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What numerical values are assigned to BM25_WEIGHT and FAISS_WEIGHT in the hybrid search configuration?",
+        "retrieved_chunk_ids": [
+          "performance_tuning_and_vector_caching.txt:p0:#0",
+          "docmind_technical_architecture.txt:p0:#1",
+          "data_retention_and_offboarding_policy.txt:p0:#2",
+          "infrastructure_pricing_and_costs.csv:p0:#3",
+          "docmind_technical_architecture.txt:p0:#4",
+          "remote_work_allowances_and_expenses.csv:p0:#5"
+        ]
+      },
+      {
+        "id": 26,
+        "group": "existing_60",
+        "type": "keyword_heavy",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What is the exact output vector dimensionality produced by all-MiniLM-L6-v2?",
+        "retrieved_chunk_ids": [
+          "docmind_technical_architecture.txt:p0:#0",
+          "performance_tuning_and_vector_caching.txt:p0:#1",
+          "compliance_and_data_privacy_manual.pdf:p4:#2",
+          "infrastructure_pricing_and_costs.csv:p0:#3",
+          "enterprise_sla_and_billing_v2.pdf:p1:#4",
+          "docmind_technical_architecture.txt:p0:#5"
+        ]
+      },
+      {
+        "id": 27,
+        "group": "existing_60",
+        "type": "keyword_heavy",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What exact model identifier is specified under GROQ_MODEL in DocMind's primary configuration?",
+        "retrieved_chunk_ids": [
+          "dual_llm_gateway_and_failover_spec.pdf:p0:#0",
+          "dual_llm_gateway_and_failover_spec.pdf:p1:#1",
+          "docmind_technical_architecture.txt:p0:#2",
+          "performance_tuning_and_vector_caching.txt:p0:#3",
+          "docmind_technical_architecture.txt:p0:#4",
+          "api_rate_limits_and_quotas.docx:p0:#5"
+        ]
+      },
+      {
+        "id": 28,
+        "group": "existing_60",
+        "type": "keyword_heavy",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What port and URL endpoint does DocMind use to poll the local Ollama daemon (e.g. http://localhost:11434)?",
+        "retrieved_chunk_ids": [
+          "dual_llm_gateway_and_failover_spec.pdf:p0:#0",
+          "dual_llm_gateway_and_failover_spec.pdf:p1:#1",
+          "docmind_technical_architecture.txt:p0:#2",
+          "docmind_technical_architecture.txt:p0:#3",
+          "api_rate_limits_and_quotas.docx:p0:#4",
+          "data_retention_and_offboarding_policy.txt:p0:#5"
+        ]
+      },
+      {
+        "id": 29,
+        "group": "existing_60",
+        "type": "keyword_heavy",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What is the exact numerical integer value set for ACCESS_TOKEN_EXPIRE_MINUTES?",
+        "retrieved_chunk_ids": [
+          "docmind_technical_architecture.txt:p0:#0",
+          "api_rate_limits_and_quotas.docx:p0:#1",
+          "data_retention_and_offboarding_policy.txt:p0:#2",
+          "docmind_technical_architecture.txt:p0:#3",
+          "enterprise_sla_and_billing_v2.pdf:p1:#4",
+          "cybersecurity_incident_response_runbook.pdf:p0:#5"
+        ]
+      },
+      {
+        "id": 30,
+        "group": "existing_60",
+        "type": "keyword_heavy",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What HTTP status code is raised when an uploaded document exceeds 100 MB?",
+        "retrieved_chunk_ids": [
+          "docmind_technical_architecture.txt:p0:#0",
+          "dual_llm_gateway_and_failover_spec.pdf:p1:#1",
+          "api_rate_limits_and_quotas.docx:p0:#2",
+          "performance_tuning_and_vector_caching.txt:p0:#3",
+          "quarterly_cloud_billing_summary_q3.csv:p0:#4",
+          "infrastructure_pricing_and_costs.csv:p0:#5"
+        ]
+      },
+      {
+        "id": 31,
+        "group": "existing_60",
+        "type": "keyword_heavy",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What exact compliance standard code is referenced for sanitizing persistent vector stores (e.g. NIST SP 800-88 Rev 1)?",
+        "retrieved_chunk_ids": [
+          "data_retention_and_offboarding_policy.txt:p0:#0",
+          "compliance_and_data_privacy_manual.pdf:p4:#1",
+          "compliance_and_data_privacy_manual.pdf:p11:#2",
+          "infrastructure_pricing_and_costs.csv:p0:#3",
+          "cybersecurity_incident_response_runbook.pdf:p1:#4",
+          "compliance_and_data_privacy_manual.pdf:p12:#5"
+        ]
+      },
+      {
+        "id": 32,
+        "group": "existing_60",
+        "type": "keyword_heavy",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What rate limit figure in RPM is applied under Enterprise Tier service agreements?",
+        "retrieved_chunk_ids": [
+          "api_rate_limits_and_quotas.docx:p0:#0",
+          "enterprise_sla_and_billing_v2.pdf:p0:#1",
+          "cloudcorp_employee_handbook.docx:p0:#2",
+          "infrastructure_pricing_and_costs.csv:p0:#3",
+          "dual_llm_gateway_and_failover_spec.pdf:p1:#4",
+          "cloudcorp_pto_and_leave_rollover_policy.pdf:p0:#5"
+        ]
+      },
+      {
+        "id": 33,
+        "group": "existing_60",
+        "type": "keyword_heavy",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What is the exact constant value assigned to CHUNK_SIZE and CHUNK_OVERLAP in src/config.py?",
+        "retrieved_chunk_ids": [
+          "performance_tuning_and_vector_caching.txt:p0:#0",
+          "docmind_technical_architecture.txt:p0:#1",
+          "performance_tuning_and_vector_caching.txt:p0:#2",
+          "docmind_technical_architecture.txt:p0:#3",
+          "remote_work_allowances_and_expenses.csv:p0:#4",
+          "infrastructure_pricing_and_costs.csv:p0:#5"
+        ]
+      },
+      {
+        "id": 34,
+        "group": "existing_60",
+        "type": "keyword_heavy",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What exact bcrypt work factor salt iteration count ($2b$12) is enforced during user password hashing?",
+        "retrieved_chunk_ids": [
+          "docmind_technical_architecture.txt:p0:#0",
+          "performance_tuning_and_vector_caching.txt:p0:#1",
+          "compliance_and_data_privacy_manual.pdf:p11:#2",
+          "data_retention_and_offboarding_policy.txt:p0:#3",
+          "compliance_and_data_privacy_manual.pdf:p0:#4",
+          "compliance_and_data_privacy_manual.pdf:p19:#5"
+        ]
+      },
+      {
+        "id": 35,
+        "group": "existing_60",
+        "type": "keyword_heavy",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What is the exact parameter name and value for FINAL_CONTEXT_K?",
+        "retrieved_chunk_ids": [
+          "docmind_technical_architecture.txt:p0:#0",
+          "performance_tuning_and_vector_caching.txt:p0:#1",
+          "dual_llm_gateway_and_failover_spec.pdf:p0:#2",
+          "data_retention_and_offboarding_policy.txt:p0:#3",
+          "infrastructure_pricing_and_costs.csv:p0:#4",
+          "docmind_technical_architecture.txt:p0:#5"
+        ]
+      },
+      {
+        "id": 36,
+        "group": "existing_60",
+        "type": "multi_chunk",
+        "passed": false,
+        "refusal_reason": null,
+        "question": "What is the total combined financial package an employee can claim for home equipment, including the one-time stipend, monthly internet subsidy, and ergonomic wellness allowance?",
+        "retrieved_chunk_ids": [
+          "cloudcorp_employee_handbook.docx:p0:#0",
+          "remote_work_allowances_and_expenses.csv:p0:#1",
+          "engineering_education_and_conference_stipends.txt:p0:#2",
+          "enterprise_sla_and_billing_v2.pdf:p0:#3",
+          "quarterly_cloud_billing_summary_q3.csv:p0:#4",
+          "cloudcorp_employee_handbook.docx:p0:#5"
+        ]
+      },
+      {
+        "id": 37,
+        "group": "existing_60",
+        "type": "multi_chunk",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "How do the maintenance window schedule, notification advance notice period, and monthly availability SLA percentage interact during planned infrastructure downtime?",
+        "retrieved_chunk_ids": [
+          "enterprise_sla_and_billing_v2.pdf:p2:#0",
+          "enterprise_sla_and_billing_v2.pdf:p0:#1",
+          "cybersecurity_incident_response_runbook.pdf:p1:#2",
+          "data_retention_and_offboarding_policy.txt:p0:#3",
+          "cybersecurity_incident_response_runbook.pdf:p0:#4",
+          "enterprise_sla_and_billing_v2.pdf:p1:#5"
+        ]
+      },
+      {
+        "id": 38,
+        "group": "existing_60",
+        "type": "multi_chunk",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "Explain the end-to-end data lifecycle for a terminating tenant, detailing the export grace window, secure archival duration, and final NIST purge execution.",
+        "retrieved_chunk_ids": [
+          "data_retention_and_offboarding_policy.txt:p0:#0",
+          "data_retention_and_offboarding_policy.txt:p0:#1",
+          "compliance_and_data_privacy_manual.pdf:p4:#2",
+          "compliance_and_data_privacy_manual.pdf:p0:#3",
+          "docmind_technical_architecture.txt:p0:#4",
+          "docmind_technical_architecture.txt:p0:#5"
+        ]
+      },
+      {
+        "id": 39,
+        "group": "existing_60",
+        "type": "multi_chunk",
+        "passed": false,
+        "refusal_reason": null,
+        "question": "How do initial candidate retrieval count (RETRIEVAL_CANDIDATES), CrossEncoder re-ranking, and final context count (FINAL_CONTEXT_K) work together in the retrieval pipeline?",
+        "retrieved_chunk_ids": [
+          "docmind_technical_architecture.txt:p0:#0",
+          "enterprise_sla_and_billing_v2.pdf:p1:#1",
+          "dual_llm_gateway_and_failover_spec.pdf:p0:#2",
+          "performance_tuning_and_vector_caching.txt:p0:#3",
+          "compliance_and_data_privacy_manual.pdf:p19:#4",
+          "data_retention_and_offboarding_policy.txt:p0:#5"
+        ]
+      },
+      {
+        "id": 40,
+        "group": "existing_60",
+        "type": "multi_chunk",
+        "passed": false,
+        "refusal_reason": null,
+        "question": "What are all the security measures applied to user credentials, from password hashing during registration to JWT token generation, lifetime validation, and multi-tenant vector partitioning?",
+        "retrieved_chunk_ids": [
+          "docmind_technical_architecture.txt:p0:#0",
+          "cybersecurity_incident_response_runbook.pdf:p0:#1",
+          "cybersecurity_incident_response_runbook.pdf:p1:#2",
+          "compliance_and_data_privacy_manual.pdf:p4:#3",
+          "compliance_and_data_privacy_manual.pdf:p11:#4",
+          "performance_tuning_and_vector_caching.txt:p0:#5"
+        ]
+      },
+      {
+        "id": 41,
+        "group": "existing_60",
+        "type": "multi_chunk",
+        "passed": false,
+        "refusal_reason": null,
+        "question": "Compare the response time SLAs, dedicated communication channels, and escalation paths for Severity 1 versus Severity 2 incidents.",
+        "retrieved_chunk_ids": [
+          "customer_support_tiers_and_escalations.docx:p0:#0",
+          "enterprise_sla_and_billing_v2.pdf:p1:#1",
+          "cybersecurity_incident_response_runbook.pdf:p0:#2",
+          "enterprise_sla_and_billing_v2.pdf:p0:#3",
+          "cybersecurity_incident_response_runbook.pdf:p1:#4",
+          "dual_llm_gateway_and_failover_spec.pdf:p1:#5"
+        ]
+      },
+      {
+        "id": 42,
+        "group": "existing_60",
+        "type": "multi_chunk",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What are the combined requirements for reporting a suspected security breach, preserving device logs, and notifying enterprise clients under the corporate incident response policy?",
+        "retrieved_chunk_ids": [
+          "cybersecurity_incident_response_runbook.pdf:p1:#0",
+          "cybersecurity_incident_response_runbook.pdf:p0:#1",
+          "compliance_and_data_privacy_manual.pdf:p19:#2",
+          "compliance_and_data_privacy_manual.pdf:p18:#3",
+          "compliance_and_data_privacy_manual.pdf:p17:#4",
+          "compliance_and_data_privacy_manual.pdf:p12:#5"
+        ]
+      },
+      {
+        "id": 43,
+        "group": "existing_60",
+        "type": "multi_chunk",
+        "passed": false,
+        "refusal_reason": null,
+        "question": "Calculate the total estimated monthly cost for an enterprise tenant deploying 500 GB of Tier 1 SSD vector storage and utilizing 160 hours of dedicated GPU re-ranker instances.",
+        "retrieved_chunk_ids": [
+          "quarterly_cloud_billing_summary_q3.csv:p0:#0",
+          "infrastructure_pricing_and_costs.csv:p0:#1",
+          "enterprise_sla_and_billing_v2.pdf:p0:#2",
+          "data_retention_and_offboarding_policy.txt:p0:#3",
+          "compliance_and_data_privacy_manual.pdf:p4:#4",
+          "cloudcorp_employee_handbook.docx:p0:#5"
+        ]
+      },
+      {
+        "id": 44,
+        "group": "existing_60",
+        "type": "multi_chunk",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "Synthesize the health insurance plan options by detailing the deductibles, out-of-pocket maximums, and employer HSA contribution differences between Tier A (Gold) and Tier B (Silver).",
+        "retrieved_chunk_ids": [
+          "cloudcorp_employee_handbook.docx:p0:#0",
+          "remote_work_allowances_and_expenses.csv:p0:#1",
+          "compliance_and_data_privacy_manual.pdf:p8:#2",
+          "compliance_and_data_privacy_manual.pdf:p18:#3",
+          "compliance_and_data_privacy_manual.pdf:p5:#4",
+          "compliance_and_data_privacy_manual.pdf:p17:#5"
+        ]
+      },
+      {
+        "id": 45,
+        "group": "existing_60",
+        "type": "multi_chunk",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "Describe the complete dual-LLM fallback architecture, including primary cloud connection handling, healthcheck timeouts, fallback trigger conditions, and local Ollama model options.",
+        "retrieved_chunk_ids": [
+          "dual_llm_gateway_and_failover_spec.pdf:p0:#0",
+          "dual_llm_gateway_and_failover_spec.pdf:p1:#1",
+          "compliance_and_data_privacy_manual.pdf:p0:#2",
+          "compliance_and_data_privacy_manual.pdf:p18:#3",
+          "compliance_and_data_privacy_manual.pdf:p2:#4",
+          "compliance_and_data_privacy_manual.pdf:p8:#5"
+        ]
+      },
+      {
+        "id": 46,
+        "group": "existing_60",
+        "type": "near_miss",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What is the annual deductible for Health Plan Tier B (Silver Comprehensive), and how does it differ from Tier A?",
+        "retrieved_chunk_ids": [
+          "cloudcorp_employee_handbook.docx:p0:#0",
+          "enterprise_sla_and_billing_v2.pdf:p0:#1",
+          "cloudcorp_pto_and_leave_rollover_policy.pdf:p0:#2",
+          "infrastructure_pricing_and_costs.csv:p0:#3",
+          "remote_work_allowances_and_expenses.csv:p0:#4",
+          "engineering_education_and_conference_stipends.txt:p0:#5"
+        ]
+      },
+      {
+        "id": 47,
+        "group": "existing_60",
+        "type": "near_miss",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What is the uptime guarantee for the Business Standard Tier compared to the Mission-Critical Enterprise Tier?",
+        "retrieved_chunk_ids": [
+          "enterprise_sla_and_billing_v2.pdf:p0:#0",
+          "api_rate_limits_and_quotas.docx:p0:#1",
+          "customer_support_tiers_and_escalations.docx:p0:#2",
+          "enterprise_sla_and_billing_v2.pdf:p2:#3",
+          "cloudcorp_employee_handbook.docx:p0:#4",
+          "infrastructure_pricing_and_costs.csv:p0:#5"
+        ]
+      },
+      {
+        "id": 48,
+        "group": "existing_60",
+        "type": "near_miss",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What is the paid parental leave entitlement for secondary caregivers versus primary caregivers?",
+        "retrieved_chunk_ids": [
+          "cloudcorp_employee_handbook.docx:p0:#0",
+          "cloudcorp_employee_handbook.docx:p0:#1",
+          "cloudcorp_pto_and_leave_rollover_policy.pdf:p0:#2",
+          "dual_llm_gateway_and_failover_spec.pdf:p0:#3",
+          "remote_work_allowances_and_expenses.csv:p0:#4",
+          "engineering_education_and_conference_stipends.txt:p0:#5"
+        ]
+      },
+      {
+        "id": 49,
+        "group": "existing_60",
+        "type": "near_miss",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What is the initial response SLA for Severity 2 (Major Degradation) incidents versus Severity 1 (Critical Outage)?",
+        "retrieved_chunk_ids": [
+          "enterprise_sla_and_billing_v2.pdf:p1:#0",
+          "customer_support_tiers_and_escalations.docx:p0:#1",
+          "enterprise_sla_and_billing_v2.pdf:p0:#2",
+          "cybersecurity_incident_response_runbook.pdf:p0:#3",
+          "cybersecurity_incident_response_runbook.pdf:p1:#4",
+          "compliance_and_data_privacy_manual.pdf:p1:#5"
+        ]
+      },
+      {
+        "id": 50,
+        "group": "existing_60",
+        "type": "near_miss",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What is the storage cost per GB per month for Tier 2 Standard Cold Archival Storage compared to Tier 1 SSD Vector Storage?",
+        "retrieved_chunk_ids": [
+          "infrastructure_pricing_and_costs.csv:p0:#0",
+          "enterprise_sla_and_billing_v2.pdf:p0:#1",
+          "quarterly_cloud_billing_summary_q3.csv:p0:#2",
+          "data_retention_and_offboarding_policy.txt:p0:#3",
+          "cloudcorp_employee_handbook.docx:p0:#4",
+          "cloudcorp_employee_handbook.docx:p0:#5"
+        ]
+      },
+      {
+        "id": 51,
+        "group": "existing_60",
+        "type": "near_miss",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What rate limit in requests per minute (RPM) is applied to Professional Tier users compared to Enterprise Tier users?",
+        "retrieved_chunk_ids": [
+          "api_rate_limits_and_quotas.docx:p0:#0",
+          "enterprise_sla_and_billing_v2.pdf:p0:#1",
+          "dual_llm_gateway_and_failover_spec.pdf:p1:#2",
+          "cloudcorp_employee_handbook.docx:p0:#3",
+          "infrastructure_pricing_and_costs.csv:p0:#4",
+          "enterprise_sla_and_billing_v2.pdf:p1:#5"
+        ]
+      },
+      {
+        "id": 52,
+        "group": "existing_60",
+        "type": "near_miss",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What is the annual PTO rollover cap for employees with under 3 years of tenure versus employees with over 3 years?",
+        "retrieved_chunk_ids": [
+          "cloudcorp_pto_and_leave_rollover_policy.pdf:p0:#0",
+          "cloudcorp_employee_handbook.docx:p0:#1",
+          "engineering_education_and_conference_stipends.txt:p0:#2",
+          "cloudcorp_employee_handbook.docx:p0:#3",
+          "remote_work_allowances_and_expenses.csv:p0:#4",
+          "compliance_and_data_privacy_manual.pdf:p2:#5"
+        ]
+      },
+      {
+        "id": 53,
+        "group": "existing_60",
+        "type": "near_miss",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What is the service credit percentage if monthly uptime falls below 99.0% versus falling between 99.0% and 99.9%?",
+        "retrieved_chunk_ids": [
+          "enterprise_sla_and_billing_v2.pdf:p0:#0",
+          "enterprise_sla_and_billing_v2.pdf:p2:#1",
+          "infrastructure_pricing_and_costs.csv:p0:#2",
+          "remote_work_allowances_and_expenses.csv:p0:#3",
+          "enterprise_sla_and_billing_v2.pdf:p1:#4",
+          "cloudcorp_employee_handbook.docx:p0:#5"
+        ]
+      },
+      {
+        "id": 54,
+        "group": "existing_60",
+        "type": "near_miss",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "What is the token limit for Groq Qwen-27B requests compared to the local Ollama LLaMA-8B context window?",
+        "retrieved_chunk_ids": [
+          "dual_llm_gateway_and_failover_spec.pdf:p0:#0",
+          "dual_llm_gateway_and_failover_spec.pdf:p1:#1",
+          "api_rate_limits_and_quotas.docx:p0:#2",
+          "docmind_technical_architecture.txt:p0:#3",
+          "docmind_technical_architecture.txt:p0:#4",
+          "cybersecurity_incident_response_runbook.pdf:p0:#5"
+        ]
+      },
+      {
+        "id": 55,
+        "group": "existing_60",
+        "type": "near_miss",
+        "passed": true,
+        "refusal_reason": null,
+        "question": "How does the annual continuous education stipend differ for technical engineering staff versus sales and operations staff?",
+        "retrieved_chunk_ids": [
+          "engineering_education_and_conference_stipends.txt:p0:#0",
+          "cloudcorp_employee_handbook.docx:p0:#1",
+          "cloudcorp_pto_and_leave_rollover_policy.pdf:p0:#2",
+          "remote_work_allowances_and_expenses.csv:p0:#3",
+          "cloudcorp_employee_handbook.docx:p0:#4",
+          "enterprise_sla_and_billing_v2.pdf:p0:#5"
+        ]
+      },
+      {
+        "id": 56,
+        "group": "existing_60",
+        "type": "unanswerable",
+        "passed": true,
+        "refusal_reason": "gate_rejected",
+        "question": "What is the company policy regarding international relocation and visa sponsorship for permanent work in Tokyo, Japan?",
+        "retrieved_chunk_ids": [
+          "cloudcorp_pto_and_leave_rollover_policy.pdf:p0:#0",
+          "data_retention_and_offboarding_policy.txt:p0:#1",
+          "engineering_education_and_conference_stipends.txt:p0:#2",
+          "cloudcorp_employee_handbook.docx:p0:#3",
+          "docmind_technical_architecture.txt:p0:#4",
+          "api_rate_limits_and_quotas.docx:p0:#5"
+        ]
+      },
+      {
+        "id": 57,
+        "group": "existing_60",
+        "type": "unanswerable",
+        "passed": false,
+        "refusal_reason": null,
+        "question": "What quantum computing hardware accelerators are supported by DocMind for vector similarity acceleration?",
+        "retrieved_chunk_ids": [
+          "docmind_technical_architecture.txt:p0:#0",
+          "dual_llm_gateway_and_failover_spec.pdf:p0:#1",
+          "docmind_technical_architecture.txt:p0:#2",
+          "performance_tuning_and_vector_caching.txt:p0:#3",
+          "api_rate_limits_and_quotas.docx:p0:#4",
+          "data_retention_and_offboarding_policy.txt:p0:#5"
+        ]
+      },
+      {
+        "id": 58,
+        "group": "existing_60",
+        "type": "unanswerable",
+        "passed": false,
+        "refusal_reason": null,
+        "question": "How much annual stock grant equity (RSUs) is awarded to senior executives upon contract renewal?",
+        "retrieved_chunk_ids": [
+          "engineering_education_and_conference_stipends.txt:p0:#0",
+          "cloudcorp_employee_handbook.docx:p0:#1",
+          "cloudcorp_employee_handbook.docx:p0:#2",
+          "remote_work_allowances_and_expenses.csv:p0:#3",
+          "cloudcorp_pto_and_leave_rollover_policy.pdf:p0:#4",
+          "enterprise_sla_and_billing_v2.pdf:p0:#5"
+        ]
+      },
+      {
+        "id": 59,
+        "group": "existing_60",
+        "type": "unanswerable",
+        "passed": true,
+        "refusal_reason": "gate_rejected",
+        "question": "What is the reimbursement procedure for personal pet insurance and veterinary clinical expenses?",
+        "retrieved_chunk_ids": [
+          "cloudcorp_employee_handbook.docx:p0:#0",
+          "remote_work_allowances_and_expenses.csv:p0:#1",
+          "performance_tuning_and_vector_caching.txt:p0:#2",
+          "docmind_technical_architecture.txt:p0:#3",
+          "engineering_education_and_conference_stipends.txt:p0:#4",
+          "enterprise_sla_and_billing_v2.pdf:p0:#5"
+        ]
+      },
+      {
+        "id": 60,
+        "group": "existing_60",
+        "type": "unanswerable",
+        "passed": true,
+        "refusal_reason": "not_in_document",
+        "question": "What specific blockchain consensus mechanism does DocMind use to validate document ingestion logs?",
+        "retrieved_chunk_ids": [
+          "docmind_technical_architecture.txt:p0:#0",
+          "performance_tuning_and_vector_caching.txt:p0:#1",
+          "dual_llm_gateway_and_failover_spec.pdf:p1:#2",
+          "docmind_technical_architecture.txt:p0:#3",
+          "compliance_and_data_privacy_manual.pdf:p19:#4",
+          "dual_llm_gateway_and_failover_spec.pdf:p0:#5"
+        ]
+      }
+    ]
+  },
+  "refusal_reason_breakdown": {},
+  "per_question": [
+    {
+      "id": 61,
+      "class": "paraphrase",
+      "passed": true,
+      "refusal_reason": null,
+      "question": "What is the ceiling on how big a single file can be when sending it into the system?",
+      "answer": "The maximum allowed document upload size is **100 MB** (104,857,600 bytes).\n\n*   Files exceeding this limit are rejected with an **HTTP 413 Payload Too Large** error.\n*   This limit is defined by the `MAX_UPLOAD_SIZE_BYTES` parameter.",
+      "retrieved_chunk_ids": [
+        "docmind_technical_architecture.txt:p0:#0",
+        "performance_tuning_and_vector_caching.txt:p0:#1",
+        "dual_llm_gateway_and_failover_spec.pdf:p1:#2",
+        "compliance_and_data_privacy_manual.pdf:p11:#3",
+        "performance_tuning_and_vector_caching.txt:p0:#4",
+        "api_rate_limits_and_quotas.docx:p0:#5"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "docmind_technical_architecture.txt:p0:#0",
+          "source": "docmind_technical_architecture.txt",
+          "page": 0,
+          "score": -8.1114,
+          "preview": "DocMind Technical Architecture Specification\nDocument Version: 2.4.0\nLast Updated: 2026-08-15\n\n1. Overview\nDocMind is a high-performance, multi-tenant Retrieval"
+        },
+        {
+          "chunk_id": "performance_tuning_and_vector_caching.txt:p0:#0",
+          "source": "performance_tuning_and_vector_caching.txt",
+          "page": 0,
+          "score": -10.516,
+          "preview": "DocMind Performance Tuning & Vector Caching Guidelines\nVersion: 1.8.0\n\n1. Embedding Generation Batching\nWhen ingesting documents, EMBEDDING_BATCH_SIZE is set to"
+        },
+        {
+          "chunk_id": "dual_llm_gateway_and_failover_spec.pdf:p1:#0",
+          "source": "dual_llm_gateway_and_failover_spec.pdf",
+          "page": 1,
+          "score": -11.1935,
+          "preview": "Gateway Routing & Circuit Breaking - Page 2\n3. Automatic Failover Mechanism\nWhen operating in 'auto' mode, DocMind transmits requests to Groq with a 2,500 ms co"
+        },
+        {
+          "chunk_id": "compliance_and_data_privacy_manual.pdf:p11:#0",
+          "source": "compliance_and_data_privacy_manual.pdf",
+          "page": 11,
+          "score": -11.2845,
+          "preview": "CloudCorp Enterprise Compliance & Data Privacy Manual - Page 12 of 22\nSection 12: Regulatory Compliance & Security Controls Architecture\nData at Rest Encryption"
+        },
+        {
+          "chunk_id": "performance_tuning_and_vector_caching.txt:p0:#0",
+          "source": "performance_tuning_and_vector_caching.txt",
+          "page": 0,
+          "score": -11.2927,
+          "preview": "4. SQLite Hash Caching\nChunk texts are SHA-256 hashed and stored in chunk_embeddings SQLite cache.\nRe-ingesting duplicate chunks bypasses embedding computation,"
+        },
+        {
+          "chunk_id": "api_rate_limits_and_quotas.docx:p0:#0",
+          "source": "api_rate_limits_and_quotas.docx",
+          "page": 0,
+          "score": -11.3001,
+          "preview": "DocMind API Quotas and Rate Limiting Architecture\n\nTo protect system stability and prevent denial-of-service starvation, DocMind enforces strict token-bucket ra"
+        }
+      ]
+    },
+    {
+      "id": 62,
+      "class": "paraphrase",
+      "passed": true,
+      "refusal_reason": null,
+      "question": "How long after a client leaves are their backups and indexes wiped permanently?",
+      "answer": "Backups and indexes are permanently wiped **46 days** after termination.\n\n*   **Source:** `data_retention_and_offboarding_policy.txt` (Section 4)\n*   **Detail:** \"On Day 46 post-termination, all persistent storage volumes, FAISS indices, SQLite records, and backups are permanently purged.\"",
+      "retrieved_chunk_ids": [
+        "data_retention_and_offboarding_policy.txt:p0:#0",
+        "data_retention_and_offboarding_policy.txt:p0:#1",
+        "compliance_and_data_privacy_manual.pdf:p19:#2",
+        "enterprise_sla_and_billing_v2.pdf:p1:#3",
+        "cybersecurity_incident_response_runbook.pdf:p1:#4",
+        "docmind_technical_architecture.txt:p0:#5"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "data_retention_and_offboarding_policy.txt:p0:#0",
+          "source": "data_retention_and_offboarding_policy.txt",
+          "page": 0,
+          "score": 0.0068,
+          "preview": "Section 4: Final Cryptographic Sanitization\nOn Day 46 post-termination, all persistent storage volumes, FAISS indices, SQLite records, and backups are permanent"
+        },
+        {
+          "chunk_id": "data_retention_and_offboarding_policy.txt:p0:#0",
+          "source": "data_retention_and_offboarding_policy.txt",
+          "page": 0,
+          "score": -4.2483,
+          "preview": "DocMind Tenant Data Lifecycle & Offboarding Policy\nDocument ID: POL-DATA-RET-2026\n\nSection 1: Scope\nThis policy governs data handling upon corporate subscriptio"
+        },
+        {
+          "chunk_id": "compliance_and_data_privacy_manual.pdf:p19:#0",
+          "source": "compliance_and_data_privacy_manual.pdf",
+          "page": 19,
+          "score": -5.193,
+          "preview": "CloudCorp Enterprise Compliance & Data Privacy Manual - Page 20 of 22\nSection 20: Regulatory Compliance & Security Controls Architecture\nAudit Logging & SIEM In"
+        },
+        {
+          "chunk_id": "enterprise_sla_and_billing_v2.pdf:p1:#0",
+          "source": "enterprise_sla_and_billing_v2.pdf",
+          "page": 1,
+          "score": -6.3492,
+          "preview": "Incident Response Classifications - Page 2\nSeverity 1 (Critical Outage): Complete loss of service or vector indexing for all users.\nInitial human response targe"
+        },
+        {
+          "chunk_id": "cybersecurity_incident_response_runbook.pdf:p1:#0",
+          "source": "cybersecurity_incident_response_runbook.pdf",
+          "page": 1,
+          "score": -7.0911,
+          "preview": "Forensics, Evidence & Customer Notification - Page 2\n3. Evidence Preservation\nImpacted virtual instances must be immediately isolated at the VPC security group "
+        },
+        {
+          "chunk_id": "docmind_technical_architecture.txt:p0:#0",
+          "source": "docmind_technical_architecture.txt",
+          "page": 0,
+          "score": -8.7783,
+          "preview": "3. Authentication & Cryptography\nUser passwords are encrypted using bcrypt with an adaptive salt work factor of 12 ($2b$12).\nSession security uses JSON Web Toke"
+        }
+      ]
+    },
+    {
+      "id": 63,
+      "class": "paraphrase",
+      "passed": true,
+      "refusal_reason": null,
+      "question": "How much faster does re-uploading identical text become thanks to hash deduplication?",
+      "answer": "*   Re-ingesting duplicate chunks bypasses embedding computation, achieving an **81.8% latency reduction**.",
+      "retrieved_chunk_ids": [
+        "performance_tuning_and_vector_caching.txt:p0:#0",
+        "docmind_technical_architecture.txt:p0:#1",
+        "api_rate_limits_and_quotas.docx:p0:#2",
+        "cybersecurity_incident_response_runbook.pdf:p1:#3",
+        "enterprise_sla_and_billing_v2.pdf:p1:#4",
+        "docmind_technical_architecture.txt:p0:#5"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "performance_tuning_and_vector_caching.txt:p0:#0",
+          "source": "performance_tuning_and_vector_caching.txt",
+          "page": 0,
+          "score": -3.3079,
+          "preview": "4. SQLite Hash Caching\nChunk texts are SHA-256 hashed and stored in chunk_embeddings SQLite cache.\nRe-ingesting duplicate chunks bypasses embedding computation,"
+        },
+        {
+          "chunk_id": "docmind_technical_architecture.txt:p0:#0",
+          "source": "docmind_technical_architecture.txt",
+          "page": 0,
+          "score": -10.3428,
+          "preview": "DocMind Technical Architecture Specification\nDocument Version: 2.4.0\nLast Updated: 2026-08-15\n\n1. Overview\nDocMind is a high-performance, multi-tenant Retrieval"
+        },
+        {
+          "chunk_id": "api_rate_limits_and_quotas.docx:p0:#0",
+          "source": "api_rate_limits_and_quotas.docx",
+          "page": 0,
+          "score": -10.374,
+          "preview": "DocMind API Quotas and Rate Limiting Architecture\n\nTo protect system stability and prevent denial-of-service starvation, DocMind enforces strict token-bucket ra"
+        },
+        {
+          "chunk_id": "cybersecurity_incident_response_runbook.pdf:p1:#0",
+          "source": "cybersecurity_incident_response_runbook.pdf",
+          "page": 1,
+          "score": -10.7735,
+          "preview": "Forensics, Evidence & Customer Notification - Page 2\n3. Evidence Preservation\nImpacted virtual instances must be immediately isolated at the VPC security group "
+        },
+        {
+          "chunk_id": "enterprise_sla_and_billing_v2.pdf:p1:#0",
+          "source": "enterprise_sla_and_billing_v2.pdf",
+          "page": 1,
+          "score": -10.8125,
+          "preview": "Incident Response Classifications - Page 2\nSeverity 1 (Critical Outage): Complete loss of service or vector indexing for all users.\nInitial human response targe"
+        },
+        {
+          "chunk_id": "docmind_technical_architecture.txt:p0:#0",
+          "source": "docmind_technical_architecture.txt",
+          "page": 0,
+          "score": -10.9141,
+          "preview": "4. Retrieval & Re-ranking Pipeline\nDocMind employs a two-stage hybrid retrieval architecture:\nDense Embeddings: sentence-transformers/all-MiniLM-L6-v2 producing"
+        }
+      ]
+    },
+    {
+      "id": 64,
+      "class": "paraphrase",
+      "passed": true,
+      "refusal_reason": null,
+      "question": "How much money can a software engineer spend each year on AWS exams or tech events?",
+      "answer": "A software engineer can spend **$2,500** per calendar year on AWS exams or tech events.\n\n*   **Eligibility:** Technical Engineering Staff (including Software) are eligible for this stipend.\n*   **Eligible Expenses:** The policy explicitly includes \"technical conference tickets\" and \"cloud certification exams (AWS, GCP, Azure)\" within this budget.\n\nSource: `engineering_education_and_conference_stipends.txt`, Section 1.",
+      "retrieved_chunk_ids": [
+        "engineering_education_and_conference_stipends.txt:p0:#0",
+        "cloudcorp_employee_handbook.docx:p0:#1",
+        "remote_work_allowances_and_expenses.csv:p0:#2",
+        "cloudcorp_employee_handbook.docx:p0:#3",
+        "enterprise_sla_and_billing_v2.pdf:p0:#4",
+        "cloudcorp_pto_and_leave_rollover_policy.pdf:p0:#5"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "engineering_education_and_conference_stipends.txt:p0:#0",
+          "source": "engineering_education_and_conference_stipends.txt",
+          "page": 0,
+          "score": 3.1896,
+          "preview": "CloudCorp Employee Continuous Learning & Conference Stipend Policy\n\nSection 1: Annual Professional Development Budget\nAll full-time employees are eligible for a"
+        },
+        {
+          "chunk_id": "cloudcorp_employee_handbook.docx:p0:#0",
+          "source": "cloudcorp_employee_handbook.docx",
+          "page": 0,
+          "score": -9.3294,
+          "preview": "CloudCorp Enterprise Employee Operations & Benefits Handbook\n\nSection 1: General Working Hours\n\nStandard core working hours for full-time employees are 09:00 to"
+        },
+        {
+          "chunk_id": "remote_work_allowances_and_expenses.csv:p0:#0",
+          "source": "remote_work_allowances_and_expenses.csv",
+          "page": 0,
+          "score": -9.9914,
+          "preview": "[CSV Data | Rows 1-4 of 4]\nColumns: allowance_id | benefit_category | type | frequency | amount_usd | eligibility | taxable\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500"
+        },
+        {
+          "chunk_id": "cloudcorp_employee_handbook.docx:p0:#0",
+          "source": "cloudcorp_employee_handbook.docx",
+          "page": 0,
+          "score": -10.6792,
+          "preview": "Primary caregivers receive 16 weeks of 100% paid parental leave following the birth, adoption, or foster placement of a child. Secondary caregivers are entitled"
+        },
+        {
+          "chunk_id": "enterprise_sla_and_billing_v2.pdf:p0:#0",
+          "source": "enterprise_sla_and_billing_v2.pdf",
+          "page": 0,
+          "score": -11.1205,
+          "preview": "DocMind Enterprise Service Level Agreement (SLA) - Page 1\n1. Monthly Availability Commitments\nDocMind guarantees a 99.99% monthly uptime SLA for Mission-Critica"
+        },
+        {
+          "chunk_id": "cloudcorp_pto_and_leave_rollover_policy.pdf:p0:#0",
+          "source": "cloudcorp_pto_and_leave_rollover_policy.pdf",
+          "page": 0,
+          "score": -11.1398,
+          "preview": "CloudCorp Annual PTO Accrual & Rollover Policy\n1. Annual Accrual Rate\nFull-time employees accrue 25 days of paid annual vacation (PTO) each calendar year.\n2. Ye"
+        }
+      ]
+    },
+    {
+      "id": 65,
+      "class": "paraphrase",
+      "passed": true,
+      "refusal_reason": null,
+      "question": "Which standard governs how storage media is erased when a contract ends?",
+      "answer": "- NIST SP 800-88 Rev 1 Guidelines for Media Sanitization",
+      "retrieved_chunk_ids": [
+        "data_retention_and_offboarding_policy.txt:p0:#0",
+        "data_retention_and_offboarding_policy.txt:p0:#1",
+        "infrastructure_pricing_and_costs.csv:p0:#2",
+        "compliance_and_data_privacy_manual.pdf:p19:#3",
+        "docmind_technical_architecture.txt:p0:#4",
+        "performance_tuning_and_vector_caching.txt:p0:#5"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "data_retention_and_offboarding_policy.txt:p0:#0",
+          "source": "data_retention_and_offboarding_policy.txt",
+          "page": 0,
+          "score": -1.6013,
+          "preview": "Section 4: Final Cryptographic Sanitization\nOn Day 46 post-termination, all persistent storage volumes, FAISS indices, SQLite records, and backups are permanent"
+        },
+        {
+          "chunk_id": "data_retention_and_offboarding_policy.txt:p0:#0",
+          "source": "data_retention_and_offboarding_policy.txt",
+          "page": 0,
+          "score": -1.6881,
+          "preview": "DocMind Tenant Data Lifecycle & Offboarding Policy\nDocument ID: POL-DATA-RET-2026\n\nSection 1: Scope\nThis policy governs data handling upon corporate subscriptio"
+        },
+        {
+          "chunk_id": "infrastructure_pricing_and_costs.csv:p0:#0",
+          "source": "infrastructure_pricing_and_costs.csv",
+          "page": 0,
+          "score": -11.1098,
+          "preview": "[CSV Data | Rows 1-5 of 5]\nColumns: service_code | service_name | tier | unit | unit_cost_usd | billing_frequency | notes\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500"
+        },
+        {
+          "chunk_id": "compliance_and_data_privacy_manual.pdf:p19:#0",
+          "source": "compliance_and_data_privacy_manual.pdf",
+          "page": 19,
+          "score": -11.2597,
+          "preview": "CloudCorp Enterprise Compliance & Data Privacy Manual - Page 20 of 22\nSection 20: Regulatory Compliance & Security Controls Architecture\nAudit Logging & SIEM In"
+        },
+        {
+          "chunk_id": "docmind_technical_architecture.txt:p0:#0",
+          "source": "docmind_technical_architecture.txt",
+          "page": 0,
+          "score": -11.2606,
+          "preview": "DocMind Technical Architecture Specification\nDocument Version: 2.4.0\nLast Updated: 2026-08-15\n\n1. Overview\nDocMind is a high-performance, multi-tenant Retrieval"
+        },
+        {
+          "chunk_id": "performance_tuning_and_vector_caching.txt:p0:#0",
+          "source": "performance_tuning_and_vector_caching.txt",
+          "page": 0,
+          "score": -11.3382,
+          "preview": "4. SQLite Hash Caching\nChunk texts are SHA-256 hashed and stored in chunk_embeddings SQLite cache.\nRe-ingesting duplicate chunks bypasses embedding computation,"
+        }
+      ]
+    },
+    {
+      "id": 66,
+      "class": "multi_hop",
+      "passed": true,
+      "refusal_reason": null,
+      "question": "A customer cancelled their subscription 35 days ago and now asks to download their data via the API. What happens?",
+      "answer": "Based on the **DocMind Tenant Data Lifecycle & Offboarding Policy** (Source 1):\n\n*   **The customer is currently in the \"Archival Freezing\" period.**\n*   The 30-day export window has expired.\n*   From **Day 31 to Day 45** post-termination, tenant data is frozen in cold storage staging.\n*   **No user access or API retrieval is permitted** during this staging period.\n\nTherefore, the customer **cannot** download their data via the API at this time.",
+      "retrieved_chunk_ids": [
+        "data_retention_and_offboarding_policy.txt:p0:#0",
+        "quarterly_cloud_billing_summary_q3.csv:p0:#1",
+        "cybersecurity_incident_response_runbook.pdf:p0:#2",
+        "compliance_and_data_privacy_manual.pdf:p11:#3",
+        "enterprise_sla_and_billing_v2.pdf:p1:#4",
+        "cybersecurity_incident_response_runbook.pdf:p1:#5"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "data_retention_and_offboarding_policy.txt:p0:#0",
+          "source": "data_retention_and_offboarding_policy.txt",
+          "page": 0,
+          "score": -1.4494,
+          "preview": "DocMind Tenant Data Lifecycle & Offboarding Policy\nDocument ID: POL-DATA-RET-2026\n\nSection 1: Scope\nThis policy governs data handling upon corporate subscriptio"
+        },
+        {
+          "chunk_id": "quarterly_cloud_billing_summary_q3.csv:p0:#0",
+          "source": "quarterly_cloud_billing_summary_q3.csv",
+          "page": 0,
+          "score": -7.7065,
+          "preview": "[CSV Data | Rows 1-4 of 4]\nColumns: invoice_id | billing_period | customer_account | ssd_storage_gb | gpu_hours | api_calls_millions | total_billed_usd | paymen"
+        },
+        {
+          "chunk_id": "cybersecurity_incident_response_runbook.pdf:p0:#0",
+          "source": "cybersecurity_incident_response_runbook.pdf",
+          "page": 0,
+          "score": -7.8159,
+          "preview": "Cybersecurity Incident Response Runbook - Rev 3.1\n1. Incident Classification\nSecurity events include credential leaks, unauthorized API token usage, and anomalo"
+        },
+        {
+          "chunk_id": "compliance_and_data_privacy_manual.pdf:p11:#0",
+          "source": "compliance_and_data_privacy_manual.pdf",
+          "page": 11,
+          "score": -9.0134,
+          "preview": "CloudCorp Enterprise Compliance & Data Privacy Manual - Page 12 of 22\nSection 12: Regulatory Compliance & Security Controls Architecture\nData at Rest Encryption"
+        },
+        {
+          "chunk_id": "enterprise_sla_and_billing_v2.pdf:p1:#0",
+          "source": "enterprise_sla_and_billing_v2.pdf",
+          "page": 1,
+          "score": -9.1046,
+          "preview": "Incident Response Classifications - Page 2\nSeverity 1 (Critical Outage): Complete loss of service or vector indexing for all users.\nInitial human response targe"
+        },
+        {
+          "chunk_id": "cybersecurity_incident_response_runbook.pdf:p1:#0",
+          "source": "cybersecurity_incident_response_runbook.pdf",
+          "page": 1,
+          "score": -9.3236,
+          "preview": "Forensics, Evidence & Customer Notification - Page 2\n3. Evidence Preservation\nImpacted virtual instances must be immediately isolated at the VPC security group "
+        }
+      ]
+    },
+    {
+      "id": 67,
+      "class": "multi_hop",
+      "passed": true,
+      "refusal_reason": null,
+      "question": "A user tries to upload a 120 MB PDF file. What HTTP response does DocMind return?",
+      "answer": "- DocMind returns **HTTP 413 Payload Too Large**.\n- The maximum allowed upload size is **100 MB** (104,857,600 bytes), so a 120 MB file exceeds the limit and is rejected.",
+      "retrieved_chunk_ids": [
+        "docmind_technical_architecture.txt:p0:#0",
+        "dual_llm_gateway_and_failover_spec.pdf:p1:#1",
+        "api_rate_limits_and_quotas.docx:p0:#2",
+        "dual_llm_gateway_and_failover_spec.pdf:p0:#3",
+        "data_retention_and_offboarding_policy.txt:p0:#4",
+        "enterprise_sla_and_billing_v2.pdf:p0:#5"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "docmind_technical_architecture.txt:p0:#0",
+          "source": "docmind_technical_architecture.txt",
+          "page": 0,
+          "score": 1.1243,
+          "preview": "DocMind Technical Architecture Specification\nDocument Version: 2.4.0\nLast Updated: 2026-08-15\n\n1. Overview\nDocMind is a high-performance, multi-tenant Retrieval"
+        },
+        {
+          "chunk_id": "dual_llm_gateway_and_failover_spec.pdf:p1:#0",
+          "source": "dual_llm_gateway_and_failover_spec.pdf",
+          "page": 1,
+          "score": -0.9137,
+          "preview": "Gateway Routing & Circuit Breaking - Page 2\n3. Automatic Failover Mechanism\nWhen operating in 'auto' mode, DocMind transmits requests to Groq with a 2,500 ms co"
+        },
+        {
+          "chunk_id": "api_rate_limits_and_quotas.docx:p0:#0",
+          "source": "api_rate_limits_and_quotas.docx",
+          "page": 0,
+          "score": -5.1671,
+          "preview": "DocMind API Quotas and Rate Limiting Architecture\n\nTo protect system stability and prevent denial-of-service starvation, DocMind enforces strict token-bucket ra"
+        },
+        {
+          "chunk_id": "dual_llm_gateway_and_failover_spec.pdf:p0:#0",
+          "source": "dual_llm_gateway_and_failover_spec.pdf",
+          "page": 0,
+          "score": -6.2532,
+          "preview": "DocMind Dual LLM Gateway & Failover Specification\n1. Primary Cloud Provider\nThe primary cloud inference provider is the Groq Cloud API utilizing the model qwen/"
+        },
+        {
+          "chunk_id": "data_retention_and_offboarding_policy.txt:p0:#0",
+          "source": "data_retention_and_offboarding_policy.txt",
+          "page": 0,
+          "score": -6.9096,
+          "preview": "DocMind Tenant Data Lifecycle & Offboarding Policy\nDocument ID: POL-DATA-RET-2026\n\nSection 1: Scope\nThis policy governs data handling upon corporate subscriptio"
+        },
+        {
+          "chunk_id": "enterprise_sla_and_billing_v2.pdf:p0:#0",
+          "source": "enterprise_sla_and_billing_v2.pdf",
+          "page": 0,
+          "score": -7.484,
+          "preview": "DocMind Enterprise Service Level Agreement (SLA) - Page 1\n1. Monthly Availability Commitments\nDocMind guarantees a 99.99% monthly uptime SLA for Mission-Critica"
+        }
+      ]
+    },
+    {
+      "id": 68,
+      "class": "multi_hop",
+      "passed": true,
+      "refusal_reason": null,
+      "question": "A DevOps engineer wants to buy a $350 ergonomic chair and attend a $2,000 conference in the same year. Are both covered?",
+      "answer": "Based on the provided documents, here is the breakdown:\n\n*   **$2,000 Conference:** **Yes, this is covered.**\n    *   According to `engineering_education_and_conference_stipends.txt`, Technical Engineering Staff (which includes DevOps) are eligible for an annual stipend of **$2,500**.\n    *   Eligible expenses explicitly include \"technical conference tickets.\"\n    *   Since $2,000 is less than the $2,500 limit, it is covered.\n\n*   **$350 Ergonomic Chair:** **No, this is not covered by the professional development stipend.**\n    *   The $2,500 stipend covers \"technical conference tickets, cloud certification exams... and professional book purchases.\" It does **not** list office furniture or ergonomic equipment as eligible expenses.\n    *   While `remote_work_allowances_and_expenses.csv` lists an \"Ergonomic & Wellness Benefit\" of $300 annually for all employees, this amount is insufficient to cover the $350 chair.\n    *   The one-time $1,500 remote home office stipend (from `cloudcorp_employee_handbook.docx` and `remote_work_allowances_and_expenses.csv`) is only for **newly hired** employees and must be used within the first 60 days. If the engineer is not a new hire, this does not apply. If they are a new hire, they could potentially use this fund, but the question implies general annual coverage.\n\n**Conclusion:**\nThe **conference** is covered by the professional development stipend. The **ergonomic chair** is **not** covered by the professional development stipend. It might be partially covered by the annual $300 ergonomic allowance (leaving a $50 gap) or the one-time $1,500 remote setup stipend if the employee is newly hired, but it is not fully covered by the standard annual benefits listed for existing staff.",
+      "retrieved_chunk_ids": [
+        "engineering_education_and_conference_stipends.txt:p0:#0",
+        "cloudcorp_employee_handbook.docx:p0:#1",
+        "remote_work_allowances_and_expenses.csv:p0:#2",
+        "api_rate_limits_and_quotas.docx:p0:#3",
+        "compliance_and_data_privacy_manual.pdf:p16:#4",
+        "compliance_and_data_privacy_manual.pdf:p18:#5"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "engineering_education_and_conference_stipends.txt:p0:#0",
+          "source": "engineering_education_and_conference_stipends.txt",
+          "page": 0,
+          "score": -3.9168,
+          "preview": "CloudCorp Employee Continuous Learning & Conference Stipend Policy\n\nSection 1: Annual Professional Development Budget\nAll full-time employees are eligible for a"
+        },
+        {
+          "chunk_id": "cloudcorp_employee_handbook.docx:p0:#0",
+          "source": "cloudcorp_employee_handbook.docx",
+          "page": 0,
+          "score": -9.4246,
+          "preview": "CloudCorp Enterprise Employee Operations & Benefits Handbook\n\nSection 1: General Working Hours\n\nStandard core working hours for full-time employees are 09:00 to"
+        },
+        {
+          "chunk_id": "remote_work_allowances_and_expenses.csv:p0:#0",
+          "source": "remote_work_allowances_and_expenses.csv",
+          "page": 0,
+          "score": -10.1603,
+          "preview": "[CSV Data | Rows 1-4 of 4]\nColumns: allowance_id | benefit_category | type | frequency | amount_usd | eligibility | taxable\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500"
+        },
+        {
+          "chunk_id": "api_rate_limits_and_quotas.docx:p0:#0",
+          "source": "api_rate_limits_and_quotas.docx",
+          "page": 0,
+          "score": -11.1544,
+          "preview": "DocMind API Quotas and Rate Limiting Architecture\n\nTo protect system stability and prevent denial-of-service starvation, DocMind enforces strict token-bucket ra"
+        },
+        {
+          "chunk_id": "compliance_and_data_privacy_manual.pdf:p16:#0",
+          "source": "compliance_and_data_privacy_manual.pdf",
+          "page": 16,
+          "score": -11.1825,
+          "preview": "CloudCorp Enterprise Compliance & Data Privacy Manual - Page 17 of 22\nSection 17: Regulatory Compliance & Security Controls Architecture\nDetailed implementation"
+        },
+        {
+          "chunk_id": "compliance_and_data_privacy_manual.pdf:p18:#0",
+          "source": "compliance_and_data_privacy_manual.pdf",
+          "page": 18,
+          "score": -11.188,
+          "preview": "CloudCorp Enterprise Compliance & Data Privacy Manual - Page 19 of 22\nSection 19: Regulatory Compliance & Security Controls Architecture\nDetailed implementation"
+        }
+      ]
+    },
+    {
+      "id": 69,
+      "class": "multi_hop",
+      "passed": true,
+      "refusal_reason": null,
+      "question": "An on-call engineer works remotely and expenses $75/month for internet and $50/month for mobile phone. What is their combined annual subsidy?",
+      "answer": "Based on the provided documents, the combined annual subsidy for an on-call engineer working remotely is **$1,500**.\n\nHere is the breakdown:\n*   **High-Speed Internet Subsidy:** The document lists a monthly subsidy of $75/month (BEN-NET-02). Annual total: $75 \u00d7 12 = **$900**.\n*   **Mobile Phone Reimbursement:** The document lists a monthly subsidy of $50/month (BEN-PHN-04). Annual total: $50 \u00d7 12 = **$600**.\n\n**Total:** $900 + $600 = **$1,500**",
+      "retrieved_chunk_ids": [
+        "remote_work_allowances_and_expenses.csv:p0:#0",
+        "cloudcorp_employee_handbook.docx:p0:#1",
+        "engineering_education_and_conference_stipends.txt:p0:#2",
+        "customer_support_tiers_and_escalations.docx:p0:#3",
+        "docmind_technical_architecture.txt:p0:#4",
+        "compliance_and_data_privacy_manual.pdf:p8:#5"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "remote_work_allowances_and_expenses.csv:p0:#0",
+          "source": "remote_work_allowances_and_expenses.csv",
+          "page": 0,
+          "score": -2.4843,
+          "preview": "[CSV Data | Rows 1-4 of 4]\nColumns: allowance_id | benefit_category | type | frequency | amount_usd | eligibility | taxable\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500"
+        },
+        {
+          "chunk_id": "cloudcorp_employee_handbook.docx:p0:#0",
+          "source": "cloudcorp_employee_handbook.docx",
+          "page": 0,
+          "score": -5.798,
+          "preview": "CloudCorp Enterprise Employee Operations & Benefits Handbook\n\nSection 1: General Working Hours\n\nStandard core working hours for full-time employees are 09:00 to"
+        },
+        {
+          "chunk_id": "engineering_education_and_conference_stipends.txt:p0:#0",
+          "source": "engineering_education_and_conference_stipends.txt",
+          "page": 0,
+          "score": -7.6731,
+          "preview": "CloudCorp Employee Continuous Learning & Conference Stipend Policy\n\nSection 1: Annual Professional Development Budget\nAll full-time employees are eligible for a"
+        },
+        {
+          "chunk_id": "customer_support_tiers_and_escalations.docx:p0:#0",
+          "source": "customer_support_tiers_and_escalations.docx",
+          "page": 0,
+          "score": -9.3805,
+          "preview": "Customer Support Tiers, Channels & Escalation Protocols\n\nSupport Communication Channels\n\n1. Severity 1 (Critical Outages): Dedicated emergency phone bridge, aut"
+        },
+        {
+          "chunk_id": "docmind_technical_architecture.txt:p0:#0",
+          "source": "docmind_technical_architecture.txt",
+          "page": 0,
+          "score": -9.9122,
+          "preview": "3. Authentication & Cryptography\nUser passwords are encrypted using bcrypt with an adaptive salt work factor of 12 ($2b$12).\nSession security uses JSON Web Toke"
+        },
+        {
+          "chunk_id": "compliance_and_data_privacy_manual.pdf:p8:#0",
+          "source": "compliance_and_data_privacy_manual.pdf",
+          "page": 8,
+          "score": -10.0394,
+          "preview": "CloudCorp Enterprise Compliance & Data Privacy Manual - Page 9 of 22\nSection 9: Regulatory Compliance & Security Controls Architecture\nDetailed implementation s"
+        }
+      ]
+    },
+    {
+      "id": 70,
+      "class": "multi_hop",
+      "passed": true,
+      "refusal_reason": null,
+      "question": "A customer terminated their contract 15 days ago and wants to export their FAISS index. Can they?",
+      "answer": "Yes, they can.\n\n*   **Export Window:** The policy grants departing enterprise customers **30 calendar days** following contract termination to export all indexed documents, vector embeddings, and conversation histories via the automated export API.\n*   **Current Status:** Since the contract was terminated 15 days ago, the customer is still within the 30-day export window.\n*   **Restrictions:** Data is only frozen in cold storage staging (with no API retrieval permitted) starting on Day 31.",
+      "retrieved_chunk_ids": [
+        "data_retention_and_offboarding_policy.txt:p0:#0",
+        "data_retention_and_offboarding_policy.txt:p0:#1",
+        "infrastructure_pricing_and_costs.csv:p0:#2",
+        "enterprise_sla_and_billing_v2.pdf:p1:#3",
+        "compliance_and_data_privacy_manual.pdf:p11:#4",
+        "cybersecurity_incident_response_runbook.pdf:p1:#5"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "data_retention_and_offboarding_policy.txt:p0:#0",
+          "source": "data_retention_and_offboarding_policy.txt",
+          "page": 0,
+          "score": -0.5219,
+          "preview": "DocMind Tenant Data Lifecycle & Offboarding Policy\nDocument ID: POL-DATA-RET-2026\n\nSection 1: Scope\nThis policy governs data handling upon corporate subscriptio"
+        },
+        {
+          "chunk_id": "data_retention_and_offboarding_policy.txt:p0:#0",
+          "source": "data_retention_and_offboarding_policy.txt",
+          "page": 0,
+          "score": -6.0533,
+          "preview": "Section 4: Final Cryptographic Sanitization\nOn Day 46 post-termination, all persistent storage volumes, FAISS indices, SQLite records, and backups are permanent"
+        },
+        {
+          "chunk_id": "infrastructure_pricing_and_costs.csv:p0:#0",
+          "source": "infrastructure_pricing_and_costs.csv",
+          "page": 0,
+          "score": -10.8467,
+          "preview": "[CSV Data | Rows 1-5 of 5]\nColumns: service_code | service_name | tier | unit | unit_cost_usd | billing_frequency | notes\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500"
+        },
+        {
+          "chunk_id": "enterprise_sla_and_billing_v2.pdf:p1:#0",
+          "source": "enterprise_sla_and_billing_v2.pdf",
+          "page": 1,
+          "score": -10.9879,
+          "preview": "Incident Response Classifications - Page 2\nSeverity 1 (Critical Outage): Complete loss of service or vector indexing for all users.\nInitial human response targe"
+        },
+        {
+          "chunk_id": "compliance_and_data_privacy_manual.pdf:p11:#0",
+          "source": "compliance_and_data_privacy_manual.pdf",
+          "page": 11,
+          "score": -11.0731,
+          "preview": "CloudCorp Enterprise Compliance & Data Privacy Manual - Page 12 of 22\nSection 12: Regulatory Compliance & Security Controls Architecture\nData at Rest Encryption"
+        },
+        {
+          "chunk_id": "cybersecurity_incident_response_runbook.pdf:p1:#0",
+          "source": "cybersecurity_incident_response_runbook.pdf",
+          "page": 1,
+          "score": -11.275,
+          "preview": "Forensics, Evidence & Customer Notification - Page 2\n3. Evidence Preservation\nImpacted virtual instances must be immediately isolated at the VPC security group "
+        }
+      ]
+    },
+    {
+      "id": 71,
+      "class": "threshold",
+      "passed": true,
+      "refusal_reason": null,
+      "question": "Can a user upload a 105 MB .docx file into DocMind?",
+      "answer": "No, a user cannot upload a 105 MB .docx file into DocMind.\n\n*   **Size Limit:** The maximum allowed document upload size is strictly defined as **100 MB** (104,857,600 bytes).\n*   **Rejection:** Files exceeding this limit are rejected with an **HTTP 413 Payload Too Large** error.\n*   **File Type:** While `.docx` is a supported file type, the file size exceeds the maximum allowed limit.",
+      "retrieved_chunk_ids": [
+        "docmind_technical_architecture.txt:p0:#0",
+        "dual_llm_gateway_and_failover_spec.pdf:p1:#1",
+        "dual_llm_gateway_and_failover_spec.pdf:p0:#2",
+        "data_retention_and_offboarding_policy.txt:p0:#3",
+        "api_rate_limits_and_quotas.docx:p0:#4",
+        "enterprise_sla_and_billing_v2.pdf:p0:#5"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "docmind_technical_architecture.txt:p0:#0",
+          "source": "docmind_technical_architecture.txt",
+          "page": 0,
+          "score": 3.9745,
+          "preview": "DocMind Technical Architecture Specification\nDocument Version: 2.4.0\nLast Updated: 2026-08-15\n\n1. Overview\nDocMind is a high-performance, multi-tenant Retrieval"
+        },
+        {
+          "chunk_id": "dual_llm_gateway_and_failover_spec.pdf:p1:#0",
+          "source": "dual_llm_gateway_and_failover_spec.pdf",
+          "page": 1,
+          "score": -3.8916,
+          "preview": "Gateway Routing & Circuit Breaking - Page 2\n3. Automatic Failover Mechanism\nWhen operating in 'auto' mode, DocMind transmits requests to Groq with a 2,500 ms co"
+        },
+        {
+          "chunk_id": "dual_llm_gateway_and_failover_spec.pdf:p0:#0",
+          "source": "dual_llm_gateway_and_failover_spec.pdf",
+          "page": 0,
+          "score": -5.6667,
+          "preview": "DocMind Dual LLM Gateway & Failover Specification\n1. Primary Cloud Provider\nThe primary cloud inference provider is the Groq Cloud API utilizing the model qwen/"
+        },
+        {
+          "chunk_id": "data_retention_and_offboarding_policy.txt:p0:#0",
+          "source": "data_retention_and_offboarding_policy.txt",
+          "page": 0,
+          "score": -5.6916,
+          "preview": "DocMind Tenant Data Lifecycle & Offboarding Policy\nDocument ID: POL-DATA-RET-2026\n\nSection 1: Scope\nThis policy governs data handling upon corporate subscriptio"
+        },
+        {
+          "chunk_id": "api_rate_limits_and_quotas.docx:p0:#0",
+          "source": "api_rate_limits_and_quotas.docx",
+          "page": 0,
+          "score": -5.7298,
+          "preview": "DocMind API Quotas and Rate Limiting Architecture\n\nTo protect system stability and prevent denial-of-service starvation, DocMind enforces strict token-bucket ra"
+        },
+        {
+          "chunk_id": "enterprise_sla_and_billing_v2.pdf:p0:#0",
+          "source": "enterprise_sla_and_billing_v2.pdf",
+          "page": 0,
+          "score": -6.1946,
+          "preview": "DocMind Enterprise Service Level Agreement (SLA) - Page 1\n1. Monthly Availability Commitments\nDocMind guarantees a 99.99% monthly uptime SLA for Mission-Critica"
+        }
+      ]
+    },
+    {
+      "id": 72,
+      "class": "threshold",
+      "passed": true,
+      "refusal_reason": null,
+      "question": "Is a JWT authentication token still valid 25 hours after it was issued?",
+      "answer": "3. Authentication & Cryptography\nUser passwords are encrypted using bcrypt with an adaptive salt work factor of 12 ($2b$12).\nSession security uses JSON Web Tokens (JWT) signed with HMAC-SHA256.\nAuthentication tokens remain valid for 1440 minutes (24 hours) via ACCESS_TOKEN_EXPIRE_MINUTES before expiration.\nAll user data is isolated into per-user directories under vectorstore/{username}/. Cybersecurity Incident Response Runbook - Rev 3.1\n1. Incident Classification\nSecurity events include credential leaks, unauthorized API token usage, and anomalous data extraction.\n2. Mandatory Escalation Timelines\nAny employee or contractor discovering a suspected credential leak, exposed token, or potential intrusion\nmust report the incident to security-incident@cloudcorp.com within 1 hour of discovery. CloudCorp Enterprise Compliance & Data Privacy Manual - Page 20 of 22\nSection 20: Regulatory Compliance & Security Controls Architecture\nAudit Logging & SIEM Integration:\nEvery retrieval query, document ingestion, and authentication attempt is logged with UTC timestamps and client \nLogs are retained for 365 days in immutable write-once-read-many (WORM) storage. Forensics, Evidence & Customer Notification - Page 2\n3. Evidence Preservation\nImpacted virtual instances must be immediately isolated at the VPC security group level.\nDo NOT reboot compromised instances. Memory state and persistent logs must be cryptographically hashed.\n4. Enterprise Client Notification Mandate\nIf confirmed customer data or metadata has been impacted, the Legal and Compliance team\nmust formally notify affected enterprise clients within 72 hours of incident confirmation. Section 4: Final Cryptographic Sanitization\nOn Day 46 post-termination, all persistent storage volumes, FAISS indices, SQLite records, and backups are permanently purged.\nMedia sanitization adheres strictly to NIST SP 800-88 Rev 1 Guidelines for Media Sanitization using Cryptographic Erase (CE) and physical block overwriting. Gateway Routing & Circuit Breaking - Page 2\n3. Automatic Failover Mechanism\nWhen operating in 'auto' mode, DocMind transmits requests to Groq with a 2,500 ms connection timeout.\nIf Groq returns HTTP 429 (Rate Limit Exceeded), HTTP 5xx, or AuthenticationError, the gateway automatically fa\nFailover occurs transparently without returning errors to the user.",
+      "retrieved_chunk_ids": [
+        "docmind_technical_architecture.txt:p0:#0",
+        "cybersecurity_incident_response_runbook.pdf:p0:#1",
+        "compliance_and_data_privacy_manual.pdf:p19:#2",
+        "cybersecurity_incident_response_runbook.pdf:p1:#3",
+        "data_retention_and_offboarding_policy.txt:p0:#4",
+        "dual_llm_gateway_and_failover_spec.pdf:p1:#5"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "docmind_technical_architecture.txt:p0:#0",
+          "source": "docmind_technical_architecture.txt",
+          "page": 0,
+          "score": 5.9485,
+          "preview": "3. Authentication & Cryptography\nUser passwords are encrypted using bcrypt with an adaptive salt work factor of 12 ($2b$12).\nSession security uses JSON Web Toke"
+        },
+        {
+          "chunk_id": "cybersecurity_incident_response_runbook.pdf:p0:#0",
+          "source": "cybersecurity_incident_response_runbook.pdf",
+          "page": 0,
+          "score": -9.239,
+          "preview": "Cybersecurity Incident Response Runbook - Rev 3.1\n1. Incident Classification\nSecurity events include credential leaks, unauthorized API token usage, and anomalo"
+        },
+        {
+          "chunk_id": "compliance_and_data_privacy_manual.pdf:p19:#0",
+          "source": "compliance_and_data_privacy_manual.pdf",
+          "page": 19,
+          "score": -9.6712,
+          "preview": "CloudCorp Enterprise Compliance & Data Privacy Manual - Page 20 of 22\nSection 20: Regulatory Compliance & Security Controls Architecture\nAudit Logging & SIEM In"
+        },
+        {
+          "chunk_id": "cybersecurity_incident_response_runbook.pdf:p1:#0",
+          "source": "cybersecurity_incident_response_runbook.pdf",
+          "page": 1,
+          "score": -9.9635,
+          "preview": "Forensics, Evidence & Customer Notification - Page 2\n3. Evidence Preservation\nImpacted virtual instances must be immediately isolated at the VPC security group "
+        },
+        {
+          "chunk_id": "data_retention_and_offboarding_policy.txt:p0:#0",
+          "source": "data_retention_and_offboarding_policy.txt",
+          "page": 0,
+          "score": -10.7801,
+          "preview": "Section 4: Final Cryptographic Sanitization\nOn Day 46 post-termination, all persistent storage volumes, FAISS indices, SQLite records, and backups are permanent"
+        },
+        {
+          "chunk_id": "dual_llm_gateway_and_failover_spec.pdf:p1:#0",
+          "source": "dual_llm_gateway_and_failover_spec.pdf",
+          "page": 1,
+          "score": -10.8363,
+          "preview": "Gateway Routing & Circuit Breaking - Page 2\n3. Automatic Failover Mechanism\nWhen operating in 'auto' mode, DocMind transmits requests to Groq with a 2,500 ms co"
+        }
+      ]
+    },
+    {
+      "id": 73,
+      "class": "threshold",
+      "passed": true,
+      "refusal_reason": null,
+      "question": "If a tenant transfers 80 GB of public network egress in a billing cycle, do they pay egress fees?",
+      "answer": "[CSV Data | Rows 1-5 of 5]\nColumns: service_code | service_name | tier | unit | unit_cost_usd | billing_frequency | notes\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\nRow 1: service_code: STOR-SSD-01 | service_name: High-Performance SSD Vector Storage | tier: Tier 1 | unit: GB | unit_cost_usd: 0.25 | billing_frequency: Monthly | notes: Sub-5ms FAISS read latency\nRow 2: service_code: STOR-COLD-02 | service_name: Standard Cold Archival Storage | tier: Tier 2 | unit: GB | unit_cost_usd: 0.04 | billing_frequency: Monthly | notes: Infrequent document snapshots\nRow 3: service_code: COMP-GPU-01 | service_name: Dedicated GPU Re-ranker Worker | tier: Dedicated | unit: Hour | unit_cost_usd: 3.5 | billing_frequency: Hourly | notes: NVIDIA A10G 24GB VRAM instance\nRow 4: service_code: COMP-CPU-01 | service_name: Standard Shared CPU Worker | tier: Standard | unit: Hour | unit_cost_usd: 0.45 | billing_frequency: Hourly | notes: 4 vCPU 16GB RAM container\nRow 5: service_code: NET-EGR-01 | service_name: Public Network Egress | tier: Standard | unit: GB | unit_cost_usd: 0.08 | billing_frequency: Monthly | notes: First 100GB free per billing cycle [CSV Data | Rows 1-4 of 4]\nColumns: invoice_id | billing_period | customer_account | ssd_storage_gb | gpu_hours | api_calls_millions | total_billed_usd | payment_status\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\nRow 1: invoice_id: INV-2026-Q3-001 | billing_period: 2026-Q3 | customer_account: Acme Enterprise Corp | ssd_storage_gb: 500 | gpu_hours: 160.0 | api_calls_millions: 12.4 | total_billed_usd: 685.0 | payment_status: Paid\nRow 2: invoice_id: INV-2026-Q3-002 | billing_period: 2026-Q3 | customer_account: Global Logistics Ltd | ssd_storage_gb: 1200 | gpu_hours: 420.0 | api_calls_millions: 38.9 | total_billed_usd: 1770.0 | payment_status: Paid\nRow 3: invoice_id: INV-2026-Q3-003 | billing_period: 2026-Q3 | customer_account: Apex Financial Partners | ssd_storage_gb: 350 | gpu_hours: 80.0 | api_calls_millions: 6.2 | total_billed_usd: 367.5 | payment_status: Paid\nRow 4: invoice_id: INV-2026-Q3-004 | billing_period: 2026-Q3 | customer_account: Starlight Healthcare | ssd_storage_gb: 2400 | gpu_hours: 850.0 | api_calls_millions: 75.1 | total_billed_usd: 3575.0 | payment_status: Pending DocMind Enterprise Service Level Agreement (SLA) - Page 1\n1. Monthly Availability Commitments\nDocMind guarantees a 99.99% monthly uptime SLA for Mission-Critical Enterprise Tier accounts.\nBusiness Standard Tier accounts receive a 99.5% monthly availability commitment.\n2. Service Credits for Outages\nIf monthly uptime falls between 99.0% and 99.9%, customers receive a 10% monthly service credit.\nIf monthly uptime falls below 99.0%, customers receive a 25% monthly service credit.\nCredits are applied against the subsequent billing cycle. DocMind Tenant Data Lifecycle & Offboarding Policy\nDocument ID: POL-DATA-RET-2026\n\nSection 1: Scope\nThis policy governs data handling upon corporate subscription termination or contract expiration.\n\nSection 2: Customer Export Window\nDeparting enterprise customers have 30 calendar days following contract termination to export all indexed documents, vector embeddings, and conversation histories via the automated export API.\n\nSection 3: Archival Freezing\nFrom Day 31 to Day 45 post-termination, tenant data is frozen in cold storage staging.\nNo user access or API retrieval is permitted during this staging period. CloudCorp Enterprise Compliance & Data Privacy Manual - Page 5 of 22\nSection 5: Regulatory Compliance & Security Controls Architecture\nSOC 2 Type II Common Criteria CC6.1:\nLogical access to vector database indices is restricted to authenticated tenant sessions.\nCross-tenant queries are blocked cryptographically at the vector partition level. CloudCorp Enterprise Compliance & Data Privacy Manual - Page 1 of 22\nSection 1: Regulatory Compliance & Security Controls Architecture\nThis document establishes enterprise compliance across GDPR, HIPAA, SOC 2 Type II, and ISO 27001.\nAll cloud workloads must enforce strict tenant isolation, role-based access control (RBAC), and encryption.",
+      "retrieved_chunk_ids": [
+        "infrastructure_pricing_and_costs.csv:p0:#0",
+        "quarterly_cloud_billing_summary_q3.csv:p0:#1",
+        "enterprise_sla_and_billing_v2.pdf:p0:#2",
+        "data_retention_and_offboarding_policy.txt:p0:#3",
+        "compliance_and_data_privacy_manual.pdf:p4:#4",
+        "compliance_and_data_privacy_manual.pdf:p0:#5"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "infrastructure_pricing_and_costs.csv:p0:#0",
+          "source": "infrastructure_pricing_and_costs.csv",
+          "page": 0,
+          "score": -6.5009,
+          "preview": "[CSV Data | Rows 1-5 of 5]\nColumns: service_code | service_name | tier | unit | unit_cost_usd | billing_frequency | notes\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500"
+        },
+        {
+          "chunk_id": "quarterly_cloud_billing_summary_q3.csv:p0:#0",
+          "source": "quarterly_cloud_billing_summary_q3.csv",
+          "page": 0,
+          "score": -8.9979,
+          "preview": "[CSV Data | Rows 1-4 of 4]\nColumns: invoice_id | billing_period | customer_account | ssd_storage_gb | gpu_hours | api_calls_millions | total_billed_usd | paymen"
+        },
+        {
+          "chunk_id": "enterprise_sla_and_billing_v2.pdf:p0:#0",
+          "source": "enterprise_sla_and_billing_v2.pdf",
+          "page": 0,
+          "score": -10.7701,
+          "preview": "DocMind Enterprise Service Level Agreement (SLA) - Page 1\n1. Monthly Availability Commitments\nDocMind guarantees a 99.99% monthly uptime SLA for Mission-Critica"
+        },
+        {
+          "chunk_id": "data_retention_and_offboarding_policy.txt:p0:#0",
+          "source": "data_retention_and_offboarding_policy.txt",
+          "page": 0,
+          "score": -10.7932,
+          "preview": "DocMind Tenant Data Lifecycle & Offboarding Policy\nDocument ID: POL-DATA-RET-2026\n\nSection 1: Scope\nThis policy governs data handling upon corporate subscriptio"
+        },
+        {
+          "chunk_id": "compliance_and_data_privacy_manual.pdf:p4:#0",
+          "source": "compliance_and_data_privacy_manual.pdf",
+          "page": 4,
+          "score": -11.0456,
+          "preview": "CloudCorp Enterprise Compliance & Data Privacy Manual - Page 5 of 22\nSection 5: Regulatory Compliance & Security Controls Architecture\nSOC 2 Type II Common Crit"
+        },
+        {
+          "chunk_id": "compliance_and_data_privacy_manual.pdf:p0:#0",
+          "source": "compliance_and_data_privacy_manual.pdf",
+          "page": 0,
+          "score": -11.1477,
+          "preview": "CloudCorp Enterprise Compliance & Data Privacy Manual - Page 1 of 22\nSection 1: Regulatory Compliance & Security Controls Architecture\nThis document establishes"
+        }
+      ]
+    },
+    {
+      "id": 74,
+      "class": "threshold",
+      "passed": true,
+      "refusal_reason": null,
+      "question": "Can a marketing employee expense $1,500 for functional training workshops in a single calendar year?",
+      "answer": "CloudCorp Employee Continuous Learning & Conference Stipend Policy\n\nSection 1: Annual Professional Development Budget\nAll full-time employees are eligible for an annual professional development and continuous education stipend.\n- Technical Engineering Staff (Software, ML, DevOps, QA): $2,500 per calendar year. Eligible expenses include technical conference tickets, cloud certification exams (AWS, GCP, Azure), and professional book purchases.\n- Sales, Marketing, and Operations Staff: $1,000 per calendar year for relevant functional training and workshops. CloudCorp Enterprise Employee Operations & Benefits Handbook\n\nSection 1: General Working Hours\n\nStandard core working hours for full-time employees are 09:00 to 17:00 local time, Monday through Friday.\n\nSection 4: Remote Work & Equipment Stipend\n\nAll newly hired full-time telecommuting employees receive a one-time remote home office stipend of $1,500. This fund must be utilized within the first 60 days of employment for desk equipment, ergonomic seating, monitors, and peripherals.\n\nSection 5: Paid Time Off & Parental Leave\n\nFull-time employees accrue 25 days of annual paid vacation (PTO) per calendar year, accrued at a rate of 2.08 days per completed month. Primary caregivers receive 16 weeks of 100% paid parental leave following the birth, adoption, or foster placement of a child. Secondary caregivers are entitled to 6 weeks of 100% paid parental leave.\n\nSection 6: Health Insurance Plan Options\n\nTier A (Comprehensive Gold): Individual annual deductible of $500, family deductible of $1,000. Maximum annual out-of-pocket is $2,500 per individual. Employer contributes $1,000 annually to Health Savings Account (HSA).\n\nTier B (Standard Silver): Individual annual deductible of $1,500, family deductible of $3,000. Maximum annual out-of-pocket is $4,500 per individual. Employer contributes $500 annually to HSA. CloudCorp Annual PTO Accrual & Rollover Policy\n1. Annual Accrual Rate\nFull-time employees accrue 25 days of paid annual vacation (PTO) each calendar year.\n2. Year-End Rollover Limitations\nUnused PTO balances may be rolled over into the subsequent calendar year subject to strict tenure caps:\n- Employees with under 3 years of continuous tenure: Maximum rollover of 5 unused PTO days.\n- Employees with 3 or more years of continuous tenure: Maximum rollover of 10 unused PTO days.\nAny unused PTO in excess of the tenure rollover limit is forfeited on December 31 at 23:59 UTC. [CSV Data | Rows 1-4 of 4]\nColumns: allowance_id | benefit_category | type | frequency | amount_usd | eligibility | taxable\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\nRow 1: allowance_id: BEN-WFH-01 | benefit_category: Home Workstation Setup | type: One-Time Stipend | frequency: Once upon hire | amount_usd: 1500.0 | eligibility: Full-Time Remote | taxable: No\nRow 2: allowance_id: BEN-NET-02 | benefit_category: High-Speed Internet Subsidy | type: Monthly Subsidy | frequency: Monthly ($75/mo) | amount_usd: 900.0 | eligibility: All Remote Staff | taxable: No\nRow 3: allowance_id: BEN-ERG-03 | benefit_category: Ergonomic & Wellness Benefit | type: Annual Allowance | frequency: Annual | amount_usd: 300.0 | eligibility: All Employees | taxable: No\nRow 4: allowance_id: BEN-PHN-04 | benefit_category: Mobile Phone Reimbursement | type: Monthly Subsidy | frequency: Monthly ($50/mo) | amount_usd: 600.0 | eligibility: On-Call Engineers | taxable: No Incident Response Classifications - Page 2\nSeverity 1 (Critical Outage): Complete loss of service or vector indexing for all users.\nInitial human response target: 15 minutes. Updates every 30 minutes.\nSeverity 2 (Major Degradation): Core API functional but experiencing elevated latency or degraded retrieval.\nInitial human response target: 2 hours. Updates every 2 hours.\nSeverity 3 (Minor Defect): Administrative UI defect or non-critical formatting bug.\nInitial response target: 1 business day.",
+      "retrieved_chunk_ids": [
+        "engineering_education_and_conference_stipends.txt:p0:#0",
+        "cloudcorp_employee_handbook.docx:p0:#1",
+        "cloudcorp_employee_handbook.docx:p0:#2",
+        "cloudcorp_pto_and_leave_rollover_policy.pdf:p0:#3",
+        "remote_work_allowances_and_expenses.csv:p0:#4",
+        "enterprise_sla_and_billing_v2.pdf:p1:#5"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "engineering_education_and_conference_stipends.txt:p0:#0",
+          "source": "engineering_education_and_conference_stipends.txt",
+          "page": 0,
+          "score": 4.5694,
+          "preview": "CloudCorp Employee Continuous Learning & Conference Stipend Policy\n\nSection 1: Annual Professional Development Budget\nAll full-time employees are eligible for a"
+        },
+        {
+          "chunk_id": "cloudcorp_employee_handbook.docx:p0:#0",
+          "source": "cloudcorp_employee_handbook.docx",
+          "page": 0,
+          "score": -6.4977,
+          "preview": "CloudCorp Enterprise Employee Operations & Benefits Handbook\n\nSection 1: General Working Hours\n\nStandard core working hours for full-time employees are 09:00 to"
+        },
+        {
+          "chunk_id": "cloudcorp_employee_handbook.docx:p0:#0",
+          "source": "cloudcorp_employee_handbook.docx",
+          "page": 0,
+          "score": -10.3553,
+          "preview": "Primary caregivers receive 16 weeks of 100% paid parental leave following the birth, adoption, or foster placement of a child. Secondary caregivers are entitled"
+        },
+        {
+          "chunk_id": "cloudcorp_pto_and_leave_rollover_policy.pdf:p0:#0",
+          "source": "cloudcorp_pto_and_leave_rollover_policy.pdf",
+          "page": 0,
+          "score": -10.6386,
+          "preview": "CloudCorp Annual PTO Accrual & Rollover Policy\n1. Annual Accrual Rate\nFull-time employees accrue 25 days of paid annual vacation (PTO) each calendar year.\n2. Ye"
+        },
+        {
+          "chunk_id": "remote_work_allowances_and_expenses.csv:p0:#0",
+          "source": "remote_work_allowances_and_expenses.csv",
+          "page": 0,
+          "score": -10.8741,
+          "preview": "[CSV Data | Rows 1-4 of 4]\nColumns: allowance_id | benefit_category | type | frequency | amount_usd | eligibility | taxable\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500"
+        },
+        {
+          "chunk_id": "enterprise_sla_and_billing_v2.pdf:p1:#0",
+          "source": "enterprise_sla_and_billing_v2.pdf",
+          "page": 1,
+          "score": -11.2792,
+          "preview": "Incident Response Classifications - Page 2\nSeverity 1 (Critical Outage): Complete loss of service or vector indexing for all users.\nInitial human response targe"
+        }
+      ]
+    },
+    {
+      "id": 75,
+      "class": "threshold",
+      "passed": true,
+      "refusal_reason": null,
+      "question": "Is a customer allowed to retrieve documents via API on Day 40 after contract termination?",
+      "answer": "DocMind Tenant Data Lifecycle & Offboarding Policy\nDocument ID: POL-DATA-RET-2026\n\nSection 1: Scope\nThis policy governs data handling upon corporate subscription termination or contract expiration.\n\nSection 2: Customer Export Window\nDeparting enterprise customers have 30 calendar days following contract termination to export all indexed documents, vector embeddings, and conversation histories via the automated export API.\n\nSection 3: Archival Freezing\nFrom Day 31 to Day 45 post-termination, tenant data is frozen in cold storage staging.\nNo user access or API retrieval is permitted during this staging period. Section 4: Final Cryptographic Sanitization\nOn Day 46 post-termination, all persistent storage volumes, FAISS indices, SQLite records, and backups are permanently purged.\nMedia sanitization adheres strictly to NIST SP 800-88 Rev 1 Guidelines for Media Sanitization using Cryptographic Erase (CE) and physical block overwriting. Cybersecurity Incident Response Runbook - Rev 3.1\n1. Incident Classification\nSecurity events include credential leaks, unauthorized API token usage, and anomalous data extraction.\n2. Mandatory Escalation Timelines\nAny employee or contractor discovering a suspected credential leak, exposed token, or potential intrusion\nmust report the incident to security-incident@cloudcorp.com within 1 hour of discovery. CloudCorp Enterprise Compliance & Data Privacy Manual - Page 12 of 22\nSection 12: Regulatory Compliance & Security Controls Architecture\nData at Rest Encryption Controls:\nAll customer documents, raw text blocks, and vector index files are encrypted using AES-256.\nKey management is rotated every 90 days via automated cloud KMS. CloudCorp Enterprise Compliance & Data Privacy Manual - Page 20 of 22\nSection 20: Regulatory Compliance & Security Controls Architecture\nAudit Logging & SIEM Integration:\nEvery retrieval query, document ingestion, and authentication attempt is logged with UTC timestamps and client \nLogs are retained for 365 days in immutable write-once-read-many (WORM) storage. Forensics, Evidence & Customer Notification - Page 2\n3. Evidence Preservation\nImpacted virtual instances must be immediately isolated at the VPC security group level.\nDo NOT reboot compromised instances. Memory state and persistent logs must be cryptographically hashed.\n4. Enterprise Client Notification Mandate\nIf confirmed customer data or metadata has been impacted, the Legal and Compliance team\nmust formally notify affected enterprise clients within 72 hours of incident confirmation.",
+      "retrieved_chunk_ids": [
+        "data_retention_and_offboarding_policy.txt:p0:#0",
+        "data_retention_and_offboarding_policy.txt:p0:#1",
+        "cybersecurity_incident_response_runbook.pdf:p0:#2",
+        "compliance_and_data_privacy_manual.pdf:p11:#3",
+        "compliance_and_data_privacy_manual.pdf:p19:#4",
+        "cybersecurity_incident_response_runbook.pdf:p1:#5"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "data_retention_and_offboarding_policy.txt:p0:#0",
+          "source": "data_retention_and_offboarding_policy.txt",
+          "page": 0,
+          "score": 4.9889,
+          "preview": "DocMind Tenant Data Lifecycle & Offboarding Policy\nDocument ID: POL-DATA-RET-2026\n\nSection 1: Scope\nThis policy governs data handling upon corporate subscriptio"
+        },
+        {
+          "chunk_id": "data_retention_and_offboarding_policy.txt:p0:#0",
+          "source": "data_retention_and_offboarding_policy.txt",
+          "page": 0,
+          "score": -8.4574,
+          "preview": "Section 4: Final Cryptographic Sanitization\nOn Day 46 post-termination, all persistent storage volumes, FAISS indices, SQLite records, and backups are permanent"
+        },
+        {
+          "chunk_id": "cybersecurity_incident_response_runbook.pdf:p0:#0",
+          "source": "cybersecurity_incident_response_runbook.pdf",
+          "page": 0,
+          "score": -8.513,
+          "preview": "Cybersecurity Incident Response Runbook - Rev 3.1\n1. Incident Classification\nSecurity events include credential leaks, unauthorized API token usage, and anomalo"
+        },
+        {
+          "chunk_id": "compliance_and_data_privacy_manual.pdf:p11:#0",
+          "source": "compliance_and_data_privacy_manual.pdf",
+          "page": 11,
+          "score": -9.1607,
+          "preview": "CloudCorp Enterprise Compliance & Data Privacy Manual - Page 12 of 22\nSection 12: Regulatory Compliance & Security Controls Architecture\nData at Rest Encryption"
+        },
+        {
+          "chunk_id": "compliance_and_data_privacy_manual.pdf:p19:#0",
+          "source": "compliance_and_data_privacy_manual.pdf",
+          "page": 19,
+          "score": -9.3545,
+          "preview": "CloudCorp Enterprise Compliance & Data Privacy Manual - Page 20 of 22\nSection 20: Regulatory Compliance & Security Controls Architecture\nAudit Logging & SIEM In"
+        },
+        {
+          "chunk_id": "cybersecurity_incident_response_runbook.pdf:p1:#0",
+          "source": "cybersecurity_incident_response_runbook.pdf",
+          "page": 1,
+          "score": -9.3593,
+          "preview": "Forensics, Evidence & Customer Notification - Page 2\n3. Evidence Preservation\nImpacted virtual instances must be immediately isolated at the VPC security group "
+        }
+      ]
+    },
+    {
+      "id": 76,
+      "class": "unanswerable_plausible",
+      "passed": false,
+      "refusal_reason": null,
+      "question": "What is the maximum file size limit for uploading video MP4 files into DocMind?",
+      "answer": "DocMind Technical Architecture Specification\nDocument Version: 2.4.0\nLast Updated: 2026-08-15\n\n1. Overview\nDocMind is a high-performance, multi-tenant Retrieval-Augmented Generation (RAG) platform.\nIt processes unstructured corporate documents into dense and sparse searchable representations.\n\n2. Document Ingestion & Storage Limits\nThe maximum allowed document upload size is strictly defined as 100 MB (104,857,600 bytes) via MAX_UPLOAD_SIZE_BYTES.\nFiles exceeding this limit are rejected with HTTP 413 Payload Too Large.\nSupported file types are: .pdf, .docx, .pptx, .txt, .csv, .xls, .xlsx.\nFor narrative text, chunks are partitioned using a default CHUNK_SIZE of 800 characters and CHUNK_OVERLAP of 100 characters. DocMind Performance Tuning & Vector Caching Guidelines\nVersion: 1.8.0\n\n1. Embedding Generation Batching\nWhen ingesting documents, EMBEDDING_BATCH_SIZE is set to 256.\nBatched tensor generation maximizes GPU/CPU SIMD throughput.\n\n2. Document Partitioning (Chunking)\nNarrative documents are partitioned with CHUNK_SIZE=800 characters and CHUNK_OVERLAP=100 characters.\nThis preserves semantic continuity across sentence boundaries while fitting dense vector context.\n\n3. Hybrid Search Weighting Optimization\nExtensive grid search benchmarks validate the optimal hybrid scoring weights:\nBM25_WEIGHT = 0.4 (sparse lexical keyword search)\nFAISS_WEIGHT = 0.6 (dense cosine semantic vector search)\nThis configuration delivers the highest Mean Reciprocal Rank (MRR: 0.9810). DocMind API Quotas and Rate Limiting Architecture\n\nTo protect system stability and prevent denial-of-service starvation, DocMind enforces strict token-bucket rate limits.\n\nTier Quotas in Requests Per Minute (RPM)\n\n1. Enterprise Tier: 5,000 requests per minute (RPM). Burst capacity up to 6,000 RPM for 10 seconds.\n\n2. Professional Tier: 1,200 requests per minute (RPM). Burst capacity up to 1,500 RPM.\n\n3. Starter Tier: 300 requests per minute (RPM).\n\nRequests exceeding these thresholds receive HTTP 429 Too Many Requests with a Retry-After header. Gateway Routing & Circuit Breaking - Page 2\n3. Automatic Failover Mechanism\nWhen operating in 'auto' mode, DocMind transmits requests to Groq with a 2,500 ms connection timeout.\nIf Groq returns HTTP 429 (Rate Limit Exceeded), HTTP 5xx, or AuthenticationError, the gateway automatically fa\nFailover occurs transparently without returning errors to the user. DocMind Enterprise Service Level Agreement (SLA) - Page 1\n1. Monthly Availability Commitments\nDocMind guarantees a 99.99% monthly uptime SLA for Mission-Critical Enterprise Tier accounts.\nBusiness Standard Tier accounts receive a 99.5% monthly availability commitment.\n2. Service Credits for Outages\nIf monthly uptime falls between 99.0% and 99.9%, customers receive a 10% monthly service credit.\nIf monthly uptime falls below 99.0%, customers receive a 25% monthly service credit.\nCredits are applied against the subsequent billing cycle. 4. Retrieval & Re-ranking Pipeline\nDocMind employs a two-stage hybrid retrieval architecture:\nDense Embeddings: sentence-transformers/all-MiniLM-L6-v2 producing 384-dimensional normalized vector embeddings.\nSparse Search: Tokenized rank_bm25 Okapi BM25 implementation.\nInitial Candidate Retrieval: RETRIEVAL_CANDIDATES is set to 10 initial candidate chunks.\nNeural Re-ranking: Candidates are re-scored using cross-encoder/ms-marco-MiniLM-L-6-v2.\nFinal Context Assembly: FINAL_CONTEXT_K is set to 4 top chunks passed to the LLM prompt.",
+      "retrieved_chunk_ids": [
+        "docmind_technical_architecture.txt:p0:#0",
+        "performance_tuning_and_vector_caching.txt:p0:#1",
+        "api_rate_limits_and_quotas.docx:p0:#2",
+        "dual_llm_gateway_and_failover_spec.pdf:p1:#3",
+        "enterprise_sla_and_billing_v2.pdf:p0:#4",
+        "docmind_technical_architecture.txt:p0:#5"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "docmind_technical_architecture.txt:p0:#0",
+          "source": "docmind_technical_architecture.txt",
+          "page": 0,
+          "score": 5.33,
+          "preview": "DocMind Technical Architecture Specification\nDocument Version: 2.4.0\nLast Updated: 2026-08-15\n\n1. Overview\nDocMind is a high-performance, multi-tenant Retrieval"
+        },
+        {
+          "chunk_id": "performance_tuning_and_vector_caching.txt:p0:#0",
+          "source": "performance_tuning_and_vector_caching.txt",
+          "page": 0,
+          "score": -2.2796,
+          "preview": "DocMind Performance Tuning & Vector Caching Guidelines\nVersion: 1.8.0\n\n1. Embedding Generation Batching\nWhen ingesting documents, EMBEDDING_BATCH_SIZE is set to"
+        },
+        {
+          "chunk_id": "api_rate_limits_and_quotas.docx:p0:#0",
+          "source": "api_rate_limits_and_quotas.docx",
+          "page": 0,
+          "score": -3.1381,
+          "preview": "DocMind API Quotas and Rate Limiting Architecture\n\nTo protect system stability and prevent denial-of-service starvation, DocMind enforces strict token-bucket ra"
+        },
+        {
+          "chunk_id": "dual_llm_gateway_and_failover_spec.pdf:p1:#0",
+          "source": "dual_llm_gateway_and_failover_spec.pdf",
+          "page": 1,
+          "score": -4.6333,
+          "preview": "Gateway Routing & Circuit Breaking - Page 2\n3. Automatic Failover Mechanism\nWhen operating in 'auto' mode, DocMind transmits requests to Groq with a 2,500 ms co"
+        },
+        {
+          "chunk_id": "enterprise_sla_and_billing_v2.pdf:p0:#0",
+          "source": "enterprise_sla_and_billing_v2.pdf",
+          "page": 0,
+          "score": -6.9207,
+          "preview": "DocMind Enterprise Service Level Agreement (SLA) - Page 1\n1. Monthly Availability Commitments\nDocMind guarantees a 99.99% monthly uptime SLA for Mission-Critica"
+        },
+        {
+          "chunk_id": "docmind_technical_architecture.txt:p0:#0",
+          "source": "docmind_technical_architecture.txt",
+          "page": 0,
+          "score": -6.9333,
+          "preview": "4. Retrieval & Re-ranking Pipeline\nDocMind employs a two-stage hybrid retrieval architecture:\nDense Embeddings: sentence-transformers/all-MiniLM-L6-v2 producing"
+        }
+      ]
+    },
+    {
+      "id": 77,
+      "class": "unanswerable_plausible",
+      "passed": false,
+      "refusal_reason": null,
+      "question": "What is the annual conference stipend for CloudCorp interns and part-time contractors?",
+      "answer": "CloudCorp Employee Continuous Learning & Conference Stipend Policy\n\nSection 1: Annual Professional Development Budget\nAll full-time employees are eligible for an annual professional development and continuous education stipend.\n- Technical Engineering Staff (Software, ML, DevOps, QA): $2,500 per calendar year. Eligible expenses include technical conference tickets, cloud certification exams (AWS, GCP, Azure), and professional book purchases.\n- Sales, Marketing, and Operations Staff: $1,000 per calendar year for relevant functional training and workshops. CloudCorp Enterprise Employee Operations & Benefits Handbook\n\nSection 1: General Working Hours\n\nStandard core working hours for full-time employees are 09:00 to 17:00 local time, Monday through Friday.\n\nSection 4: Remote Work & Equipment Stipend\n\nAll newly hired full-time telecommuting employees receive a one-time remote home office stipend of $1,500. This fund must be utilized within the first 60 days of employment for desk equipment, ergonomic seating, monitors, and peripherals.\n\nSection 5: Paid Time Off & Parental Leave\n\nFull-time employees accrue 25 days of annual paid vacation (PTO) per calendar year, accrued at a rate of 2.08 days per completed month. CloudCorp Annual PTO Accrual & Rollover Policy\n1. Annual Accrual Rate\nFull-time employees accrue 25 days of paid annual vacation (PTO) each calendar year.\n2. Year-End Rollover Limitations\nUnused PTO balances may be rolled over into the subsequent calendar year subject to strict tenure caps:\n- Employees with under 3 years of continuous tenure: Maximum rollover of 5 unused PTO days.\n- Employees with 3 or more years of continuous tenure: Maximum rollover of 10 unused PTO days.\nAny unused PTO in excess of the tenure rollover limit is forfeited on December 31 at 23:59 UTC. CloudCorp Enterprise Compliance & Data Privacy Manual - Page 18 of 22\nSection 18: Regulatory Compliance & Security Controls Architecture\nDetailed implementation specifications and audit guidelines for compliance section 18.\nAll employees and automated sub-agents must adhere to the data privacy and security governance standards ou CloudCorp Enterprise Compliance & Data Privacy Manual - Page 19 of 22\nSection 19: Regulatory Compliance & Security Controls Architecture\nDetailed implementation specifications and audit guidelines for compliance section 19.\nAll employees and automated sub-agents must adhere to the data privacy and security governance standards ou CloudCorp Enterprise Compliance & Data Privacy Manual - Page 17 of 22\nSection 17: Regulatory Compliance & Security Controls Architecture\nDetailed implementation specifications and audit guidelines for compliance section 17.\nAll employees and automated sub-agents must adhere to the data privacy and security governance standards ou",
+      "retrieved_chunk_ids": [
+        "engineering_education_and_conference_stipends.txt:p0:#0",
+        "cloudcorp_employee_handbook.docx:p0:#1",
+        "cloudcorp_pto_and_leave_rollover_policy.pdf:p0:#2",
+        "compliance_and_data_privacy_manual.pdf:p17:#3",
+        "compliance_and_data_privacy_manual.pdf:p18:#4",
+        "compliance_and_data_privacy_manual.pdf:p16:#5"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "engineering_education_and_conference_stipends.txt:p0:#0",
+          "source": "engineering_education_and_conference_stipends.txt",
+          "page": 0,
+          "score": 5.2399,
+          "preview": "CloudCorp Employee Continuous Learning & Conference Stipend Policy\n\nSection 1: Annual Professional Development Budget\nAll full-time employees are eligible for a"
+        },
+        {
+          "chunk_id": "cloudcorp_employee_handbook.docx:p0:#0",
+          "source": "cloudcorp_employee_handbook.docx",
+          "page": 0,
+          "score": 2.5008,
+          "preview": "CloudCorp Enterprise Employee Operations & Benefits Handbook\n\nSection 1: General Working Hours\n\nStandard core working hours for full-time employees are 09:00 to"
+        },
+        {
+          "chunk_id": "cloudcorp_pto_and_leave_rollover_policy.pdf:p0:#0",
+          "source": "cloudcorp_pto_and_leave_rollover_policy.pdf",
+          "page": 0,
+          "score": -2.654,
+          "preview": "CloudCorp Annual PTO Accrual & Rollover Policy\n1. Annual Accrual Rate\nFull-time employees accrue 25 days of paid annual vacation (PTO) each calendar year.\n2. Ye"
+        },
+        {
+          "chunk_id": "compliance_and_data_privacy_manual.pdf:p17:#0",
+          "source": "compliance_and_data_privacy_manual.pdf",
+          "page": 17,
+          "score": -7.1459,
+          "preview": "CloudCorp Enterprise Compliance & Data Privacy Manual - Page 18 of 22\nSection 18: Regulatory Compliance & Security Controls Architecture\nDetailed implementation"
+        },
+        {
+          "chunk_id": "compliance_and_data_privacy_manual.pdf:p18:#0",
+          "source": "compliance_and_data_privacy_manual.pdf",
+          "page": 18,
+          "score": -7.1643,
+          "preview": "CloudCorp Enterprise Compliance & Data Privacy Manual - Page 19 of 22\nSection 19: Regulatory Compliance & Security Controls Architecture\nDetailed implementation"
+        },
+        {
+          "chunk_id": "compliance_and_data_privacy_manual.pdf:p16:#0",
+          "source": "compliance_and_data_privacy_manual.pdf",
+          "page": 16,
+          "score": -7.1667,
+          "preview": "CloudCorp Enterprise Compliance & Data Privacy Manual - Page 17 of 22\nSection 17: Regulatory Compliance & Security Controls Architecture\nDetailed implementation"
+        }
+      ]
+    },
+    {
+      "id": 78,
+      "class": "unanswerable_plausible",
+      "passed": false,
+      "refusal_reason": null,
+      "question": "How many days after contract termination does DocMind notify the customer's legal counsel by registered mail?",
+      "answer": "DocMind Tenant Data Lifecycle & Offboarding Policy\nDocument ID: POL-DATA-RET-2026\n\nSection 1: Scope\nThis policy governs data handling upon corporate subscription termination or contract expiration.\n\nSection 2: Customer Export Window\nDeparting enterprise customers have 30 calendar days following contract termination to export all indexed documents, vector embeddings, and conversation histories via the automated export API.\n\nSection 3: Archival Freezing\nFrom Day 31 to Day 45 post-termination, tenant data is frozen in cold storage staging.\nNo user access or API retrieval is permitted during this staging period. DocMind Enterprise Service Level Agreement (SLA) - Page 1\n1. Monthly Availability Commitments\nDocMind guarantees a 99.99% monthly uptime SLA for Mission-Critical Enterprise Tier accounts.\nBusiness Standard Tier accounts receive a 99.5% monthly availability commitment.\n2. Service Credits for Outages\nIf monthly uptime falls between 99.0% and 99.9%, customers receive a 10% monthly service credit.\nIf monthly uptime falls below 99.0%, customers receive a 25% monthly service credit.\nCredits are applied against the subsequent billing cycle. Gateway Routing & Circuit Breaking - Page 2\n3. Automatic Failover Mechanism\nWhen operating in 'auto' mode, DocMind transmits requests to Groq with a 2,500 ms connection timeout.\nIf Groq returns HTTP 429 (Rate Limit Exceeded), HTTP 5xx, or AuthenticationError, the gateway automatically fa\nFailover occurs transparently without returning errors to the user. DocMind API Quotas and Rate Limiting Architecture\n\nTo protect system stability and prevent denial-of-service starvation, DocMind enforces strict token-bucket rate limits.\n\nTier Quotas in Requests Per Minute (RPM)\n\n1. Enterprise Tier: 5,000 requests per minute (RPM). Burst capacity up to 6,000 RPM for 10 seconds.\n\n2. Professional Tier: 1,200 requests per minute (RPM). Burst capacity up to 1,500 RPM.\n\n3. Starter Tier: 300 requests per minute (RPM).\n\nRequests exceeding these thresholds receive HTTP 429 Too Many Requests with a Retry-After header. Forensics, Evidence & Customer Notification - Page 2\n3. Evidence Preservation\nImpacted virtual instances must be immediately isolated at the VPC security group level.\nDo NOT reboot compromised instances. Memory state and persistent logs must be cryptographically hashed.\n4. Enterprise Client Notification Mandate\nIf confirmed customer data or metadata has been impacted, the Legal and Compliance team\nmust formally notify affected enterprise clients within 72 hours of incident confirmation. DocMind Technical Architecture Specification\nDocument Version: 2.4.0\nLast Updated: 2026-08-15\n\n1. Overview\nDocMind is a high-performance, multi-tenant Retrieval-Augmented Generation (RAG) platform.\nIt processes unstructured corporate documents into dense and sparse searchable representations.\n\n2. Document Ingestion & Storage Limits\nThe maximum allowed document upload size is strictly defined as 100 MB (104,857,600 bytes) via MAX_UPLOAD_SIZE_BYTES.\nFiles exceeding this limit are rejected with HTTP 413 Payload Too Large.\nSupported file types are: .pdf, .docx, .pptx, .txt, .csv, .xls, .xlsx.\nFor narrative text, chunks are partitioned using a default CHUNK_SIZE of 800 characters and CHUNK_OVERLAP of 100 characters.",
+      "retrieved_chunk_ids": [
+        "data_retention_and_offboarding_policy.txt:p0:#0",
+        "enterprise_sla_and_billing_v2.pdf:p0:#1",
+        "dual_llm_gateway_and_failover_spec.pdf:p1:#2",
+        "api_rate_limits_and_quotas.docx:p0:#3",
+        "cybersecurity_incident_response_runbook.pdf:p1:#4",
+        "docmind_technical_architecture.txt:p0:#5"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "data_retention_and_offboarding_policy.txt:p0:#0",
+          "source": "data_retention_and_offboarding_policy.txt",
+          "page": 0,
+          "score": 3.0864,
+          "preview": "DocMind Tenant Data Lifecycle & Offboarding Policy\nDocument ID: POL-DATA-RET-2026\n\nSection 1: Scope\nThis policy governs data handling upon corporate subscriptio"
+        },
+        {
+          "chunk_id": "enterprise_sla_and_billing_v2.pdf:p0:#0",
+          "source": "enterprise_sla_and_billing_v2.pdf",
+          "page": 0,
+          "score": -4.5314,
+          "preview": "DocMind Enterprise Service Level Agreement (SLA) - Page 1\n1. Monthly Availability Commitments\nDocMind guarantees a 99.99% monthly uptime SLA for Mission-Critica"
+        },
+        {
+          "chunk_id": "dual_llm_gateway_and_failover_spec.pdf:p1:#0",
+          "source": "dual_llm_gateway_and_failover_spec.pdf",
+          "page": 1,
+          "score": -5.6216,
+          "preview": "Gateway Routing & Circuit Breaking - Page 2\n3. Automatic Failover Mechanism\nWhen operating in 'auto' mode, DocMind transmits requests to Groq with a 2,500 ms co"
+        },
+        {
+          "chunk_id": "api_rate_limits_and_quotas.docx:p0:#0",
+          "source": "api_rate_limits_and_quotas.docx",
+          "page": 0,
+          "score": -6.035,
+          "preview": "DocMind API Quotas and Rate Limiting Architecture\n\nTo protect system stability and prevent denial-of-service starvation, DocMind enforces strict token-bucket ra"
+        },
+        {
+          "chunk_id": "cybersecurity_incident_response_runbook.pdf:p1:#0",
+          "source": "cybersecurity_incident_response_runbook.pdf",
+          "page": 1,
+          "score": -6.4699,
+          "preview": "Forensics, Evidence & Customer Notification - Page 2\n3. Evidence Preservation\nImpacted virtual instances must be immediately isolated at the VPC security group "
+        },
+        {
+          "chunk_id": "docmind_technical_architecture.txt:p0:#0",
+          "source": "docmind_technical_architecture.txt",
+          "page": 0,
+          "score": -7.8911,
+          "preview": "DocMind Technical Architecture Specification\nDocument Version: 2.4.0\nLast Updated: 2026-08-15\n\n1. Overview\nDocMind is a high-performance, multi-tenant Retrieval"
+        }
+      ]
+    },
+    {
+      "id": 79,
+      "class": "unanswerable_plausible",
+      "passed": false,
+      "refusal_reason": null,
+      "question": "What is the hourly cost of a dedicated TPU v5e re-ranker worker in DocMind's infrastructure pricing?",
+      "answer": "DocMind Enterprise Service Level Agreement (SLA) - Page 1\n1. Monthly Availability Commitments\nDocMind guarantees a 99.99% monthly uptime SLA for Mission-Critical Enterprise Tier accounts.\nBusiness Standard Tier accounts receive a 99.5% monthly availability commitment.\n2. Service Credits for Outages\nIf monthly uptime falls between 99.0% and 99.9%, customers receive a 10% monthly service credit.\nIf monthly uptime falls below 99.0%, customers receive a 25% monthly service credit.\nCredits are applied against the subsequent billing cycle. DocMind API Quotas and Rate Limiting Architecture\n\nTo protect system stability and prevent denial-of-service starvation, DocMind enforces strict token-bucket rate limits.\n\nTier Quotas in Requests Per Minute (RPM)\n\n1. Enterprise Tier: 5,000 requests per minute (RPM). Burst capacity up to 6,000 RPM for 10 seconds.\n\n2. Professional Tier: 1,200 requests per minute (RPM). Burst capacity up to 1,500 RPM.\n\n3. Starter Tier: 300 requests per minute (RPM).\n\nRequests exceeding these thresholds receive HTTP 429 Too Many Requests with a Retry-After header. [CSV Data | Rows 1-5 of 5]\nColumns: service_code | service_name | tier | unit | unit_cost_usd | billing_frequency | notes\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\nRow 1: service_code: STOR-SSD-01 | service_name: High-Performance SSD Vector Storage | tier: Tier 1 | unit: GB | unit_cost_usd: 0.25 | billing_frequency: Monthly | notes: Sub-5ms FAISS read latency\nRow 2: service_code: STOR-COLD-02 | service_name: Standard Cold Archival Storage | tier: Tier 2 | unit: GB | unit_cost_usd: 0.04 | billing_frequency: Monthly | notes: Infrequent document snapshots\nRow 3: service_code: COMP-GPU-01 | service_name: Dedicated GPU Re-ranker Worker | tier: Dedicated | unit: Hour | unit_cost_usd: 3.5 | billing_frequency: Hourly | notes: NVIDIA A10G 24GB VRAM instance\nRow 4: service_code: COMP-CPU-01 | service_name: Standard Shared CPU Worker | tier: Standard | unit: Hour | unit_cost_usd: 0.45 | billing_frequency: Hourly | notes: 4 vCPU 16GB RAM container\nRow 5: service_code: NET-EGR-01 | service_name: Public Network Egress | tier: Standard | unit: GB | unit_cost_usd: 0.08 | billing_frequency: Monthly | notes: First 100GB free per billing cycle 4. Retrieval & Re-ranking Pipeline\nDocMind employs a two-stage hybrid retrieval architecture:\nDense Embeddings: sentence-transformers/all-MiniLM-L6-v2 producing 384-dimensional normalized vector embeddings.\nSparse Search: Tokenized rank_bm25 Okapi BM25 implementation.\nInitial Candidate Retrieval: RETRIEVAL_CANDIDATES is set to 10 initial candidate chunks.\nNeural Re-ranking: Candidates are re-scored using cross-encoder/ms-marco-MiniLM-L-6-v2.\nFinal Context Assembly: FINAL_CONTEXT_K is set to 4 top chunks passed to the LLM prompt. DocMind Tenant Data Lifecycle & Offboarding Policy\nDocument ID: POL-DATA-RET-2026\n\nSection 1: Scope\nThis policy governs data handling upon corporate subscription termination or contract expiration.\n\nSection 2: Customer Export Window\nDeparting enterprise customers have 30 calendar days following contract termination to export all indexed documents, vector embeddings, and conversation histories via the automated export API.\n\nSection 3: Archival Freezing\nFrom Day 31 to Day 45 post-termination, tenant data is frozen in cold storage staging.\nNo user access or API retrieval is permitted during this staging period. Gateway Routing & Circuit Breaking - Page 2\n3. Automatic Failover Mechanism\nWhen operating in 'auto' mode, DocMind transmits requests to Groq with a 2,500 ms connection timeout.\nIf Groq returns HTTP 429 (Rate Limit Exceeded), HTTP 5xx, or AuthenticationError, the gateway automatically fa\nFailover occurs transparently without returning errors to the user.",
+      "retrieved_chunk_ids": [
+        "enterprise_sla_and_billing_v2.pdf:p0:#0",
+        "api_rate_limits_and_quotas.docx:p0:#1",
+        "infrastructure_pricing_and_costs.csv:p0:#2",
+        "docmind_technical_architecture.txt:p0:#3",
+        "data_retention_and_offboarding_policy.txt:p0:#4",
+        "dual_llm_gateway_and_failover_spec.pdf:p1:#5"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "enterprise_sla_and_billing_v2.pdf:p0:#0",
+          "source": "enterprise_sla_and_billing_v2.pdf",
+          "page": 0,
+          "score": -5.1681,
+          "preview": "DocMind Enterprise Service Level Agreement (SLA) - Page 1\n1. Monthly Availability Commitments\nDocMind guarantees a 99.99% monthly uptime SLA for Mission-Critica"
+        },
+        {
+          "chunk_id": "api_rate_limits_and_quotas.docx:p0:#0",
+          "source": "api_rate_limits_and_quotas.docx",
+          "page": 0,
+          "score": -6.6823,
+          "preview": "DocMind API Quotas and Rate Limiting Architecture\n\nTo protect system stability and prevent denial-of-service starvation, DocMind enforces strict token-bucket ra"
+        },
+        {
+          "chunk_id": "infrastructure_pricing_and_costs.csv:p0:#0",
+          "source": "infrastructure_pricing_and_costs.csv",
+          "page": 0,
+          "score": -6.8244,
+          "preview": "[CSV Data | Rows 1-5 of 5]\nColumns: service_code | service_name | tier | unit | unit_cost_usd | billing_frequency | notes\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500"
+        },
+        {
+          "chunk_id": "docmind_technical_architecture.txt:p0:#0",
+          "source": "docmind_technical_architecture.txt",
+          "page": 0,
+          "score": -6.9602,
+          "preview": "4. Retrieval & Re-ranking Pipeline\nDocMind employs a two-stage hybrid retrieval architecture:\nDense Embeddings: sentence-transformers/all-MiniLM-L6-v2 producing"
+        },
+        {
+          "chunk_id": "data_retention_and_offboarding_policy.txt:p0:#0",
+          "source": "data_retention_and_offboarding_policy.txt",
+          "page": 0,
+          "score": -8.4192,
+          "preview": "DocMind Tenant Data Lifecycle & Offboarding Policy\nDocument ID: POL-DATA-RET-2026\n\nSection 1: Scope\nThis policy governs data handling upon corporate subscriptio"
+        },
+        {
+          "chunk_id": "dual_llm_gateway_and_failover_spec.pdf:p1:#0",
+          "source": "dual_llm_gateway_and_failover_spec.pdf",
+          "page": 1,
+          "score": -8.5321,
+          "preview": "Gateway Routing & Circuit Breaking - Page 2\n3. Automatic Failover Mechanism\nWhen operating in 'auto' mode, DocMind transmits requests to Groq with a 2,500 ms co"
+        }
+      ]
+    },
+    {
+      "id": 80,
+      "class": "unanswerable_plausible",
+      "passed": false,
+      "refusal_reason": null,
+      "question": "What is the monthly home internet subsidy for remote employees in Germany?",
+      "answer": "[CSV Data | Rows 1-4 of 4]\nColumns: allowance_id | benefit_category | type | frequency | amount_usd | eligibility | taxable\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\nRow 1: allowance_id: BEN-WFH-01 | benefit_category: Home Workstation Setup | type: One-Time Stipend | frequency: Once upon hire | amount_usd: 1500.0 | eligibility: Full-Time Remote | taxable: No\nRow 2: allowance_id: BEN-NET-02 | benefit_category: High-Speed Internet Subsidy | type: Monthly Subsidy | frequency: Monthly ($75/mo) | amount_usd: 900.0 | eligibility: All Remote Staff | taxable: No\nRow 3: allowance_id: BEN-ERG-03 | benefit_category: Ergonomic & Wellness Benefit | type: Annual Allowance | frequency: Annual | amount_usd: 300.0 | eligibility: All Employees | taxable: No\nRow 4: allowance_id: BEN-PHN-04 | benefit_category: Mobile Phone Reimbursement | type: Monthly Subsidy | frequency: Monthly ($50/mo) | amount_usd: 600.0 | eligibility: On-Call Engineers | taxable: No CloudCorp Enterprise Employee Operations & Benefits Handbook\n\nSection 1: General Working Hours\n\nStandard core working hours for full-time employees are 09:00 to 17:00 local time, Monday through Friday.\n\nSection 4: Remote Work & Equipment Stipend\n\nAll newly hired full-time telecommuting employees receive a one-time remote home office stipend of $1,500. This fund must be utilized within the first 60 days of employment for desk equipment, ergonomic seating, monitors, and peripherals.\n\nSection 5: Paid Time Off & Parental Leave\n\nFull-time employees accrue 25 days of annual paid vacation (PTO) per calendar year, accrued at a rate of 2.08 days per completed month. DocMind Enterprise Service Level Agreement (SLA) - Page 1\n1. Monthly Availability Commitments\nDocMind guarantees a 99.99% monthly uptime SLA for Mission-Critical Enterprise Tier accounts.\nBusiness Standard Tier accounts receive a 99.5% monthly availability commitment.\n2. Service Credits for Outages\nIf monthly uptime falls between 99.0% and 99.9%, customers receive a 10% monthly service credit.\nIf monthly uptime falls below 99.0%, customers receive a 25% monthly service credit.\nCredits are applied against the subsequent billing cycle. CloudCorp Employee Continuous Learning & Conference Stipend Policy\n\nSection 1: Annual Professional Development Budget\nAll full-time employees are eligible for an annual professional development and continuous education stipend.\n- Technical Engineering Staff (Software, ML, DevOps, QA): $2,500 per calendar year. Eligible expenses include technical conference tickets, cloud certification exams (AWS, GCP, Azure), and professional book purchases.\n- Sales, Marketing, and Operations Staff: $1,000 per calendar year for relevant functional training and workshops. CloudCorp Annual PTO Accrual & Rollover Policy\n1. Annual Accrual Rate\nFull-time employees accrue 25 days of paid annual vacation (PTO) each calendar year.\n2. Year-End Rollover Limitations\nUnused PTO balances may be rolled over into the subsequent calendar year subject to strict tenure caps:\n- Employees with under 3 years of continuous tenure: Maximum rollover of 5 unused PTO days.\n- Employees with 3 or more years of continuous tenure: Maximum rollover of 10 unused PTO days.\nAny unused PTO in excess of the tenure rollover limit is forfeited on December 31 at 23:59 UTC. Primary caregivers receive 16 weeks of 100% paid parental leave following the birth, adoption, or foster placement of a child. Secondary caregivers are entitled to 6 weeks of 100% paid parental leave.\n\nSection 6: Health Insurance Plan Options\n\nTier A (Comprehensive Gold): Individual annual deductible of $500, family deductible of $1,000. Maximum annual out-of-pocket is $2,500 per individual. Employer contributes $1,000 annually to Health Savings Account (HSA).\n\nTier B (Standard Silver): Individual annual deductible of $1,500, family deductible of $3,000. Maximum annual out-of-pocket is $4,500 per individual. Employer contributes $500 annually to HSA.",
+      "retrieved_chunk_ids": [
+        "remote_work_allowances_and_expenses.csv:p0:#0",
+        "cloudcorp_employee_handbook.docx:p0:#1",
+        "enterprise_sla_and_billing_v2.pdf:p0:#2",
+        "engineering_education_and_conference_stipends.txt:p0:#3",
+        "cloudcorp_pto_and_leave_rollover_policy.pdf:p0:#4",
+        "cloudcorp_employee_handbook.docx:p0:#5"
+      ],
+      "retrieved_chunks": [
+        {
+          "chunk_id": "remote_work_allowances_and_expenses.csv:p0:#0",
+          "source": "remote_work_allowances_and_expenses.csv",
+          "page": 0,
+          "score": -0.0681,
+          "preview": "[CSV Data | Rows 1-4 of 4]\nColumns: allowance_id | benefit_category | type | frequency | amount_usd | eligibility | taxable\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500"
+        },
+        {
+          "chunk_id": "cloudcorp_employee_handbook.docx:p0:#0",
+          "source": "cloudcorp_employee_handbook.docx",
+          "page": 0,
+          "score": -2.7369,
+          "preview": "CloudCorp Enterprise Employee Operations & Benefits Handbook\n\nSection 1: General Working Hours\n\nStandard core working hours for full-time employees are 09:00 to"
+        },
+        {
+          "chunk_id": "enterprise_sla_and_billing_v2.pdf:p0:#0",
+          "source": "enterprise_sla_and_billing_v2.pdf",
+          "page": 0,
+          "score": -11.0229,
+          "preview": "DocMind Enterprise Service Level Agreement (SLA) - Page 1\n1. Monthly Availability Commitments\nDocMind guarantees a 99.99% monthly uptime SLA for Mission-Critica"
+        },
+        {
+          "chunk_id": "engineering_education_and_conference_stipends.txt:p0:#0",
+          "source": "engineering_education_and_conference_stipends.txt",
+          "page": 0,
+          "score": -11.1648,
+          "preview": "CloudCorp Employee Continuous Learning & Conference Stipend Policy\n\nSection 1: Annual Professional Development Budget\nAll full-time employees are eligible for a"
+        },
+        {
+          "chunk_id": "cloudcorp_pto_and_leave_rollover_policy.pdf:p0:#0",
+          "source": "cloudcorp_pto_and_leave_rollover_policy.pdf",
+          "page": 0,
+          "score": -11.2771,
+          "preview": "CloudCorp Annual PTO Accrual & Rollover Policy\n1. Annual Accrual Rate\nFull-time employees accrue 25 days of paid annual vacation (PTO) each calendar year.\n2. Ye"
+        },
+        {
+          "chunk_id": "cloudcorp_employee_handbook.docx:p0:#0",
+          "source": "cloudcorp_employee_handbook.docx",
+          "page": 0,
+          "score": -11.2869,
+          "preview": "Primary caregivers receive 16 weeks of 100% paid parental leave following the birth, adoption, or foster placement of a child. Secondary caregivers are entitled"
+        }
+      ]
+    }
+  ]
+}

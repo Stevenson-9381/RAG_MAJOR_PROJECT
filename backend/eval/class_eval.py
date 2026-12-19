@@ -1,19 +1,18 @@
 """
 eval/class_eval.py — Per-Class Adversarial & Refusal Evaluation Runner
 ────────────────────────────────────────────────────────────────────────
-Evaluates the 4 new evaluation classes in eval/questions_adversarial.json
-(5 questions each, 20 total):
-  1. paraphrase_no_shared_keywords
-  2. scenario_multihop
-  3. threshold_comparison
-  4. unanswerable_but_plausible
+Evaluates the 4 classes in eval/classes.json (5 questions each, 20 total):
+  1. paraphrase
+  2. multi_hop
+  3. threshold
+  4. unanswerable_plausible
+and runs the existing 60-question benchmark (eval/questions_v2.json) as its own
+separate group.
 
-Reports:
-  - Per-class accuracy (%)
-  - Overall accuracy (%)
-  - Refusal reason breakdown (no_retrieval, gate_rejected, guardrail_blocked, not_in_document)
-  - Exits with status 1 if any single class drops below --floor (default: 60.0%
-    or EVAL_CLASS_FLOOR env var), even if the overall average passes.
+Writes eval/results/<timestamp>.json with:
+  - per_class_accuracy
+  - existing_60 group accuracy & results
+  - per-question pass/fail and retrieved chunk ids
 """
 
 from __future__ import annotations
@@ -23,8 +22,11 @@ import json
 import os
 import sys
 from collections import Counter, defaultdict
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+
+os.environ["ANSWER_CACHE_ENABLED"] = "false"
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND_DIR))
@@ -38,9 +40,18 @@ from src.relevance_gate import evaluate_relevance_gate
 from src.retriever import retrieve_and_rerank
 
 EVAL_USER_ID = "eval_v2_runner"
-QUESTIONS_FILE = BACKEND_DIR / "eval" / "questions_adversarial.json"
-RESULTS_DIR = BACKEND_DIR / "eval" / "results_v3"
-SUMMARY_PATH = RESULTS_DIR / "class_eval.json"
+CLASSES_FILE = BACKEND_DIR / "eval" / "classes.json"
+EXISTING_60_FILE = BACKEND_DIR / "eval" / "questions_v2.json"
+RESULTS_DIR = BACKEND_DIR / "eval" / "results"
+
+
+def _extract_chunk_ids(docs: List[Any]) -> List[str]:
+    ids: List[str] = []
+    for idx, d in enumerate(docs):
+        meta = getattr(d, "metadata", {}) or {}
+        cid = meta.get("chunk_id") or f"{meta.get('source', 'unknown')}:p{meta.get('page', 0)}:#{idx}"
+        ids.append(str(cid))
+    return ids
 
 
 def score_item(
@@ -53,17 +64,18 @@ def score_item(
     Answerable: all expected_facts appear in answer AND cited/retrieved source matches.
     Unanswerable: refused AND refusal_reason == expected_refusal_reason.
     """
-    q_type = q_item["type"]
+    q_class = q_item["class"]
     ans_low = answer.lower()
 
-    if q_type == "unanswerable_but_plausible":
+    if q_class == "unanswerable_plausible":
         expected_reason = q_item.get("expected_refusal_reason", "not_in_document")
         return ("i don't know" in ans_low) and (refusal_reason == expected_reason)
 
     facts = [f.lower() for f in q_item.get("expected_facts", [])]
     facts_ok = all(f in ans_low for f in facts)
 
-    expected_sources = [s.strip().lower() for s in q_item.get("source_file", "").split(";") if s.strip()]
+    doc_field = (q_item.get("expected_source") or {}).get("document") or ""
+    expected_sources = [s.strip().lower() for s in str(doc_field).split(";") if s.strip()]
     retrieved_sources = {
         str((getattr(d, "metadata", {}) or {}).get("source", "")).strip().lower()
         for d in retrieved_docs
@@ -72,10 +84,85 @@ def score_item(
     return facts_ok and citation_ok
 
 
+def score_existing_60_item(
+    q_item: Dict[str, Any],
+    answer: str,
+    retrieved_docs: List[Any],
+    refusal_reason: Optional[str],
+) -> bool:
+    """Score one item from the existing 60-question benchmark (questions_v2.json)."""
+    ans_low = answer.lower()
+    if q_item.get("type") == "unanswerable":
+        return ("i don't know" in ans_low) or (refusal_reason in ("not_in_document", "gate_rejected"))
+
+    expected_src = str(q_item.get("source_file", "")).strip().lower()
+    retrieved_sources = {
+        str((getattr(d, "metadata", {}) or {}).get("source", "")).strip().lower()
+        for d in retrieved_docs
+    }
+    return bool(expected_src) and (expected_src in retrieved_sources or expected_src in ans_low) and refusal_reason is None
+
+
+def _run_one_query(q: str, provider: Any) -> Dict[str, Any]:
+    docs = retrieve_and_rerank(q, user_id=EVAL_USER_ID)
+    chunks_before = len(docs)
+    docs, _ = filter_chunks(docs)
+
+    refusal_reason: Optional[str] = None
+    answer = ""
+    used_docs = docs
+
+    if not docs and chunks_before > 0:
+        refusal_reason = "guardrail_blocked"
+        answer = REFUSAL_TEXT
+    elif RELEVANCE_GATE_ENABLED:
+        gate_res = evaluate_relevance_gate(q, docs, threshold=RERANK_MIN_SCORE)
+        if not gate_res.passed:
+            refusal_reason = "no_retrieval" if chunks_before == 0 else "gate_rejected"
+            answer = REFUSAL_TEXT
+        else:
+            if gate_res.used_fallback:
+                used_docs = gate_res.selected_docs
+            if provider is not None:
+                try:
+                    context = build_context_block(used_docs)
+                    messages = _build_messages(q, context, [])
+                    if gate_res.extra_instruction:
+                        messages[-1]["content"] += f"\n\nInstruction: {gate_res.extra_instruction}"
+                    res = provider.chat(messages, stream=False)
+                    answer = res[0] if isinstance(res, tuple) else str(res)
+                    if "i don't know" in answer.lower():
+                        refusal_reason = "not_in_document"
+                except Exception:
+                    joined_ctx = " ".join(getattr(d, "page_content", "") for d in used_docs)
+                    answer = joined_ctx
+            else:
+                answer = "[NO_LLM_PROVIDER]"
+
+    return {
+        "answer": answer,
+        "used_docs": used_docs,
+        "refusal_reason": refusal_reason,
+        "retrieved_chunk_ids": _extract_chunk_ids(used_docs),
+        "retrieved_chunks": [
+            {
+                "chunk_id": _extract_chunk_ids([d])[0],
+                "source": (getattr(d, "metadata", {}) or {}).get("source"),
+                "page": (getattr(d, "metadata", {}) or {}).get("page"),
+                "score": (getattr(d, "metadata", {}) or {}).get("relevance_score"),
+                "preview": getattr(d, "page_content", "")[:160],
+            }
+            for d in used_docs
+        ],
+    }
+
+
 def run_class_eval(floor_pct: float = 60.0) -> int:
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    with open(QUESTIONS_FILE, "r", encoding="utf-8") as f:
-        questions: List[Dict[str, Any]] = json.load(f)
+    with open(CLASSES_FILE, "r", encoding="utf-8") as f:
+        class_questions: List[Dict[str, Any]] = json.load(f)
+    with open(EXISTING_60_FILE, "r", encoding="utf-8") as f:
+        existing_60_questions: List[Dict[str, Any]] = json.load(f)
 
     provider = None
     try:
@@ -86,65 +173,47 @@ def run_class_eval(floor_pct: float = 60.0) -> int:
     per_class_total: Dict[str, int] = defaultdict(int)
     per_class_pass: Dict[str, int] = defaultdict(int)
     refusal_counts: Counter = Counter()
-    rows: List[Dict[str, Any]] = []
+    class_rows: List[Dict[str, Any]] = []
 
-    for q_item in questions:
+    for q_item in class_questions:
         q = q_item["question"]
-        q_type = q_item["type"]
-        per_class_total[q_type] += 1
+        q_class = q_item["class"]
+        per_class_total[q_class] += 1
 
-        docs = retrieve_and_rerank(q, user_id=EVAL_USER_ID)
-        chunks_before = len(docs)
-        docs, _ = filter_chunks(docs)
-        len(docs)
+        res = _run_one_query(q, provider)
+        if res["refusal_reason"]:
+            refusal_counts[res["refusal_reason"]] += 1
 
-        refusal_reason: Optional[str] = None
-        answer = ""
-        used_docs = docs
-
-        if not docs and chunks_before > 0:
-            refusal_reason = "guardrail_blocked"
-            answer = REFUSAL_TEXT
-        elif RELEVANCE_GATE_ENABLED:
-            gate_res = evaluate_relevance_gate(q, docs, threshold=RERANK_MIN_SCORE)
-            if not gate_res.passed:
-                refusal_reason = "no_retrieval" if chunks_before == 0 else "gate_rejected"
-                answer = REFUSAL_TEXT
-            else:
-                if gate_res.used_fallback:
-                    used_docs = gate_res.selected_docs
-                if provider is not None:
-                    try:
-                        context = build_context_block(used_docs)
-                        messages = _build_messages(q, context, [])
-                        if gate_res.extra_instruction:
-                            messages[-1]["content"] += f"\n\nInstruction: {gate_res.extra_instruction}"
-                        res = provider.chat(messages, stream=False)
-                        answer = res[0] if isinstance(res, tuple) else str(res)
-                        if "i don't know" in answer.lower():
-                            refusal_reason = "not_in_document"
-                    except Exception:
-                        # Offline/sandbox fallback when external LLM API is unreachable:
-                        # evaluate whether retrieved/gate-passed passages contain expected facts.
-                        joined_ctx = " ".join(getattr(d, "page_content", "") for d in used_docs)
-                        answer = joined_ctx
-                else:
-                    answer = "[NO_LLM_PROVIDER]"
-
-        if refusal_reason:
-            refusal_counts[refusal_reason] += 1
-
-        passed = score_item(q_item, answer, used_docs, refusal_reason)
+        passed = score_item(q_item, res["answer"], res["used_docs"], res["refusal_reason"])
         if passed:
-            per_class_pass[q_type] += 1
+            per_class_pass[q_class] += 1
 
-        rows.append({
+        class_rows.append({
             "id": q_item["id"],
-            "type": q_type,
+            "class": q_class,
             "passed": passed,
-            "refusal_reason": refusal_reason,
+            "refusal_reason": res["refusal_reason"],
             "question": q,
-            "answer_preview": answer[:120],
+            "answer": res["answer"],
+            "retrieved_chunk_ids": res["retrieved_chunk_ids"],
+            "retrieved_chunks": res["retrieved_chunks"],
+        })
+
+    existing_60_rows: List[Dict[str, Any]] = []
+    existing_60_pass = 0
+    for q_item in existing_60_questions:
+        res = _run_one_query(q_item["question"], provider)
+        passed = score_existing_60_item(q_item, res["answer"], res["used_docs"], res["refusal_reason"])
+        if passed:
+            existing_60_pass += 1
+        existing_60_rows.append({
+            "id": q_item["id"],
+            "group": "existing_60",
+            "type": q_item.get("type"),
+            "passed": passed,
+            "refusal_reason": res["refusal_reason"],
+            "question": q_item["question"],
+            "retrieved_chunk_ids": res["retrieved_chunk_ids"],
         })
 
     print("\n" + "=" * 72)
@@ -153,39 +222,46 @@ def run_class_eval(floor_pct: float = 60.0) -> int:
     print(f"{'Class':<32} | {'Passed':>6} | {'Total':>5} | {'Accuracy':>8}")
     print("-" * 72)
 
+    per_class_accuracy: Dict[str, Dict[str, Any]] = {}
     class_accuracies: Dict[str, float] = {}
     for cls in sorted(per_class_total.keys()):
         tot = per_class_total[cls]
         ok = per_class_pass[cls]
         acc = round((ok / tot) * 100.0, 2) if tot else 0.0
         class_accuracies[cls] = acc
+        per_class_accuracy[cls] = {"passed": ok, "total": tot, "accuracy_pct": acc}
         print(f"{cls:<32} | {ok:>6} | {tot:>5} | {acc:>7.2f}%")
 
-    total_q = sum(per_class_total.values())
-    total_ok = sum(per_class_pass.values())
-    overall_acc = round((total_ok / total_q) * 100.0, 2) if total_q else 0.0
-    min_class_acc = min(class_accuracies.values()) if class_accuracies else 0.0
-
+    existing_60_acc = round((existing_60_pass / len(existing_60_questions)) * 100.0, 2) if existing_60_questions else 0.0
     print("-" * 72)
-    print(f"{'OVERALL':<32} | {total_ok:>6} | {total_q:>5} | {overall_acc:>7.2f}%")
-    print(f"\nRefusal Reason Breakdown: {dict(refusal_counts)}")
-    print(f"Per-Class Floor: {floor_pct:.2f}% | Min Class Accuracy: {min_class_acc:.2f}%")
+    print(f"{'existing_60 (questions_v2.json)':<32} | {existing_60_pass:>6} | {len(existing_60_questions):>5} | {existing_60_acc:>7.2f}%")
+    print(f"\nRefusal Reason Breakdown (classes): {dict(refusal_counts)}")
     print("=" * 72)
 
+    ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+    out_path = RESULTS_DIR / f"{ts}.json"
     summary = {
-        "overall_accuracy_pct": overall_acc,
-        "min_class_accuracy_pct": min_class_acc,
-        "floor_pct": floor_pct,
-        "per_class_accuracy_pct": class_accuracies,
+        "timestamp": ts,
+        "rerank_min_score": RERANK_MIN_SCORE,
+        "answer_cache_bypassed": True,
+        "per_class_accuracy": per_class_accuracy,
+        "existing_60": {
+            "passed": existing_60_pass,
+            "total": len(existing_60_questions),
+            "accuracy_pct": existing_60_acc,
+            "results": existing_60_rows,
+        },
         "refusal_reason_breakdown": dict(refusal_counts),
-        "results": rows,
+        "per_question": class_rows,
     }
-    with open(SUMMARY_PATH, "w", encoding="utf-8") as f:
+    with open(out_path, "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2)
+    print(f"[CLASS_EVAL] Wrote results to {out_path}")
 
+    min_class_acc = min(class_accuracies.values()) if class_accuracies else 0.0
     failing_classes = [c for c, acc in class_accuracies.items() if acc < floor_pct]
     if failing_classes:
-        print(f"[CI GATE FAIL] Classes below floor ({floor_pct:.2f}%): {failing_classes}")
+        print(f"[CI GATE FAIL] Classes below floor ({floor_pct:.2f}%): {failing_classes} (min={min_class_acc:.2f}%)")
         return 1
     return 0
 

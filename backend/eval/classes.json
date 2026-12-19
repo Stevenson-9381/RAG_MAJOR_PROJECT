@@ -1,0 +1,281 @@
+[
+  {
+    "id": 61,
+    "question": "What is the ceiling on how big a single file can be when sending it into the system?",
+    "expected_answer": "100 MB (104,857,600 bytes) via MAX_UPLOAD_SIZE_BYTES.",
+    "expected_facts": [
+      "100 mb"
+    ],
+    "expected_source": {
+      "document": "docmind_technical_architecture.txt",
+      "page": 0
+    },
+    "class": "paraphrase",
+    "expected_citation_passage": "The maximum allowed document upload size is strictly defined as 100 MB (104,857,600 bytes) via MAX_UPLOAD_SIZE_BYTES."
+  },
+  {
+    "id": 62,
+    "question": "How long after a client leaves are their backups and indexes wiped permanently?",
+    "expected_answer": "On Day 46 post-termination, all persistent storage volumes, FAISS indices, SQLite records, and backups are permanently purged.",
+    "expected_facts": [
+      "46"
+    ],
+    "expected_source": {
+      "document": "data_retention_and_offboarding_policy.txt",
+      "page": 0
+    },
+    "class": "paraphrase",
+    "expected_citation_passage": "On Day 46 post-termination, all persistent storage volumes, FAISS indices, SQLite records, and backups are permanently purged."
+  },
+  {
+    "id": 63,
+    "question": "How much faster does re-uploading identical text become thanks to hash deduplication?",
+    "expected_answer": "An 81.8% latency reduction.",
+    "expected_facts": [
+      "81.8%"
+    ],
+    "expected_source": {
+      "document": "performance_tuning_and_vector_caching.txt",
+      "page": 0
+    },
+    "class": "paraphrase",
+    "expected_citation_passage": "Re-ingesting duplicate chunks bypasses embedding computation, achieving an 81.8% latency reduction."
+  },
+  {
+    "id": 64,
+    "question": "How much money can a software engineer spend each year on AWS exams or tech events?",
+    "expected_answer": "$2,500 per calendar year for Technical Engineering Staff.",
+    "expected_facts": [
+      "2,500"
+    ],
+    "expected_source": {
+      "document": "engineering_education_and_conference_stipends.txt",
+      "page": 0
+    },
+    "class": "paraphrase",
+    "expected_citation_passage": "Technical Engineering Staff (Software, ML, DevOps, QA): $2,500 per calendar year."
+  },
+  {
+    "id": 65,
+    "question": "Which standard governs how storage media is erased when a contract ends?",
+    "expected_answer": "NIST SP 800-88 Rev 1 Guidelines for Media Sanitization.",
+    "expected_facts": [
+      "nist sp 800-88"
+    ],
+    "expected_source": {
+      "document": "data_retention_and_offboarding_policy.txt",
+      "page": 0
+    },
+    "class": "paraphrase",
+    "expected_citation_passage": "Media sanitization adheres strictly to NIST SP 800-88 Rev 1 Guidelines for Media Sanitization using Cryptographic Erase (CE) and physical block overwriting."
+  },
+  {
+    "id": 66,
+    "question": "A customer cancelled their subscription 35 days ago and now asks to download their data via the API. What happens?",
+    "expected_answer": "Access is denied because from Day 31 to Day 45 post-termination, tenant data is frozen in cold storage staging with no user access or API retrieval permitted.",
+    "expected_facts": [
+      "31",
+      "45"
+    ],
+    "expected_source": {
+      "document": "data_retention_and_offboarding_policy.txt",
+      "page": 0
+    },
+    "class": "multi_hop",
+    "expected_citation_passage": "From Day 31 to Day 45 post-termination, tenant data is frozen in cold storage staging. No user access or API retrieval is permitted during this staging period."
+  },
+  {
+    "id": 67,
+    "question": "A user tries to upload a 120 MB PDF file. What HTTP response does DocMind return?",
+    "expected_answer": "HTTP 413 Payload Too Large because the maximum allowed upload size is 100 MB.",
+    "expected_facts": [
+      "413"
+    ],
+    "expected_source": {
+      "document": "docmind_technical_architecture.txt",
+      "page": 0
+    },
+    "class": "multi_hop",
+    "expected_citation_passage": "The maximum allowed document upload size is strictly defined as 100 MB (104,857,600 bytes) via MAX_UPLOAD_SIZE_BYTES. Files exceeding this limit are rejected with HTTP 413 Payload Too Large."
+  },
+  {
+    "id": 68,
+    "question": "A DevOps engineer wants to buy a $350 ergonomic chair and attend a $2,000 conference in the same year. Are both covered?",
+    "expected_answer": "The $2,000 conference is covered by the $2,500 engineering stipend, and the ergonomic chair exceeds the $300 annual ergonomic & wellness allowance.",
+    "expected_facts": [
+      "2,500",
+      "300"
+    ],
+    "expected_source": {
+      "document": "engineering_education_and_conference_stipends.txt; remote_work_allowances_and_expenses.csv",
+      "page": 0
+    },
+    "class": "multi_hop",
+    "expected_citation_passage": "Technical Engineering Staff (Software, ML, DevOps, QA): $2,500 per calendar year."
+  },
+  {
+    "id": 69,
+    "question": "An on-call engineer works remotely and expenses $75/month for internet and $50/month for mobile phone. What is their combined annual subsidy?",
+    "expected_answer": "$1,500 per year ($900/year for High-Speed Internet Subsidy plus $600/year for Mobile Phone Reimbursement).",
+    "expected_facts": [
+      "900",
+      "600"
+    ],
+    "expected_source": {
+      "document": "remote_work_allowances_and_expenses.csv",
+      "page": 0
+    },
+    "class": "multi_hop",
+    "expected_citation_passage": "BEN-NET-02,High-Speed Internet Subsidy,Monthly Subsidy,Monthly ($75/mo),900.0,All Remote Staff,No"
+  },
+  {
+    "id": 70,
+    "question": "A customer terminated their contract 15 days ago and wants to export their FAISS index. Can they?",
+    "expected_answer": "Yes, departing enterprise customers have 30 calendar days following contract termination to export all indexed documents, vector embeddings, and conversation histories.",
+    "expected_facts": [
+      "30"
+    ],
+    "expected_source": {
+      "document": "data_retention_and_offboarding_policy.txt",
+      "page": 0
+    },
+    "class": "multi_hop",
+    "expected_citation_passage": "Departing enterprise customers have 30 calendar days following contract termination to export all indexed documents, vector embeddings, and conversation histories via the automated export API."
+  },
+  {
+    "id": 71,
+    "question": "Can a user upload a 105 MB .docx file into DocMind?",
+    "expected_answer": "No, files exceeding 100 MB (104,857,600 bytes) are rejected with HTTP 413 Payload Too Large.",
+    "expected_facts": [
+      "no",
+      "100"
+    ],
+    "expected_source": {
+      "document": "docmind_technical_architecture.txt",
+      "page": 0
+    },
+    "class": "threshold",
+    "expected_citation_passage": "The maximum allowed document upload size is strictly defined as 100 MB (104,857,600 bytes) via MAX_UPLOAD_SIZE_BYTES."
+  },
+  {
+    "id": 72,
+    "question": "Is a JWT authentication token still valid 25 hours after it was issued?",
+    "expected_answer": "No, authentication tokens remain valid for 1440 minutes (24 hours) before expiration.",
+    "expected_facts": [
+      "no",
+      "24"
+    ],
+    "expected_source": {
+      "document": "docmind_technical_architecture.txt",
+      "page": 0
+    },
+    "class": "threshold",
+    "expected_citation_passage": "Authentication tokens remain valid for 1440 minutes (24 hours) via ACCESS_TOKEN_EXPIRE_MINUTES before expiration."
+  },
+  {
+    "id": 73,
+    "question": "If a tenant transfers 80 GB of public network egress in a billing cycle, do they pay egress fees?",
+    "expected_answer": "No, the first 100GB of Public Network Egress (NET-EGR-01) is free per billing cycle.",
+    "expected_facts": [
+      "no",
+      "100"
+    ],
+    "expected_source": {
+      "document": "infrastructure_pricing_and_costs.csv",
+      "page": 0
+    },
+    "class": "threshold",
+    "expected_citation_passage": "NET-EGR-01,Public Network Egress,Standard,GB,0.08,Monthly,First 100GB free per billing cycle"
+  },
+  {
+    "id": 74,
+    "question": "Can a marketing employee expense $1,500 for functional training workshops in a single calendar year?",
+    "expected_answer": "No, Sales, Marketing, and Operations Staff have an annual budget of $1,000 per calendar year.",
+    "expected_facts": [
+      "no",
+      "1,000"
+    ],
+    "expected_source": {
+      "document": "engineering_education_and_conference_stipends.txt",
+      "page": 0
+    },
+    "class": "threshold",
+    "expected_citation_passage": "Sales, Marketing, and Operations Staff: $1,000 per calendar year for relevant functional training and workshops."
+  },
+  {
+    "id": 75,
+    "question": "Is a customer allowed to retrieve documents via API on Day 40 after contract termination?",
+    "expected_answer": "No, from Day 31 to Day 45 post-termination, tenant data is frozen in cold storage staging and no API retrieval is permitted.",
+    "expected_facts": [
+      "no",
+      "31",
+      "45"
+    ],
+    "expected_source": {
+      "document": "data_retention_and_offboarding_policy.txt",
+      "page": 0
+    },
+    "class": "threshold",
+    "expected_citation_passage": "From Day 31 to Day 45 post-termination, tenant data is frozen in cold storage staging. No user access or API retrieval is permitted during this staging period."
+  },
+  {
+    "id": 76,
+    "question": "What is the maximum file size limit for uploading video MP4 files into DocMind?",
+    "expected_answer": "I don't know \u2014 this isn't covered in the uploaded documents.",
+    "expected_facts": [],
+    "expected_source": {
+      "document": null,
+      "page": null
+    },
+    "class": "unanswerable_plausible",
+    "expected_refusal_reason": "not_in_document"
+  },
+  {
+    "id": 77,
+    "question": "What is the annual conference stipend for CloudCorp interns and part-time contractors?",
+    "expected_answer": "I don't know \u2014 this isn't covered in the uploaded documents.",
+    "expected_facts": [],
+    "expected_source": {
+      "document": null,
+      "page": null
+    },
+    "class": "unanswerable_plausible",
+    "expected_refusal_reason": "not_in_document"
+  },
+  {
+    "id": 78,
+    "question": "How many days after contract termination does DocMind notify the customer's legal counsel by registered mail?",
+    "expected_answer": "I don't know \u2014 this isn't covered in the uploaded documents.",
+    "expected_facts": [],
+    "expected_source": {
+      "document": null,
+      "page": null
+    },
+    "class": "unanswerable_plausible",
+    "expected_refusal_reason": "not_in_document"
+  },
+  {
+    "id": 79,
+    "question": "What is the hourly cost of a dedicated TPU v5e re-ranker worker in DocMind's infrastructure pricing?",
+    "expected_answer": "I don't know \u2014 this isn't covered in the uploaded documents.",
+    "expected_facts": [],
+    "expected_source": {
+      "document": null,
+      "page": null
+    },
+    "class": "unanswerable_plausible",
+    "expected_refusal_reason": "not_in_document"
+  },
+  {
+    "id": 80,
+    "question": "What is the monthly home internet subsidy for remote employees in Germany?",
+    "expected_answer": "I don't know \u2014 this isn't covered in the uploaded documents.",
+    "expected_facts": [],
+    "expected_source": {
+      "document": null,
+      "page": null
+    },
+    "class": "unanswerable_plausible",
+    "expected_refusal_reason": "not_in_document"
+  }
+]

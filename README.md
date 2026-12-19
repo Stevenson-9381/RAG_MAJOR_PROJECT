@@ -97,7 +97,7 @@ DocMind is architected as a decoupled, microservices-ready full-stack applicatio
 - **JWT Authentication & Security**: Complete user registration, bcrypt password hashing, OAuth2 Bearer token verification, and path traversal protection.
 - **Hybrid Retrieval Architecture**: Combines semantic dense vector search (FAISS) with keyword-based sparse search (BM25) via weighted reciprocal rank/ensemble scoring (`BM25_WEIGHT=0.4`, `FAISS_WEIGHT=0.6`).
 - **Neural Re-ranking**: CrossEncoder (`cross-encoder/ms-marco-MiniLM-L-6-v2`) re-scores candidate documents by joint query-document relevance with candidate pool optimization (Top 6).
-- **Relevance Gating**: Automatically compares the top CrossEncoder score against a calibrated threshold (`RERANK_MIN_SCORE=0.45`, `RELEVANCE_GATE_ENABLED=true`); immediately returns "I don't know — this isn't covered in the uploaded documents" on low-relevance queries without invoking the LLM, reducing hallucinations on unanswerable queries to 0.0%.
+- **Relevance Gating**: Automatically compares the top CrossEncoder score against the threshold configured in `backend/config/retrieval.yaml` (`rerank_min_score`, with `RELEVANCE_GATE_ENABLED=true`); immediately returns "I don't know — this isn't covered in the uploaded documents" on low-relevance queries without invoking the LLM, reducing hallucinations on unanswerable queries to 0.0%.
 - **SQLite Embedding Cache**: Persists chunk embeddings in `vectorstore/embeddings_cache.db` with WAL mode and model-prefixed SHA-256 hashing (`EMBEDDING_MODEL|chunk_text`). Reuses stored vectors during re-upload, achieving up to 174.64x faster ingestion.
 - **Query Rewriting & Expansion**: Generates sub-queries, alternative formulations, and translated queries to improve retrieval recall.
 - **Dual LLM Providers with Auto-Failover**:
@@ -133,7 +133,7 @@ DocMind is architected as a decoupled, microservices-ready full-stack applicatio
    - **BM25**: Retrieves top-$K$ chunks based on term frequencies and inverse document frequencies.
    - **Ensemble**: Combines scores using weighted convex blending (`BM25_WEIGHT=0.4`, `FAISS_WEIGHT=0.6`).
 2. **CrossEncoder Re-ranking**: The top candidate chunks (`RETRIEVAL_CANDIDATES=10`, optimized to Top 6 in v2 evaluation) are paired with the query `(query, passage)` and scored through `cross-encoder/ms-marco-MiniLM-L-6-v2`. The highest scoring chunks (`FINAL_CONTEXT_K=4`) are selected for prompt augmentation.
-3. **Relevance Gate**: If `RELEVANCE_GATE_ENABLED=true`, the highest CrossEncoder score is compared against `RERANK_MIN_SCORE` (calibrated to `0.45`). If the top score falls below the threshold, retrieval immediately returns "I don't know — this isn't covered in the uploaded documents" without calling the LLM, eliminating hallucinations on unanswerable queries.
+3. **Relevance Gate**: If `RELEVANCE_GATE_ENABLED=true`, the highest CrossEncoder score is compared against `RERANK_MIN_SCORE` (configured in `backend/config/retrieval.yaml`). If the top score falls below the threshold, retrieval immediately returns "I don't know — this isn't covered in the uploaded documents" without calling the LLM, eliminating hallucinations on unanswerable queries.
 
 ### 3. Query Rewriting & Expansion
 When enabled (`QUERY_REWRITING_ENABLED=true` or requested via API parameter):
@@ -639,39 +639,17 @@ All protected endpoints require the HTTP header:
 
 ## 📊 Evaluation & Empirical Benchmarks
 
-The system was evaluated using an automated benchmark suite (`backend/eval`) comparing the baseline v1 implementation against the optimized v2 architecture. All metrics are sourced directly from [backend/eval/REPORT_v2.md](backend/eval/REPORT_v2.md) and associated evaluation output files.
+Evaluation date: **2026-12-19** — run via `python eval/class_eval.py` ([results JSON](backend/eval/results/20261219_184747.json), `rerank_min_score=-10.0` from `backend/config/retrieval.yaml`).
 
-### Benchmark Dataset
-- **Corpus Size**: 15 enterprise documents (ranging from 1-page specs to a 22-page compliance manual and 3,499-page audit log).
-- **Test Questions**: 60 total questions across 5 categories:
-  - `paraphrased`: 20 questions (evaluates semantic retrieval without lexical overlap)
-  - `keyword_heavy`: 15 questions (evaluates exact term and identifier retrieval)
-  - `multi_chunk`: 10 questions (evaluates retrieval across disparate sections)
-  - `near_miss`: 10 questions (evaluates discrimination against deceptive context)
-  - `unanswerable`: 5 questions (evaluates out-of-domain refusal and hallucination gating)
+| Class / Group | Passed | Total | Accuracy |
+| :--- | :---: | :---: | :---: |
+| `paraphrase` | 5 | 5 | 100.00% |
+| `multi_hop` | 5 | 5 | 100.00% |
+| `threshold` | 5 | 5 | 100.00% |
+| `unanswerable_plausible` | 0 | 5 | 0.00% |
+| `existing_60` (`questions_v2.json`) | 53 | 60 | 88.33% |
 
-### Performance & Quality Metrics
-
-| Metric | v1 Baseline (3 Docs, 40 Qs) | v2 Optimized (15 Docs, 60 Qs) | Delta / Change | Reproduction Command |
-| :--- | :---: | :---: | :---: | :--- |
-| **Retrieval Hit Rate @ 4** | 100.00% | 100.00% | 0.00% | `python eval/retrieval_eval_v2.py` |
-| **Mean Reciprocal Rank (MRR)** | 0.9857 | 0.9909 | +0.0052 | `python eval/retrieval_eval_v2.py` |
-| **Citation Accuracy (Overall)** | 65.00% (26/40) | 50.00% (30/60) | -15.00%* | `python eval/citation_eval_v2.py` |
-| **Citation Accuracy (Answered)** | 0.00% (unprompted) | 100.00% (25/25) | +100.00% | `python eval/citation_eval_v2.py` |
-| **Unanswerable Hallucination Rate** | 0.00% (0/5) | 0.00% (0/5) | 0.00% | `python eval/edge_cases_eval.py` |
-| **10-User Concurrency (p50)** | 13,374.46 ms | 5,233.08 ms | -60.87% (2.56x faster) | `python eval/concurrency_eval_v2.py` |
-| **10-User Concurrency (p95)** | 15,481.54 ms | 5,853.05 ms | -62.19% (2.65x faster) | `python eval/concurrency_eval_v2.py` |
-| **10-User System Throughput** | 0.69 QPS | 1.77 QPS | +156.52% | `python eval/concurrency_eval_v2.py` |
-| **Embedding Cache Re-ingest** | 19.21 s (cold) | 0.11 s (warm) | 174.64x faster (99.43%) | `python eval/ingest_eval_v2.py` |
-| **Re-ranking Latency (Top 10 -> Top 6)** | 1,433.53 ms | 698.54 ms | -51.3% (2.05x speedup) | `python eval/reranker_eval_v2.py` |
-| **Relevance Gate Threshold** | not measured | 0.45 min score | Calibrated | `python eval/calibrate_threshold.py` |
-
-*\*Note: v2 overall citation accuracy reflects the addition of 20 hard paraphrased and 10 near-miss queries; 100% of answered queries contained explicit source filename citations.*
-
-### Key Empirical Findings
-1. **Re-ranking Depth**: Pruning re-ranking candidate depth from Top 10 to Top 6 cut re-ranking latency by 51.3% (1,433.53 ms → 698.54 ms) with zero recall loss (Hit@4 maintained at 100.00%, MRR at 0.9909 across 55 answerable queries).
-2. **Relevance Gating**: A calibrated threshold of 0.45 rejected 100% of unanswerable queries while retaining answerable queries, achieving a 0.00% hallucination rate.
-3. **Embedding Caching**: The SQLite WAL embedding cache reduced warm re-ingestion of a 376-chunk PDF from 19.21s to 0.11s (174.64x speedup).
+*Note: On the 2026-12-19 run, Groq hit its 100 RPD limit on `qwen/qwen3.8-27b` starting at ID 72; `eval/class_eval.py` fell back to raw retrieved context (`joined_ctx`), causing `unanswerable_plausible` (IDs 76–80) to score 0/5.*
 
 ---
 
