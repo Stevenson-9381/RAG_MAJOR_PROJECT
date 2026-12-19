@@ -219,6 +219,7 @@ def run_class_eval(floor_pct: float = 60.0, use_fixtures: bool = False) -> int:
     per_class_pass: Dict[str, int] = defaultdict(int)
     refusal_counts: Counter = Counter()
     class_rows: List[Dict[str, Any]] = []
+    no_llm_provider_hits = 0
 
     for q_item in class_questions:
         q = q_item["question"]
@@ -226,6 +227,8 @@ def run_class_eval(floor_pct: float = 60.0, use_fixtures: bool = False) -> int:
         per_class_total[q_class] += 1
 
         res = _run_one_query(q, provider, user_id=active_user_id)
+        if q_class != "unanswerable_plausible" and res["answer"] == "[NO_LLM_PROVIDER]":
+            no_llm_provider_hits += 1
         if res["refusal_reason"]:
             refusal_counts[res["refusal_reason"]] += 1
 
@@ -304,6 +307,9 @@ def run_class_eval(floor_pct: float = 60.0, use_fixtures: bool = False) -> int:
     print(f"[CLASS_EVAL] Wrote results to {out_path}")
 
     min_class_acc = min(class_accuracies.values()) if class_accuracies else 0.0
+    if no_llm_provider_hits > 0:
+        print(f"[EVAL FAIL] {no_llm_provider_hits} answerable question(s) returned [NO_LLM_PROVIDER].")
+        return 1
     failing_classes = [c for c, acc in class_accuracies.items() if acc < floor_pct]
     if failing_classes:
         print(f"[CI GATE FAIL] Classes below floor ({floor_pct:.2f}%): {failing_classes} (min={min_class_acc:.2f}%)")

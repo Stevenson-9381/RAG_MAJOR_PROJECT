@@ -24,6 +24,14 @@ jobs:
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
       GROQ_MODEL: ${{ vars.GROQ_MODEL || 'qwen/qwen3.8-27b' }}
     steps:
+      - name: Check GROQ_API_KEY
+        id: check_key
+        run: |
+          if [ -z "$GROQ_API_KEY" ]; then
+            echo "GROQ_API_KEY not set"
+            exit 1
+          fi
+
       - name: Check out repository
         uses: actions/checkout@v4
 
@@ -61,7 +69,7 @@ jobs:
           python eval/compare.py "$LATEST" eval/baseline.json --markdown-out /tmp/eval_table.md
 
       - name: Post or Update PR Comment
-        if: always() && github.event_name == 'pull_request'
+        if: always() && github.event_name == 'pull_request' && steps.compare.outcome != 'skipped' && steps.check_key.outcome == 'success'
         uses: actions/github-script@v7
         with:
           script: |

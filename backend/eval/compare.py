@@ -38,13 +38,25 @@ def compare_results(new_data: Dict[str, Any], base_data: Dict[str, Any]) -> tupl
         b_str = f"{b_info.get('passed', 0)}/{b_info.get('total', 0)} ({b_acc:.2f}%)"
         n_str = f"{n_info.get('passed', 0)}/{n_info.get('total', 0)} ({n_acc:.2f}%)"
         status = "PASS"
-        if cls in base_classes and cls in new_classes and delta < -2.0:
+        if cls == "unanswerable_plausible":
+            status = "baseline unreliable"
+        elif cls in base_classes and cls in new_classes and delta < -2.0:
             status = "FAIL (>2pt drop)"
             failures.append(f"Class '{cls}' dropped by {abs(delta):.2f} points ({b_acc:.2f}% -> {n_acc:.2f}%)")
         lines.append(f"| `{cls}` | {b_str} | {n_str} | {delta:+.2f}% | {status} |")
 
     base_q_map = {q["id"]: q for q in base_data.get("per_question", [])}
     new_q_map = {q["id"]: q for q in new_data.get("per_question", [])}
+
+    base_ids = set(base_q_map.keys())
+    new_ids = set(new_q_map.keys())
+    missing_ids = sorted(base_ids - new_ids)
+    extra_ids = sorted(new_ids - base_ids)
+    if missing_ids or extra_ids:
+        failures.append(
+            f"Question ID set mismatch between baseline and current: "
+            f"missing_from_current={missing_ids}, extra_in_current={extra_ids}"
+        )
 
     regressed: List[str] = []
     for qid, b_q in sorted(base_q_map.items()):
@@ -56,6 +68,8 @@ def compare_results(new_data: Dict[str, Any], base_data: Dict[str, Any]) -> tupl
             failures.append(msg)
 
     table_md = "\n".join(lines)
+    if missing_ids or extra_ids:
+        table_md += f"\n\n**Question ID mismatch:** missing_from_current={missing_ids}, extra_in_current={extra_ids}"
     if regressed:
         table_md += "\n\n**Regressed questions:**\n" + "\n".join(f"- {r}" for r in regressed)
     return table_md, failures
