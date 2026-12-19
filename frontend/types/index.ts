@@ -77,6 +77,8 @@ export interface Message {
   reasoning?: string          // model thinking process tokens
   sources: Source[]
   citations?: CitationItem[]
+  search_query?: string | null
+  rewrite?: boolean
   isStreaming?: boolean       // true while the assistant is still typing
   error?: boolean             // true if the response was an error
   timestamp: Date
@@ -193,7 +195,7 @@ export interface ApprovalRequiredEvent {
 export type StreamEvent =
   | { type: 'token';     content: string }
   | { type: 'reasoning'; content: string }
-  | { type: 'metadata';  sources: Source[]; citations?: CitationItem[]; conversation_id: string; provider: string; cached?: boolean; warnings?: string[]; refusal_reason?: RefusalReason | null; guardrail?: Message['guardrail']; debug?: RetrievalDebug | null }
+  | { type: 'metadata';  sources: Source[]; citations?: CitationItem[]; search_query?: string | null; rewrite?: boolean; conversation_id: string; provider: string; cached?: boolean; warnings?: string[]; refusal_reason?: RefusalReason | null; guardrail?: Message['guardrail']; debug?: RetrievalDebug | null }
   | { type: 'warning';   content: string }
   | { type: 'error';     content: string }
   | StepEvent

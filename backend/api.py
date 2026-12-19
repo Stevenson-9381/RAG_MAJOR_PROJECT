@@ -143,6 +143,8 @@ from slowapi.errors import RateLimitExceeded
 
 from src.agent.runner import run_agent
 from src.schemas.answer import RefusalReason, build_answer_payload
+from src.session_store import get_recent_turns, save_turn
+from src.followup_rewriter import rewrite_followup
 from src.relevance_gate import evaluate_relevance_gate
 from src.logger import get_logger, log_error, log_event, Timer
 from src.observability import trace_request, flush
@@ -359,6 +361,8 @@ class ChatResponse(BaseModel):
     guardrail: Optional[GuardrailHit] = None
     retrieval: list[RetrievalHit] = Field(default_factory=list)
     citations: list[dict] = Field(default_factory=list)
+    search_query: Optional[str] = None
+    rewrite: bool = False
     debug: Optional[dict] = None
 
 
@@ -1008,12 +1012,19 @@ async def stream_answer(
                 return
 
         def run_legacy():
+            turns = get_recent_turns(conversation_id)
+            rw_res = rewrite_followup(question, turns, provider)
+            search_query = rw_res["search_query"]
+            did_rewrite = rw_res["rewrite"]
+            agent_result["search_query"] = search_query
+            agent_result["rewrite"] = did_rewrite
+
             queries = None
             should_rewrite = body.use_query_rewriting if body.use_query_rewriting is not None else QUERY_REWRITING_ENABLED
             if should_rewrite:
-                queries = rewrite_query(question, provider)
+                queries = rewrite_query(search_query, provider)
 
-            docs = retrieve_and_rerank(question, user_id, queries=queries)
+            docs = retrieve_and_rerank(search_query, user_id, queries=queries)
             chunks_before = len(docs)
             agent_result["retrieval"] = _extract_retrieval_hits(docs)
             docs, warnings, guardrail_events = filter_chunks_detailed(docs)
@@ -1037,11 +1048,11 @@ async def stream_answer(
 
             extra_instruction = None
             if RELEVANCE_GATE_ENABLED:
-                gate_res = evaluate_relevance_gate(question, docs, threshold=RERANK_MIN_SCORE)
+                gate_res = evaluate_relevance_gate(search_query, docs, threshold=RERANK_MIN_SCORE)
                 if not gate_res.passed and chunks_after > 0 and not should_rewrite:
-                    rw_queries = rewrite_query(question, provider)
+                    rw_queries = rewrite_query(search_query, provider)
                     if len(rw_queries) > 1:
-                        docs = retrieve_and_rerank(question, user_id, queries=rw_queries)
+                        docs = retrieve_and_rerank(search_query, user_id, queries=rw_queries)
                         chunks_before = len(docs)
                         agent_result["retrieval"] = _extract_retrieval_hits(docs)
                         docs, rw_warnings, rw_guardrail_events = filter_chunks_detailed(docs)
@@ -1054,7 +1065,7 @@ async def stream_answer(
                         agent_result["docs"] = docs
                         agent_result["warnings"] = warnings
                         agent_result["debug"] = debug_info
-                        gate_res = evaluate_relevance_gate(question, docs, threshold=RERANK_MIN_SCORE)
+                        gate_res = evaluate_relevance_gate(search_query, docs, threshold=RERANK_MIN_SCORE)
                 if not gate_res.passed:
                     log_event("GATE", "relevance_gate_blocked", score=top_score)
                     logger.info(f"Relevance gate blocked query (score={top_score} < min={RERANK_MIN_SCORE}): '{question[:50]}'")
@@ -1247,6 +1258,7 @@ async def stream_answer(
                         cached=False, model=model_used)
 
             add_exchange(conversation_id, question, stored_answer)
+            save_turn(conversation_id, question, agent_result.get("search_query") or question, stored_answer[:240])
 
             # Answer cache storage check
             action_name = (agent_result.get("state") or {}).get("action", "search_docs")
@@ -1289,7 +1301,7 @@ async def stream_answer(
                 debug=debug_info,
             )
             citations_list = [c.model_dump() for c in ans_payload.citations]
-            yield f"data: {json.dumps({'type':'metadata','sources':sources,'citations':citations_list,'conversation_id':conversation_id,'provider':provider_used,'citations_valid':ans_payload.citations_valid,'refused':ans_payload.refused,'refusal_reason':ans_payload.refusal_reason,'guardrail':guardrail_info,'retrieval':retrieval_hits,'debug':ans_payload.debug.model_dump() if ans_payload.debug else None,'warnings':warnings,'cached':False})}\n\n"
+            yield f"data: {json.dumps({'type':'metadata','sources':sources,'citations':citations_list,'search_query':agent_result.get('search_query', question),'rewrite':bool(agent_result.get('rewrite', False)),'conversation_id':conversation_id,'provider':provider_used,'citations_valid':ans_payload.citations_valid,'refused':ans_payload.refused,'refusal_reason':ans_payload.refusal_reason,'guardrail':guardrail_info,'retrieval':retrieval_hits,'debug':ans_payload.debug.model_dump() if ans_payload.debug else None,'warnings':warnings,'cached':False})}\n\n"
         elif not has_error:
             logger.warning("[DEBUG_STREAM] Generation complete but full_answer is empty or whitespace. Emitting error SSE.")
             yield f"data: {json.dumps({'type':'error','content':'The AI model returned an empty response. Please try again.'})}\n\n"
@@ -1593,13 +1605,18 @@ async def chat(
                 except Exception as e:
                     logger.warning(f"Agent failed in /chat ({e}), falling back to legacy pipeline...")
 
-            # Phase 5: optional query rewriting before retrieval
+            # Phase 5: follow-up rewrite + optional query rewriting before retrieval
+            turns = get_recent_turns(conversation_id)
+            rw_res = rewrite_followup(question, turns, provider)
+            search_query = rw_res["search_query"]
+            did_rewrite = rw_res["rewrite"]
+
             queries = None
             should_rewrite = body.use_query_rewriting if body.use_query_rewriting is not None else QUERY_REWRITING_ENABLED
             if should_rewrite:
-                queries = rewrite_query(question, provider)
+                queries = rewrite_query(search_query, provider)
 
-            docs = retrieve_and_rerank(question, user_id, queries=queries)
+            docs = retrieve_and_rerank(search_query, user_id, queries=queries)
             chunks_before = len(docs)
             retrieval_hits = _extract_retrieval_hits(docs)
             docs, warnings, guardrail_events = filter_chunks_detailed(docs)
@@ -1630,17 +1647,19 @@ async def chat(
                     refusal_reason="guardrail_blocked",
                     guardrail=guardrail_info,
                     retrieval=retrieval_hits,
+                    search_query=search_query,
+                    rewrite=did_rewrite,
                     debug=debug_info,
                 )
 
             # Relevance Gate: block low-relevance queries without invoking LLM
             extra_instruction = None
             if RELEVANCE_GATE_ENABLED:
-                gate_res = evaluate_relevance_gate(question, docs, threshold=RERANK_MIN_SCORE)
+                gate_res = evaluate_relevance_gate(search_query, docs, threshold=RERANK_MIN_SCORE)
                 if not gate_res.passed and chunks_after > 0 and not should_rewrite:
-                    rw_queries = rewrite_query(question, provider)
+                    rw_queries = rewrite_query(search_query, provider)
                     if len(rw_queries) > 1:
-                        docs = retrieve_and_rerank(question, user_id, queries=rw_queries)
+                        docs = retrieve_and_rerank(search_query, user_id, queries=rw_queries)
                         chunks_before = len(docs)
                         retrieval_hits = _extract_retrieval_hits(docs)
                         docs, rw_warnings, rw_guardrail_events = filter_chunks_detailed(docs)
@@ -1650,7 +1669,7 @@ async def chat(
                         chunks_after = len(docs)
                         top_score = docs[0].metadata.get("relevance_score") if docs else None
                         debug_info = _build_debug_dict(top_score, chunks_before, chunks_after)
-                        gate_res = evaluate_relevance_gate(question, docs, threshold=RERANK_MIN_SCORE)
+                        gate_res = evaluate_relevance_gate(search_query, docs, threshold=RERANK_MIN_SCORE)
                 if not gate_res.passed:
                     gate_reason = _classify_pre_llm_refusal(chunks_before, chunks_after)
                     log_event("GATE", "relevance_gate_blocked", score=top_score, refusal_reason=gate_reason)
@@ -1693,6 +1712,8 @@ async def chat(
                         refusal_reason=gate_reason,
                         guardrail=guardrail_info,
                         retrieval=retrieval_hits,
+                        search_query=search_query,
+                        rewrite=did_rewrite,
                         debug=debug_info,
                     )
                 if gate_res.used_fallback:
@@ -1812,6 +1833,7 @@ async def chat(
                 debug=debug_info,
             ).model_dump()
             req_trace.update(output=ans_structured["answer"], metadata={"model": model_used} if model_used else None)
+            save_turn(conversation_id, question, search_query, ans_structured["answer"][:240])
 
             if is_output_leaked and guardrail_info is None:
                 guardrail_info = {
@@ -1835,6 +1857,8 @@ async def chat(
                 guardrail=guardrail_info,
                 retrieval=retrieval_hits,
                 citations=ans_structured.get("citations", []),
+                search_query=search_query,
+                rewrite=did_rewrite,
                 debug=debug_info,
             )
 

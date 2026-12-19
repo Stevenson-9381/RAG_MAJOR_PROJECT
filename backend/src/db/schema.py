@@ -174,3 +174,16 @@ chunks = Table(
 Index("ix_chunks_user_id_filename", chunks.c.user_id, chunks.c.filename)
 Index("ix_chunks_parent_id", chunks.c.parent_id)
 
+# ─── Session Turns (Last 3 Turns for Follow-Up Query Rewriting) ──────────────
+session_turns = Table(
+    "session_turns",
+    metadata,
+    Column("id", BigInteger().with_variant(Integer, "sqlite"), primary_key=True, autoincrement=True),
+    Column("conversation_id", Text, nullable=False, index=True),
+    Column("question", Text, nullable=False),
+    Column("rewritten_question", Text, nullable=False),
+    Column("answer_summary", Text, nullable=False),
+    Column("created_at", Text, nullable=False),
+)
+Index("ix_session_turns_conv_id", session_turns.c.conversation_id, session_turns.c.id)
+

@@ -289,6 +289,8 @@ export default function ChatPage() {
     let   fullReasoning = ''
     let   finalSources: Source[] = []
     let   finalCitations: Message['citations'] = undefined
+    let   finalSearchQuery: string | null | undefined = undefined
+    let   finalRewrite: boolean | undefined = undefined
     let   resolvedProvider: Message['provider'] = undefined
     let   isCachedAnswer = false
     let   hasError = false
@@ -353,10 +355,16 @@ export default function ChatPage() {
           m.id === assistantId ? { ...m, warnings: [...finalWarnings] } : m
         ))
       },
-      onMetadata(sources, newConversationId, provider, warnings, cached, refusalReason, debug, guardrail, citations) {
+      onMetadata(sources, newConversationId, provider, warnings, cached, refusalReason, debug, guardrail, citations, searchQuery, rewrite) {
         finalSources = sources
         if (citations !== undefined) {
           finalCitations = citations
+        }
+        if (searchQuery !== undefined) {
+          finalSearchQuery = searchQuery
+        }
+        if (rewrite !== undefined) {
+          finalRewrite = rewrite
         }
         resolvedProvider = provider as Message['provider']
         if (cached !== undefined) {
@@ -416,6 +424,8 @@ export default function ChatPage() {
             reasoning: fullReasoning || m.reasoning || undefined,
             sources: finalSources,
             citations: finalCitations ?? m.citations,
+            search_query: finalSearchQuery ?? m.search_query,
+            rewrite: finalRewrite ?? m.rewrite,
             warnings: finalWarnings.length > 0 ? finalWarnings : m.warnings,
             isStreaming: false,
             provider: resolvedProvider,

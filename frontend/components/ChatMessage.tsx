@@ -252,6 +252,13 @@ export default function ChatMessage({ message, onRetry, onApprove }: Props) {
           )}
         </div>
 
+        {/* Searched for: <search_query> */}
+        {!isUser && !message.isStreaming && message.search_query && (
+          <div className="w-full max-w-lg mt-1 text-[11px] text-slate-500">
+            Searched for: <span className="font-mono text-slate-700">{message.search_query}</span>
+          </div>
+        )}
+
         {/* Numbered citations under the answer */}
         {!isUser && !message.isStreaming && message.citations && message.citations.length > 0 && (
           <div className="w-full max-w-lg mt-1.5 flex flex-wrap gap-1.5">

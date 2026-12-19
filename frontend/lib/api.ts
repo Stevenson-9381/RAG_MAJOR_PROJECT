@@ -241,7 +241,7 @@ export async function streamAnswer(params: {
   onVerification?: (verification: VerificationEvent) => void
   onApproval?:     (approval: ApprovalRequiredEvent) => void
   onWarning?:      (warning: string) => void
-  onMetadata:      (sources: Source[], conversationId: string, provider: string, warnings?: string[], cached?: boolean, refusalReason?: import('@/types').RefusalReason | null, debug?: import('@/types').RetrievalDebug | null, guardrail?: import('@/types').Message['guardrail'], citations?: import('@/types').CitationItem[]) => void
+  onMetadata:      (sources: Source[], conversationId: string, provider: string, warnings?: string[], cached?: boolean, refusalReason?: import('@/types').RefusalReason | null, debug?: import('@/types').RetrievalDebug | null, guardrail?: import('@/types').Message['guardrail'], citations?: import('@/types').CitationItem[], searchQuery?: string | null, rewrite?: boolean) => void
   onError:         (message: string) => void
   onDone:          () => void
 }): Promise<void> {
@@ -330,7 +330,7 @@ export async function streamAnswer(params: {
               onWarning?.(event.content)
               break
             case 'metadata':
-              onMetadata(event.sources, event.conversation_id, event.provider, event.warnings, event.cached, event.refusal_reason, event.debug, event.guardrail, event.citations)
+              onMetadata(event.sources, event.conversation_id, event.provider, event.warnings, event.cached, event.refusal_reason, event.debug, event.guardrail, event.citations, event.search_query, event.rewrite)
               break
             case 'error':
               console.warn('[STREAM] Received error event:', event.content)
