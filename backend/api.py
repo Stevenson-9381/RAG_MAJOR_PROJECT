@@ -135,7 +135,7 @@ import src.cache.answer_cache as answer_cache
 from src.routing import choose_model
 import unicodedata
 from src.guardrails.upload_check import verify_file_content, UploadRejected
-from src.guardrails.injection import build_context_block, filter_chunks, filter_chunks_detailed
+from src.guardrails.injection import build_context_block, filter_chunks_detailed
 from src.guardrails.output import find_system_prompt_leak, strip_unsafe_markdown
 from src.agent.prompts import REFUSAL_TEXT
 from src.rate_limit import limiter, rate_limit_exceeded_handler, get_ip_key
