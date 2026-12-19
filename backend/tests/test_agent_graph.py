@@ -236,31 +236,34 @@ def test_exception_in_graph_falls_back_to_old_pipeline():
     app.dependency_overrides[get_current_user] = lambda: fake_user
 
     good_hit = Document(page_content="Legacy context", metadata={"source": "legacy.pdf", "page": 0, "relevance_score": 0.9})
-    mock_prov = MockProvider(chat_responses=["Legacy pipeline response"])
+    mock_prov = MockProvider(chat_responses=["Legacy pipeline response [Source: legacy.pdf, Page: 1]."])
 
     client = TestClient(app)
 
-    with patch("api.get_provider", return_value=mock_prov), \
-         patch("api.retrieve_and_rerank", return_value=[good_hit]), \
-         patch("api.run_agent", side_effect=RuntimeError("Graph crashed")):
+    try:
+        with patch("api.get_provider", return_value=mock_prov), \
+             patch("api.retrieve_and_rerank", return_value=[good_hit]), \
+             patch("api.run_agent", side_effect=RuntimeError("Graph crashed")):
 
-        # Non-streaming /chat endpoint with use_agent=True
-        resp = client.post(
-            "/chat",
-            json={"question": "Test question", "use_agent": True},
-        )
-        assert resp.status_code == 200
-        data = resp.json()
-        assert data["answer"] == "Legacy pipeline response"
+            # Non-streaming /chat endpoint with use_agent=True
+            resp = client.post(
+                "/chat",
+                json={"question": "Test question", "use_agent": True},
+            )
+            assert resp.status_code == 200
+            data = resp.json()
+            assert data["answer"] == "Legacy pipeline response [Source: legacy.pdf, Page: 1]."
 
-        # Streaming /stream endpoint with use_agent=True
-        stream_resp = client.post(
-            "/stream",
-            json={"question": "Test stream question", "use_agent": True},
-        )
-        assert stream_resp.status_code == 200
-        stream_text = stream_resp.text
-        assert "agent_fallback" in stream_text
-        assert "[DONE]" in stream_text
+            # Streaming /stream endpoint with use_agent=True
+            stream_resp = client.post(
+                "/stream",
+                json={"question": "Test stream question", "use_agent": True},
+            )
+            assert stream_resp.status_code == 200
+            stream_text = stream_resp.text
+            assert "agent_fallback" in stream_text
+            assert "[DONE]" in stream_text
+    finally:
+        app.dependency_overrides.clear()
 
     app.dependency_overrides.clear()
