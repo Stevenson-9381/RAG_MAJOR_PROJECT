@@ -33,11 +33,16 @@ def _call_rewrite_model(prompt: str, provider: Any) -> str:
     kwargs: Dict[str, Any] = {"stream": False}
     if getattr(provider, "name", None) == "groq" and GROQ_MODEL_FAST:
         kwargs["model"] = GROQ_MODEL_FAST
+        kwargs["reasoning_effort"] = "low"
     try:
         res = provider.chat(messages, **kwargs)
     except TypeError:
-        kwargs.pop("model", None)
-        res = provider.chat(messages, **kwargs)
+        kwargs.pop("reasoning_effort", None)
+        try:
+            res = provider.chat(messages, **kwargs)
+        except TypeError:
+            kwargs.pop("model", None)
+            res = provider.chat(messages, **kwargs)
     text = res[0] if isinstance(res, tuple) else str(res)
     return text.strip().strip('"').strip("'")
 
