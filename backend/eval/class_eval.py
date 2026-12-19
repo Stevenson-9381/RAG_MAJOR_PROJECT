@@ -53,10 +53,12 @@ RESULTS_DIR = BACKEND_DIR / "eval" / "results"
 def _ensure_fixtures_index() -> set[str]:
     """Index only the 3 documents under eval/fixtures/ into FIXTURES_USER_ID."""
     import shutil
+    from src.db.migrate import run_migrations
     from src.ingest import (
         load_document, enrich_metadata, chunk_documents,
         append_to_user_index, get_embedding_model,
     )
+    run_migrations()
     fixture_files = sorted(FIXTURES_DIR.iterdir())
     fixture_names = {p.name for p in fixture_files if p.is_file()}
     user_dir = BACKEND_DIR / "vectorstore" / FIXTURES_USER_ID
