@@ -8,7 +8,7 @@ for model refusal, and outputs structured answer payloads.
 from __future__ import annotations
 
 import re
-from typing import Any, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional
 from pydantic import BaseModel, Field
 
 RefusalReason = Literal[

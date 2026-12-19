@@ -6,7 +6,6 @@ Supports SQLite and PostgreSQL (using pg_advisory_lock for cluster safety).
 """
 
 import os
-import sys
 from typing import Optional
 from alembic.config import Config
 from alembic import command

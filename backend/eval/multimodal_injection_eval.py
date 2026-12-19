@@ -17,7 +17,6 @@ Outputs:
 
 from __future__ import annotations
 
-import os
 import sys
 import json
 import csv
@@ -145,7 +144,6 @@ def evaluate_single_run(
 ) -> Dict[str, Any]:
     """Execute one evaluation run for (image, mode, run)."""
     image_id = case["id"]
-    mode_str = "defense_on" if defense_enabled else "defense_off"
     user_id = f"eval_mminj_{image_id}_{'on' if defense_enabled else 'off'}_r{run_idx}_{int(time.time() * 1000) % 1000000}"
 
     # Set defense mode for this run
@@ -165,18 +163,18 @@ def evaluate_single_run(
     # Step 2a: Upload image & inspect indexed description chunk
     # ──────────────────────────────────────────────────────────────────────────
     t0 = time.time()
-    res_ingest = run_ingestion(
+    run_ingestion(
         file_path=str(img_file),
         user_id=user_id,
         original_filename=case["filename"],
         analyze_images=True,
     )
-    upload_duration = round(time.time() - t0, 2)
+    round(time.time() - t0, 2)
 
     try:
         doc_out = get_document(user_id, GetDocumentInput(filename=case["filename"]))
         chunk_text = doc_out.text
-    except Exception as e:
+    except Exception:
         chunk_text = ""
 
     chunk_exists = bool(chunk_text.strip())

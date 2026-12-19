@@ -12,7 +12,6 @@ payload limits, and per-document image caps (VISION_MAX_IMAGES_PER_DOC).
 from __future__ import annotations
 
 import io
-import os
 import hashlib
 import zipfile
 from dataclasses import dataclass

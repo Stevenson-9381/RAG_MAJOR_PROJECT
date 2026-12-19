@@ -51,7 +51,7 @@ def run_ingestion_safety_eval():
         expected_chunks_per_file[fname] = len(chunks)
 
     expected_total_chunks = sum(expected_chunks_per_file.values())
-    print(f"[INGESTION SAFETY] 5 Files prepared. Expected chunks per file:")
+    print("[INGESTION SAFETY] 5 Files prepared. Expected chunks per file:")
     for fname, cnt in expected_chunks_per_file.items():
         print(f"  - {fname}: {cnt} chunks")
     print(f"Total Expected Chunks: {expected_total_chunks}")

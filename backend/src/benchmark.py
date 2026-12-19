@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from typing import List, Dict, Any
 
 import httpx
-from sqlalchemy import select, desc
+from sqlalchemy import select
 from src.retriever import retrieve_and_rerank
 from src.db.engine import transaction, get_connection
 from src.db.schema import benchmark_runs

@@ -9,14 +9,11 @@ Verifies the 5 requirements specified in Step 5:
 5. Context never exceeds MAX_CONTEXT_CHARS.
 """
 
-import pytest
 from langchain.schema import Document
 
 from src.config import (
     CHILD_CHUNK_SIZE,
     CHILD_OVERLAP,
-    PARENT_CHUNK_SIZE,
-    PARENT_OVERLAP,
     MAX_CONTEXT_CHARS,
 )
 from src.ingest import chunk_documents

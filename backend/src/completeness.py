@@ -14,12 +14,12 @@ Implements Step 4 completeness guarantees:
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
 
 from src.agent.prompts import REFUSAL_TEXT
 from src.config import FAST_UTILITY_MODEL
-from src.guardrails.injection import build_context_block, filter_chunks
+from src.guardrails.injection import filter_chunks
 from src.logger import get_logger
 from src.query_rewriter import rewrite_query
 from src.retriever import expand_neighbor_chunks, retrieve_and_rerank

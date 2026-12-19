@@ -27,10 +27,8 @@ try:
 except (ImportError, OSError):
     pass
 
-import json
 import time
 import hashlib
-import sqlite3
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
@@ -53,7 +51,7 @@ from src.config import (
     EMBEDDING_MODEL, CHUNK_SIZE, CHUNK_OVERLAP,
     EMBEDDING_BATCH_SIZE, TABULAR_ROWS_PER_CHUNK,
     CHUNKING_STRATEGY, PARENT_CHUNK_SIZE, PARENT_OVERLAP,
-    CHILD_CHUNK_SIZE, CHILD_OVERLAP, MAX_CONTEXT_CHARS,
+    CHILD_CHUNK_SIZE, CHILD_OVERLAP,
 )
 from src.logger import get_logger, log_event
 

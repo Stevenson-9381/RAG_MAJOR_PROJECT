@@ -10,7 +10,7 @@ path continues using the existing LangChain EnsembleRetriever directly.
 from __future__ import annotations
 import os
 import shutil
-from typing import Any, Dict, List, Optional
+from typing import List, Optional
 
 from langchain.schema import Document
 from langchain_community.vectorstores import FAISS

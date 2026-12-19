@@ -141,7 +141,7 @@ def run_phase8():
             for fut in as_completed(futures):
                 try:
                     latencies_old.append(fut.result())
-                except Exception as e:
+                except Exception:
                     errors_old += 1
         t_old_batch = time.perf_counter() - t_start
 
@@ -170,7 +170,7 @@ def run_phase8():
             for fut in as_completed(futures):
                 try:
                     latencies_new.append(fut.result())
-                except Exception as e:
+                except Exception:
                     errors_new += 1
         t_new_batch = time.perf_counter() - t_start
 

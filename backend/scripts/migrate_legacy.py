@@ -17,14 +17,13 @@ Safety:
   - Read-only on source files (never deletes or modifies legacy data)
 """
 
-import os
 import sys
 import json
 import uuid
 import sqlite3
 import argparse
 from pathlib import Path
-from typing import Optional, Dict, Any
+from typing import Optional, Dict
 
 # Ensure backend directory is in sys.path
 SCRIPT_DIR = Path(__file__).resolve().parent

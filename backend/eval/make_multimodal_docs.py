@@ -13,7 +13,6 @@ Also generates eval/multimodal_questions.json with 20 multimodal benchmark
 questions across 5 categories + 3 unanswerable questions.
 """
 
-import os
 import sys
 import json
 import random

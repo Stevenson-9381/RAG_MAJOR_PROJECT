@@ -219,48 +219,6 @@ def retrieve_with_rewritten_queries(queries: List[str], user_id: str) -> List[Do
     return all_docs
 
 
-def retrieve_and_rerank(query: str, user_id: str, queries: Optional[List[str]] = None) -> List[Document]:
-    """Full RAG retrieval pipeline: fetch candidates -> deduplicate -> rerank -> return top K."""
-    with span("retrieval", input={"query": query, "queries": queries}) as ret_span:
-        t0 = time.time()
-        if queries and len(queries) > 1:
-            docs = retrieve_with_rewritten_queries(queries, user_id)
-        else:
-            from src.config import VECTOR_BACKEND
-            if VECTOR_BACKEND == "pgvector":
-                from src.retrieval.hybrid_pg import retrieve_candidates_pg
-                from src.vectorstores import get_vector_store
-                if get_vector_store("pgvector").count(user_id) == 0:
-                    raise FileNotFoundError(
-                        "You haven't uploaded any documents yet. "
-                        "Upload a document first to ask questions."
-                    )
-                docs = retrieve_candidates_pg(query, user_id)
-            else:
-                retriever = get_hybrid_retriever(user_id)
-                docs = retriever.invoke(query)
-
-            # Deduplicate single-query docs
-            seen = set()
-            deduped = []
-            for d in docs:
-                h = hashlib.sha256(d.page_content.strip().encode("utf-8")).hexdigest()
-                if h not in seen:
-                    seen.add(h)
-                    deduped.append(d)
-            docs = deduped
-
-        candidate_count = len(docs)
-
-        if not RERANKING_ENABLED:
-            logger.info(f"Reranking disabled -- returning top {len(docs)} docs directly")
-            final_docs = docs[:FINAL_CONTEXT_K]
-            ret_span.update(
-                output={"returned_count": len(final_docs), "candidate_count": candidate_count},
-                metadata={"candidate_count": candidate_count, "rerank_latency_ms": 0.0},
-            )
-            return final_docs
-
 def map_children_to_parents(
     ranked_children: List[Tuple[Document, float]],
     user_id: str,

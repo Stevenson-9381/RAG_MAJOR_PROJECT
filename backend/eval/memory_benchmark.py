@@ -36,7 +36,7 @@ def run_memory_benchmark():
 
     # 2. Warm 1 user (load models + 1 user index)
     embedding_model = get_embedding_model()
-    cross_encoder = _get_cross_encoder()
+    _get_cross_encoder()
 
     warm_user = "mem_bench_warm_user"
     warm_chunks = [

@@ -35,7 +35,7 @@ from src.config import RELEVANCE_GATE_ENABLED, RERANK_MIN_SCORE
 from src.guardrails.injection import build_context_block, filter_chunks
 from src.llm_provider import get_provider
 from src.relevance_gate import evaluate_relevance_gate
-from src.retriever import format_sources, retrieve_and_rerank
+from src.retriever import retrieve_and_rerank
 
 EVAL_USER_ID = "eval_v2_runner"
 QUESTIONS_FILE = BACKEND_DIR / "eval" / "questions_adversarial.json"
@@ -96,7 +96,7 @@ def run_class_eval(floor_pct: float = 60.0) -> int:
         docs = retrieve_and_rerank(q, user_id=EVAL_USER_ID)
         chunks_before = len(docs)
         docs, _ = filter_chunks(docs)
-        chunks_after = len(docs)
+        len(docs)
 
         refusal_reason: Optional[str] = None
         answer = ""

@@ -5,27 +5,22 @@ Embedding Cache, and Model Routing.
 
 import time
 import pytest
-from datetime import datetime, timezone, timedelta
 from unittest.mock import MagicMock, patch
 
 from src.cache.answer_cache import (
     get_cached_answer,
     put_cached_answer,
-    compute_cache_key,
     is_cachable_flow,
-    normalize_question,
 )
 from src.cache.embedding_cache import (
-    embed_query_cached,
     clear_embedding_cache,
-    get_embedding_cache_info,
 )
 from src.db.user_state import (
     get_library_version,
     bump_library_version,
 )
 from src.routing import choose_model, FORBIDDEN_FAST_WORDS
-from src.llm_provider import GroqProvider, OllamaProvider
+from src.llm_provider import GroqProvider
 
 
 @pytest.fixture(autouse=True)

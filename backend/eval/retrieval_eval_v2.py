@@ -48,8 +48,11 @@ from langchain_community.retrievers import BM25Retriever
 from langchain.retrievers import EnsembleRetriever
 from langchain.schema import Document
 
+from src.db.migrate import run_migrations
 from src.ingest import load_document, enrich_metadata, chunk_documents, append_to_user_index, get_embedding_model
 from src.retriever import rerank
+
+run_migrations()
 
 EVAL_USER_ID = "eval_v2_runner"
 DOCS_DIR = BACKEND_DIR / "eval" / "docs_v2"

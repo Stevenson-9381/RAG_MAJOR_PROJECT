@@ -8,7 +8,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import List, Dict, Any
 
-from sqlalchemy import select, update, delete, func
+from sqlalchemy import select, update, delete
 from src.db.engine import transaction, get_connection
 from src.db.schema import documents
 

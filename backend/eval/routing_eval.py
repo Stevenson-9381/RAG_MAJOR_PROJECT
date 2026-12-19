@@ -28,7 +28,7 @@ import sys
 import time
 import statistics
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import List
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND_DIR))
@@ -38,7 +38,7 @@ from langchain_community.vectorstores import FAISS
 from langchain_community.retrievers import BM25Retriever
 from langchain.schema import Document
 
-from src.config import GROQ_MODEL, ROUTE_MAX_QUESTION_WORDS
+from src.config import GROQ_MODEL
 from src.ingest import get_embedding_model
 from src.retriever import rerank
 from src.routing import choose_model

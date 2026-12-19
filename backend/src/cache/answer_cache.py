@@ -13,12 +13,11 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import re
 from dataclasses import dataclass
 from datetime import datetime, timezone, timedelta
 from typing import Any, Dict, List, Optional
 
-from sqlalchemy import select, update, insert, delete, func
+from sqlalchemy import select, update, insert, delete
 
 from src import config
 from src.config import (
@@ -31,7 +30,7 @@ from src.config import (
     PII_MASKING,
     INJECTION_DEFENSE_ENABLED,
 )
-from src.db.engine import transaction, get_connection
+from src.db.engine import transaction
 from src.db.schema import answer_cache
 from src.db.user_state import get_library_version
 from src.logger import get_logger

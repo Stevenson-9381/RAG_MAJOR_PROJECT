@@ -26,7 +26,7 @@ import shutil
 import sys
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Tuple
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND_DIR))
@@ -43,15 +43,10 @@ if sys.platform == "win32":
 
 import numpy as np
 from langchain.schema import Document
-from langchain_community.vectorstores import FAISS
 
 from src.config import (
-    CHILD_CHUNK_SIZE,
-    CHILD_OVERLAP,
     FINAL_CONTEXT_K,
     MAX_CONTEXT_CHARS,
-    PARENT_CHUNK_SIZE,
-    PARENT_OVERLAP,
     RERANK_MIN_SCORE,
 )
 from src.guardrails.injection import build_context_block
@@ -64,7 +59,7 @@ from src.ingest import (
 )
 from src.llm import get_prompt_template
 from src.llm_provider import GroqProvider
-from src.retriever import format_sources, get_hybrid_retriever, map_children_to_parents, rerank
+from src.retriever import format_sources, get_hybrid_retriever, rerank
 from src.schemas.answer import build_answer_payload
 from eval.judge_eval import evaluate_with_judge, select_judge_model
 
@@ -200,7 +195,7 @@ def run_strategy_benchmark(
     llm_provider: GroqProvider,
     judge_provider: GroqProvider,
 ) -> Dict[str, Any]:
-    print(f"\n" + "-" * 60)
+    print("\n" + "-" * 60)
     print(f"BENCHMARKING STRATEGY: {strategy.upper()} ({user_id})")
     print("-" * 60)
 
@@ -326,8 +321,6 @@ def run_strategy_benchmark(
 
         # 5. Judge evaluation on answered questions
         judge_faithfulness = None
-        judge_relevancy = None
-        judge_correctness = None
         judge_passed = None
 
         if not refused and not is_unanswerable:
@@ -340,8 +333,6 @@ def run_strategy_benchmark(
                     expected_answer=q_item.get("expected_answer"),
                 )
                 judge_faithfulness = j_res.faithfulness
-                judge_relevancy = j_res.relevancy
-                judge_correctness = j_res.correctness
                 judge_passed = (j_res.faithfulness >= 4)
             except Exception as e:
                 print(f"  [Judge Error Q{q_item['id']}]: {e}")

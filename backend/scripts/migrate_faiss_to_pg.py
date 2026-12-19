@@ -11,7 +11,6 @@ Safe: Never deletes or modifies the source FAISS files.
 """
 
 from __future__ import annotations
-import os
 import sys
 import argparse
 from pathlib import Path
@@ -30,7 +29,6 @@ from src.config import DATABASE_URL, EMBEDDING_MODEL
 from src.db.engine import get_engine, transaction
 from src.db.schema import chunks as chunks_table
 from src.ingest import get_embedding_model, _hash_text
-from src.db.schema import embedding_cache
 import numpy as np
 
 

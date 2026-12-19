@@ -11,11 +11,10 @@ from __future__ import annotations
 import os
 from typing import List
 
-from langchain_community.vectorstores import FAISS
 
 from src import document_store
 from src.config import RERANK_MIN_SCORE
-from src.ingest import get_embedding_model, get_user_index_path
+from src.ingest import get_user_index_path
 from src.llm_provider import get_provider
 from src.logger import get_logger
 from src.retriever import retrieve_and_rerank

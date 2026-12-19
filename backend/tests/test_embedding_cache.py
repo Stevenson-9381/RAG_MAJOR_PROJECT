@@ -14,7 +14,7 @@ if str(BACKEND_DIR) not in sys.path:
 
 from src.ingest import (
     append_to_user_index, get_embedding_model, _hash_text,
-    _get_cache_conn, load_document, chunk_documents, enrich_metadata,
+    load_document, chunk_documents, enrich_metadata,
 )
 from src.config import EMBEDDING_MODEL
 

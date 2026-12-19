@@ -17,12 +17,10 @@ from __future__ import annotations
 import base64
 import json
 import hashlib
-import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Literal, Optional, Tuple
 
-import groq
 from groq import Groq
 from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlalchemy import select

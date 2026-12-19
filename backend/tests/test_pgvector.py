@@ -15,9 +15,6 @@ from __future__ import annotations
 import os
 import sys
 import uuid
-import hashlib
-import tempfile
-import shutil
 from pathlib import Path
 from typing import Generator, List
 
@@ -33,11 +30,9 @@ if str(BACKEND_DIR) not in sys.path:
 
 from src.db.engine import get_engine, set_engine, create_app_engine, transaction
 from src.db.migrate import run_migrations
-from src.vectorstores.base import Chunk, Hit
+from src.vectorstores.base import Chunk
 from src.vectorstores.pg import PgVectorStore
 from src.ingest import get_embedding_model
-from src.retrieval.hybrid_pg import retrieve_candidates_pg, _doc_identity
-from src.config import FAISS_WEIGHT, BM25_WEIGHT
 from scripts.migrate_faiss_to_pg import migrate_faiss_to_pg
 
 TEST_PG_URL = os.getenv("TEST_DATABASE_URL")

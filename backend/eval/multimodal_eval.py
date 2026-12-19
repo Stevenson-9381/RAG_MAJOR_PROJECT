@@ -24,7 +24,7 @@ import json
 import time
 import re
 from pathlib import Path
-from typing import List, Dict, Any, Tuple
+from typing import List, Any
 import datetime
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -32,7 +32,7 @@ sys.path.insert(0, str(BACKEND_DIR))
 os.chdir(str(BACKEND_DIR))
 
 from src.ingest import run_ingestion
-from src.retriever import retrieve_and_rerank, invalidate_user_cache
+from src.retriever import retrieve_and_rerank
 from src.llm import get_llm
 from src.config import GROQ_MODEL, VISION_MODEL
 

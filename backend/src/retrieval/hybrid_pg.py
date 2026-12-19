@@ -12,7 +12,7 @@ matching LangChain EnsembleRetriever:
 from __future__ import annotations
 import hashlib
 from collections import defaultdict
-from typing import Dict, List, Optional
+from typing import Dict, List
 
 from langchain.schema import Document
 
@@ -21,7 +21,6 @@ from src.config import (
     FAISS_WEIGHT,
     BM25_WEIGHT,
 )
-from src.ingest import get_embedding_model
 from src.vectorstores import get_vector_store
 from src.logger import get_logger
 

@@ -2,7 +2,6 @@
 src/multimodal/prompts.py — Prompts for Multimodal Vision Models
 """
 
-from src.config import VISION_PROMPT_VERSION
 
 VISION_SYSTEM_PROMPT = (
     "You describe images from business and academic documents so the "

@@ -14,7 +14,6 @@ import sys
 import json
 import uuid
 import sqlite3
-import tempfile
 import threading
 from pathlib import Path
 from typing import Generator
@@ -26,12 +25,12 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-from src.db.engine import get_engine, set_engine, transaction, get_connection, create_app_engine
+from src.db.engine import get_engine, set_engine, get_connection, create_app_engine
 from src.db.schema import (
-    users, documents, conversations, messages, benchmark_runs, user_state
+    messages
 )
 from src.db.migrate import run_migrations
-from src.user_store import register_user, authenticate_user, get_user_by_id, get_user_count, username_exists
+from src.user_store import register_user, authenticate_user, get_user_by_id, username_exists
 from src.document_store import register_document, get_all_documents, remove_document, is_duplicate
 from src.conversation_store import (
     create_conversation, list_conversations, get_conversation,
@@ -115,9 +114,9 @@ def test_deleting_conversation_cascades_to_messages(db_context):
     user_id = f"user_cascade_{uuid.uuid4().hex[:8]}"
     conv_id = create_conversation(user_id, title="Test Cascade")
 
-    m1 = add_message(conv_id, "user", "What is DocMind?")
-    m2 = add_message(conv_id, "assistant", "DocMind is an enterprise RAG assistant.")
-    m3 = add_message(conv_id, "user", "How does it store data?")
+    add_message(conv_id, "user", "What is DocMind?")
+    add_message(conv_id, "assistant", "DocMind is an enterprise RAG assistant.")
+    add_message(conv_id, "user", "How does it store data?")
 
     # Verify messages exist in database
     with get_connection() as conn:

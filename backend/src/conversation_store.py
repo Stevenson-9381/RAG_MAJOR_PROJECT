@@ -10,7 +10,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Optional, List, Dict, Any
 
-from sqlalchemy import select, update, delete, func, text, desc, asc
+from sqlalchemy import select, update, delete, func
 from src.db.engine import transaction, get_connection
 from src.db.schema import conversations, messages
 

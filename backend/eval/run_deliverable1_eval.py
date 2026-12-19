@@ -64,7 +64,6 @@ from src.config import (
     RERANK_MIN_SCORE,
     BM25_WEIGHT,
     FAISS_WEIGHT,
-    TRACING_ENABLED,
 )
 from src.ingest import (
     load_document,
@@ -74,7 +73,7 @@ from src.ingest import (
     get_embedding_model,
     run_ingestion,
 )
-from src.retriever import _get_cross_encoder, retrieve_and_rerank, format_sources
+from src.retriever import _get_cross_encoder, retrieve_and_rerank
 from src.llm_provider import GroqProvider
 from src.agent.prompts import REFUSAL_TEXT, _build_messages
 
